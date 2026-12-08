@@ -82,9 +82,10 @@ func (a *api) staffStats(_ http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		for _, p := range d.Products {
-			if p.OnSale {
-				onSaleCount++
+			if !p.OnSale {
+				continue
 			}
+			onSaleCount++
 			for _, s := range p.SKUs {
 				if d.Stock[s.ID] <= 10 {
 					lowStockCount++

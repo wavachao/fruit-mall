@@ -514,3 +514,177 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 		t.Fatalf("store.run failed on nil maps: %v", err)
 	}
 }
+
+func TestCartProfileViewAndStaffStatsEnhancements(t *testing.T) {
+	s, err := openStore(filepath.Join(t.TempDir(), "enhancements.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&api{store: s, demo: true, adminKey: "boss-key", limiter: newAuthLimiter()}).routes()
+
+	type meResp struct {
+		user
+		IsMerchant   bool        `json:"isMerchant"`
+		MerchantRole string      `json:"merchantRole,omitempty"`
+		MerchantName string      `json:"merchantName,omitempty"`
+		OrderCounts  orderCounts `json:"orderCounts"`
+		CartCount    int         `json:"cartCount"`
+		CartItems    []cartLine  `json:"cartItems"`
+	}
+
+	u1 := call[map[string]string](t, h, "", "POST", "/api/session", map[string]string{"code": "local-demo"}, 200)["token"]
+	u2 := call[map[string]string](t, h, "", "POST", "/api/session", map[string]string{"code": "local-demo"}, 200)["token"]
+
+	// 1. Empty cart returns [] and GET /api/me returns non-nil cartItems [] & zero counts
+	emptyCartRec := httptest.NewRecorder()
+	emptyCartReq := httptest.NewRequest("GET", "/api/cart", nil)
+	emptyCartReq.Header.Set("Authorization", "Bearer "+u1)
+	h.ServeHTTP(emptyCartRec, emptyCartReq)
+	if emptyCartRec.Code != 200 || strings.TrimSpace(emptyCartRec.Body.String()) != "[]" {
+		t.Fatalf("expected empty cart [], got code=%d body=%q", emptyCartRec.Code, emptyCartRec.Body.String())
+	}
+	initialMe := call[meResp](t, h, u1, "GET", "/api/me", nil, 200)
+	if initialMe.CartCount != 0 || initialMe.CartItems == nil || len(initialMe.CartItems) != 0 || initialMe.OrderCounts.Total != 0 {
+		t.Fatalf("unexpected initial userProfileView: %+v", initialMe)
+	}
+
+	// 2. cartLine.productId and cartLine.category populated on PUT /api/cart/{id} and GET /api/cart
+	putLines := call[[]cartLine](t, h, u1, "PUT", "/api/cart/strawberry-1", map[string]int{"qty": 2}, 200)
+	if len(putLines) != 1 || putLines[0].ProductID != "strawberry" || putLines[0].Category != "fruit" || putLines[0].Qty != 2 {
+		t.Fatalf("PUT /api/cart missing productId/category: %+v", putLines)
+	}
+	getLines := call[[]cartLine](t, h, u1, "GET", "/api/cart", nil, 200)
+	if len(getLines) != 1 || getLines[0].ProductID != "strawberry" || getLines[0].Category != "fruit" {
+		t.Fatalf("GET /api/cart missing productId/category: %+v", getLines)
+	}
+
+	// 3. editCart negative delta clamp to 0 (no 409 on double-tap '-') and off-shelf SKU removal
+	// Decrementing past 0 when qty=2 via delta=-5 clamps to 0 and deletes cleanly
+	clamped := call[[]cartLine](t, h, u1, "PUT", "/api/cart/strawberry-1", map[string]int{"delta": -5}, 200)
+	if len(clamped) != 0 {
+		t.Fatalf("expected cart entry removed when delta brings qty <= 0: %+v", clamped)
+	}
+	// Double-tap '-' when item is already absent (existing=0, delta=-1) must succeed (200), never 409
+	doubleTap := call[[]cartLine](t, h, u1, "PUT", "/api/cart/strawberry-1", map[string]int{"delta": -1}, 200)
+	if len(doubleTap) != 0 {
+		t.Fatalf("expected empty cart on double-tap '-', got %+v", doubleTap)
+	}
+	// Setting qty <= 0 on absent SKU also succeeds cleanly
+	call[[]cartLine](t, h, u1, "PUT", "/api/cart/strawberry-1", map[string]int{"qty": -2}, 200)
+
+	// Create an on-sale product, add to cart, then take it off-shelf
+	onSaleTrue := true
+	tempProd := call[product](t, h, "boss-key", "POST", "/api/admin/products", productPayload{
+		Category: "fruit", Name: "临期测试果", Image: "mango", OnSale: &onSaleTrue,
+		SKUs: []sku{{ID: "temp-off-sku", Label: "1盒", Price: 2900, Stock: 5}},
+	}, 200)
+	call[[]cartLine](t, h, u1, "PUT", "/api/cart/temp-off-sku", map[string]int{"qty": 2}, 200)
+	call[[]cartLine](t, h, u1, "PUT", "/api/cart/strawberry-1", map[string]int{"qty": 3}, 200)
+
+	// Take tempProd off-shelf
+	onSaleFalse := false
+	call[product](t, h, "boss-key", "PUT", "/api/admin/products/"+tempProd.ID, productPayload{
+		Category: "fruit", Name: "临期测试果", Image: "mango", OnSale: &onSaleFalse,
+		SKUs: []sku{{ID: "temp-off-sku", Label: "1盒", Price: 2900, Stock: 5}},
+	}, 200)
+
+	// Incrementing or setting qty > 0 on off-shelf SKU must still return 404
+	call[any](t, h, u1, "PUT", "/api/cart/temp-off-sku", map[string]int{"delta": 1}, 404)
+	call[any](t, h, u1, "PUT", "/api/cart/temp-off-sku", map[string]int{"qty": 1}, 404)
+
+	// GET /api/me cartCount and cartItems only count active on-sale lines (strawberry-1 qty=3)
+	meBeforeClean := call[meResp](t, h, u1, "GET", "/api/me", nil, 200)
+	if meBeforeClean.CartCount != 3 || len(meBeforeClean.CartItems) != 1 || meBeforeClean.CartItems[0].SKU != "strawberry-1" {
+		t.Fatalf("GET /api/me cartCount/cartItems mismatch with off-shelf item: %+v", meBeforeClean)
+	}
+
+	// Removing off-shelf SKU via qty=0 or negative delta <= 0 cleans u.Cart cleanly
+	afterRemoveOffShelf := call[[]cartLine](t, h, u1, "PUT", "/api/cart/temp-off-sku", map[string]int{"qty": 0}, 200)
+	if len(afterRemoveOffShelf) != 1 || afterRemoveOffShelf[0].SKU != "strawberry-1" {
+		t.Fatalf("expected only strawberry-1 remaining after removing off-shelf SKU: %+v", afterRemoveOffShelf)
+	}
+	meAfterClean := call[meResp](t, h, u1, "GET", "/api/me", nil, 200)
+	if slices.ContainsFunc(meAfterClean.Cart, func(e cartEntry) bool { return e.SKU == "temp-off-sku" }) {
+		t.Fatalf("off-shelf SKU was not removed from u.Cart: %+v", meAfterClean.Cart)
+	}
+
+	// Removing a deleted/nonexistent SKU via negative delta also succeeds cleanly
+	call[[]cartLine](t, h, u1, "PUT", "/api/cart/nonexistent-sku", map[string]int{"delta": -1}, 200)
+
+	// 4. GET /api/me orderCounts accuracy & profile mutation endpoints returning buildUserView
+	u1Profile := call[meResp](t, h, u1, "GET", "/api/me", nil, 200)
+	u2Profile := call[meResp](t, h, u2, "GET", "/api/me", nil, 200)
+	_, _ = s.run(true, func(d *data) (any, error) {
+		d.Orders["ord-unpaid-1"] = &order{ID: "ord-unpaid-1", UserID: u1Profile.ID, Status: unpaid, Kind: "goods"}
+		d.Orders["ord-paid-1"] = &order{ID: "ord-paid-1", UserID: u1Profile.ID, Status: paid, Kind: "goods"}
+		d.Orders["ord-paid-2"] = &order{ID: "ord-paid-2", UserID: u1Profile.ID, Status: paid, Kind: "goods"}
+		d.Orders["ord-shipped-1"] = &order{ID: "ord-shipped-1", UserID: u1Profile.ID, Status: shipped, Kind: "goods"}
+		d.Orders["ord-refunding-1"] = &order{ID: "ord-refunding-1", UserID: u1Profile.ID, Status: refunding, Kind: "goods"}
+		d.Orders["ord-completed-1"] = &order{ID: "ord-completed-1", UserID: u1Profile.ID, Status: completed, Kind: "goods"}
+		d.Orders["ord-other-user"] = &order{ID: "ord-other-user", UserID: u2Profile.ID, Status: unpaid, Kind: "goods"}
+		return nil, nil
+	})
+	meOrders := call[meResp](t, h, u1, "GET", "/api/me", nil, 200)
+	wantCounts := orderCounts{Unpaid: 1, Paid: 2, Shipped: 1, Refunding: 1, Total: 6}
+	if meOrders.OrderCounts != wantCounts {
+		t.Fatalf("orderCounts mismatch: got %+v want %+v", meOrders.OrderCounts, wantCounts)
+	}
+	if meOrders.CartCount != 3 || len(meOrders.CartItems) != 1 || meOrders.CartItems[0].ProductID != "strawberry" {
+		t.Fatalf("cartCount/cartItems mismatch on GET /api/me: %+v", meOrders)
+	}
+
+	// Bind u1 to merchant owner so we verify isMerchant stays true across profile mutations
+	bossLogin := call[struct {
+		Token string `json:"token"`
+	}](t, h, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "boss", "password": "Fruit2026!",
+	}, 200)
+	call[merchantPublic](t, h, bossLogin.Token, "POST", "/api/admin/auth/bind-user", map[string]string{
+		"customerToken": u1,
+	}, 200)
+
+	// Verify PUT /api/me, POST /api/check-in, POST /api/coupons, POST /api/auth/bind-phone return userProfileView
+	putMe := call[meResp](t, h, u1, "PUT", "/api/me", map[string]string{"name": "鲜果店主"}, 200)
+	if !putMe.IsMerchant || putMe.OrderCounts != wantCounts || putMe.CartCount != 3 || len(putMe.CartItems) != 1 {
+		t.Fatalf("PUT /api/me did not return full userProfileView: %+v", putMe)
+	}
+	checkedIn := call[meResp](t, h, u1, "POST", "/api/check-in", nil, 200)
+	if !checkedIn.IsMerchant || checkedIn.OrderCounts != wantCounts || checkedIn.CartCount != 3 || checkedIn.Points != 10 {
+		t.Fatalf("POST /api/check-in did not return full userProfileView: %+v", checkedIn)
+	}
+	claimed := call[meResp](t, h, u1, "POST", "/api/coupons", map[string]string{"id": "welcome"}, 200)
+	if !claimed.IsMerchant || claimed.OrderCounts != wantCounts || claimed.CartCount != 3 {
+		t.Fatalf("POST /api/coupons did not return full userProfileView: %+v", claimed)
+	}
+	claimedDup := call[meResp](t, h, u1, "POST", "/api/coupons", map[string]string{"id": "welcome"}, 200)
+	if !claimedDup.IsMerchant || claimedDup.OrderCounts != wantCounts || claimedDup.CartCount != 3 {
+		t.Fatalf("duplicate POST /api/coupons did not return full userProfileView: %+v", claimedDup)
+	}
+	boundPhone := call[meResp](t, h, u1, "POST", "/api/auth/bind-phone", map[string]string{
+		"phone": "13700112233", "password": "BindPassword1",
+	}, 200)
+	if !boundPhone.IsMerchant || boundPhone.OrderCounts != wantCounts || boundPhone.CartCount != 3 || boundPhone.Phone != "13700112233" {
+		t.Fatalf("POST /api/auth/bind-phone did not return full userProfileView: %+v", boundPhone)
+	}
+
+	// 5. staffStats ignores off-shelf products when computing lowStockCount
+	statsBefore := call[map[string]int](t, h, "boss-key", "GET", "/api/admin/stats", nil, 200)
+	// tempProd is currently off-shelf with stock=5 (<=10). Put it back on-sale -> lowStockCount must increase by 1.
+	call[product](t, h, "boss-key", "PUT", "/api/admin/products/"+tempProd.ID, productPayload{
+		Category: "fruit", Name: "临期测试果", Image: "mango", OnSale: &onSaleTrue,
+		SKUs: []sku{{ID: "temp-off-sku", Label: "1盒", Price: 2900, Stock: 5}},
+	}, 200)
+	statsOnSale := call[map[string]int](t, h, "boss-key", "GET", "/api/admin/stats", nil, 200)
+	if statsOnSale["lowStockCount"] != statsBefore["lowStockCount"]+1 || statsOnSale["onSaleCount"] != statsBefore["onSaleCount"]+1 {
+		t.Fatalf("expected lowStockCount +1 when low-stock product goes on-sale: before=%+v after=%+v", statsBefore, statsOnSale)
+	}
+	// Take it off-shelf again -> lowStockCount returns to baseline
+	call[product](t, h, "boss-key", "PUT", "/api/admin/products/"+tempProd.ID, productPayload{
+		Category: "fruit", Name: "临期测试果", Image: "mango", OnSale: &onSaleFalse,
+		SKUs: []sku{{ID: "temp-off-sku", Label: "1盒", Price: 2900, Stock: 5}},
+	}, 200)
+	statsOffAgain := call[map[string]int](t, h, "boss-key", "GET", "/api/admin/stats", nil, 200)
+	if statsOffAgain["lowStockCount"] != statsBefore["lowStockCount"] {
+		t.Fatalf("off-shelf product still counted in lowStockCount: before=%+v after=%+v", statsBefore, statsOffAgain)
+	}
+}

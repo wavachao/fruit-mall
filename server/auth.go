@@ -677,15 +677,53 @@ func merchantSSO(u *user, d *data, _ http.ResponseWriter, _ *http.Request) (any,
 	}, nil
 }
 
+type orderCounts struct {
+	Unpaid    int `json:"unpaid"`
+	Paid      int `json:"paid"`
+	Shipped   int `json:"shipped"`
+	Refunding int `json:"refunding"`
+	Total     int `json:"total"`
+}
+
 type userProfileView struct {
 	*user
-	IsMerchant   bool   `json:"isMerchant"`
-	MerchantRole string `json:"merchantRole,omitempty"`
-	MerchantName string `json:"merchantName,omitempty"`
+	IsMerchant   bool        `json:"isMerchant"`
+	MerchantRole string      `json:"merchantRole,omitempty"`
+	MerchantName string      `json:"merchantName,omitempty"`
+	OrderCounts  orderCounts `json:"orderCounts"`
+	CartCount    int         `json:"cartCount"`
+	CartItems    []cartLine  `json:"cartItems"`
 }
 
 func buildUserView(u *user, d *data) userProfileView {
-	v := userProfileView{user: u}
+	items := cartLines(u, d)
+	cartCount := 0
+	for _, item := range items {
+		cartCount += item.Qty
+	}
+	var counts orderCounts
+	for _, o := range d.Orders {
+		if o == nil || o.UserID != u.ID {
+			continue
+		}
+		counts.Total++
+		switch o.Status {
+		case unpaid:
+			counts.Unpaid++
+		case paid:
+			counts.Paid++
+		case shipped:
+			counts.Shipped++
+		case refunding:
+			counts.Refunding++
+		}
+	}
+	v := userProfileView{
+		user:        u,
+		OrderCounts: counts,
+		CartCount:   cartCount,
+		CartItems:   items,
+	}
 	for _, acc := range d.Merchants {
 		if acc.Active && acc.BoundUserID != "" && acc.BoundUserID == u.ID {
 			v.IsMerchant = true
@@ -718,5 +756,5 @@ func bindCustomerPhone(u *user, d *data, w http.ResponseWriter, r *http.Request)
 	u.Phone = req.Phone
 	d.PhoneUsers[req.Phone] = u.ID
 	d.Credentials[u.ID] = hashPassword(req.Password)
-	return u, nil
+	return buildUserView(u, d), nil
 }
