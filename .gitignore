@@ -1,0 +1,6 @@
+/data/
+/bin/
+*.exe
+*.log
+project.private.config.json
+node_modules/
