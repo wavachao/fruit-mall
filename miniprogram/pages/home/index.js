@@ -1,26 +1,26 @@
 const m = require('../../lib/mall')
 
 const tabs = [
-  { id: 'shop', name: '商城', icon: '⌂' }, { id: 'pass', name: '特权卡', icon: '◇' },
-  { id: 'card', name: '名片', icon: '▤' }, { id: 'site', name: '官网', icon: '◎' },
-  { id: 'me', name: '我的', icon: '♙' }
+  { id: 'shop', name: '商城', icon: 'shop' }, { id: 'pass', name: '特权卡', icon: 'ticket' },
+  { id: 'card', name: '名片', icon: 'card' }, { id: 'site', name: '官网', icon: 'globe' },
+  { id: 'me', name: '我的', icon: 'me' }
 ]
 const orderLinks = [
-  { id: 'unpaid', name: '待付款', icon: '¥' }, { id: 'paid', name: '待发货', icon: '▣' },
-  { id: 'shipped', name: '待收货', icon: '▧' }, { id: 'after-sale', name: '退换货', icon: '↶' }
+  { id: 'unpaid', name: '待付款', icon: 'wallet' }, { id: 'paid', name: '待发货', icon: 'box' },
+  { id: 'shipped', name: '待收货', icon: 'truck' }, { id: 'after-sale', name: '退换货', icon: 'undo' }
 ]
 const benefits = [
-  { id: 'checkin', name: '每日签到', icon: '✓' }, { id: 'points', name: '积分商城', icon: '✦' },
-  { id: 'coupons', name: '领券中心', icon: '◇' }, { id: 'draw', name: '幸运大转盘', icon: '◎' }
+  { id: 'checkin', name: '每日签到', icon: 'calendar' }, { id: 'points', name: '积分商城', icon: 'star' },
+  { id: 'coupons', name: '领券中心', icon: 'ticket' }, { id: 'draw', name: '幸运大转盘', icon: 'gift' }
 ]
 const apps = [
   ...benefits,
-  { id: 'group', name: '拼团活动', icon: '◉' }, { id: 'bargain', name: '我的砍价', icon: '％' },
-  { id: 'flash', name: '限时抢购', icon: '◴' }, { id: 'contest', name: '分享大赛', icon: '♧' },
-  { id: 'wallet', name: '我的券包', icon: '◇' }, { id: 'pass', name: '特权卡', icon: '▤' },
-  { id: 'stored', name: '联盟储值卡', icon: '¥' }, { id: 'prizes', name: '中奖记录', icon: '☆' },
-  { id: 'addresses', name: '收货地址', icon: '⌖' }, { id: 'settings', name: '设置', icon: '⚙' },
-  { id: 'creator', name: '创客', icon: '♙' }, { id: 'earn', name: '赚购物券', icon: '＋' }
+  { id: 'group', name: '拼团活动', icon: 'group' }, { id: 'bargain', name: '我的砍价', icon: 'tag' },
+  { id: 'flash', name: '限时抢购', icon: 'clock' }, { id: 'contest', name: '分享大赛', icon: 'star' },
+  { id: 'wallet', name: '我的券包', icon: 'wallet' }, { id: 'pass', name: '特权卡', icon: 'ticket' },
+  { id: 'stored', name: '联盟储值卡', icon: 'card' }, { id: 'prizes', name: '中奖记录', icon: 'gift' },
+  { id: 'addresses', name: '收货地址', icon: 'location' }, { id: 'settings', name: '设置', icon: 'settings' },
+  { id: 'creator', name: '创客', icon: 'me' }, { id: 'earn', name: '赚购物券', icon: 'plus' }
 ]
 const merchantFallback = { name: '鲜果集' }
 
@@ -47,6 +47,7 @@ Page({
         products: products.map(m.presentation), merchant,
         pass: { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) }
       })
+      wx.setNavigationBarTitle({ title: merchant.name })
     } catch (error) {
       this.setData({ error: error.message })
     } finally {

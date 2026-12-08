@@ -6,7 +6,6 @@
       <text class="name">{{item.name}}</text>
       <view class="bottom">
         <text class="price">¥{{item.shownPrice}}<text class="from"> 起</text></text>
-        <text class="plus" aria-hidden="true">＋</text>
       </view>
     </view>
   </navigator>

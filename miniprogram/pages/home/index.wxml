@@ -1,34 +1,29 @@
 <view class="surface home safe">
   <view wx:if="{{tab === 'shop'}}">
-    <view class="wordmark row between">
-      <view class="row"><view class="brand-mark"><view></view></view><text>{{merchant.name}}</text></view>
-      <button class="cart-chip" bindtap="go" data-mode="cart">购物车<text wx:if="{{cartCount}}" class="count">{{cartCount}}</text></button>
-    </view>
-    <view class="search row" bindtap="filter" role="button">
-      <view class="search-icon"></view><text>搜索水果、干货、特产</text><text class="search-action">搜索</text>
+    <view class="row tools">
+      <view class="search row grow" bindtap="filter" aria-role="button">
+        <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
+        <text>搜索水果、干货、特产</text>
+      </view>
+      <button class="cart-chip" bindtap="go" data-mode="cart" aria-label="购物车">
+        <image class="ui-icon" src="/assets/ui/cart.png" mode="aspectFit" />
+        <text wx:if="{{cartCount}}" class="count">{{cartCount > 99 ? '99+' : cartCount}}</text>
+      </button>
     </view>
 
     <view class="hero">
-      <image class="hero-photo" src="/assets/basket.jpg" mode="aspectFill" />
-      <view class="shade"></view>
+      <image class="hero-photo" src="/assets/seasonal.jpg" mode="aspectFill" />
       <view class="hero-copy">
-        <text class="kicker">时令果篮</text>
-        <text class="hero-title">鲜果正当季</text>
-        <text class="hero-subtitle">鲜果、干货与地方风味</text>
-        <button class="hero-button" bindtap="filter" data-id="fruit">选购鲜果 <text>↗</text></button>
+        <text class="hero-title">鲜果，<text class="block">正当季</text></text>
+        <button class="hero-button" bindtap="filter" data-id="fruit">选购鲜果</button>
       </view>
-    </view>
-
-    <view class="trade row between" bindtap="go" data-mode="inquiry" data-id="business" role="button">
-      <view class="row"><text class="trade-icon">▥</text><text>社区团购 · 企业采购 · 批发</text></view>
-      <text class="strong">咨询 ›</text>
     </view>
 
     <view wx:if="{{error}}" class="empty">{{error}}<button class="link" bindtap="load">重新加载</button></view>
     <view wx:elif="{{busy}}" class="empty">正在加载商品…</view>
     <block wx:else>
       <view class="section">
-        <view class="row between section-head"><text class="heading">按分类选购</text><button class="link small" bindtap="filter">查看全部 ›</button></view>
+        <view class="row between section-head"><text class="heading">按分类选购</text></view>
         <view class="categories">
           <view class="category" wx:for="{{categories}}" wx:key="id" bindtap="filter" data-id="{{item.id}}" role="button">
             <image src="{{item.photo}}" mode="aspectFill" /><text>{{item.name}}</text>
@@ -36,27 +31,36 @@
         </view>
       </view>
       <view class="section">
-        <view class="row between section-head"><text class="heading">人气商品</text><button class="link small" bindtap="filter">更多商品 ›</button></view>
+        <view class="row between section-head">
+          <text class="heading">人气商品</text>
+          <button class="link small with-icon" bindtap="filter">全部商品<image class="ui-icon" src="/assets/ui/arrow.png" mode="aspectFit" /></button>
+        </view>
         <product-grid items="{{products}}"/>
       </view>
       <view class="section">
         <view class="heading section-head">会员活动</view>
         <view class="shortcut-grid panel">
           <view wx:for="{{benefits}}" wx:key="id" class="shortcut" bindtap="go" data-mode="{{item.id}}" role="button">
-            <text class="shortcut-icon">{{item.icon}}</text><text>{{item.name}}</text>
+            <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
           </view>
         </view>
+      </view>
+      <view class="section panel trade row between">
+        <view class="grow"><view class="strong">企业采购与社区团购</view><text class="small muted">支持礼盒及批量订购</text></view>
+        <button class="outline small" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
       </view>
       <view class="section"><button class="outline" data-mode="inquiry" bindtap="go">联系客服</button></view>
     </block>
   </view>
 
   <view wx:elif="{{tab === 'pass'}}" class="stack">
-    <view class="pass-cover">
-      <view class="kicker">会员权益</view>
-      <view class="title">{{pass.title || '鲜果特权卡'}}</view>
-      <view wx:if="{{profile.pass}}" class="pass-value">¥{{passBalance}}<text class="small"> 可用余额</text></view>
-      <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="small"> 消费抵扣额度</text></view>
+    <view class="pass-cover row between">
+      <view class="grow">
+        <view class="title">{{pass.title || '鲜果特权卡'}}</view>
+        <view wx:if="{{profile.pass}}" class="pass-value">¥{{passBalance}}<text class="small"> 可用余额</text></view>
+        <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="small"> 消费抵扣额度</text></view>
+      </view>
+      <view class="pass-icon"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
     </view>
     <view class="panel stack">
       <view class="heading">卡券规则</view>
@@ -73,7 +77,7 @@
       <view class="title">{{merchant.name}}</view>
       <view class="muted">{{merchant.contact}}</view>
       <view wx:if="{{merchant.phone}}" class="rule" bindtap="call">{{merchant.phone}}</view>
-      <view wx:if="{{merchant.address}}" class="rule" bindtap="map">{{merchant.address}} ›</view>
+      <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map">{{merchant.address}}<view class="chevron"></view></view>
     </view>
     <view class="row"><button class="grow primary" open-type="share" data-tab="card">分享名片</button><button class="grow" bindtap="saveContact">存入通讯录</button></view>
     <view class="panel stack">
@@ -88,7 +92,7 @@
     <view class="panel stack">
       <text class="title">{{merchant.name}}</text><text>{{merchant.description}}</text>
       <view class="rule"><text class="strong">主营</text>　时令水果、南北干货、湖南特产、鲜果礼盒</view>
-      <view wx:if="{{merchant.address}}" class="rule" bindtap="map">{{merchant.address}} ›</view>
+      <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map">{{merchant.address}}<view class="chevron"></view></view>
       <button class="primary" bindtap="go" data-mode="inquiry" data-id="business">企业采购咨询</button>
       <button class="outline" bindtap="call">{{merchant.phone ? '联系门店' : '在线留言'}}</button>
     </view>
@@ -96,7 +100,7 @@
 
   <view wx:elif="{{tab === 'me'}}" class="stack">
     <view class="profile">
-      <view class="row between"><view class="row"><view class="avatar">我</view><view class="heading">{{profile.name || '微信用户'}}</view></view><button class="check" bindtap="checkIn">{{checked ? '已签到' : '每日签到'}}</button></view>
+      <view class="row between"><view class="row"><view class="avatar"><image src="/assets/ui/me.png" mode="aspectFit" /></view><view class="heading">{{profile.name || '微信用户'}}</view></view><button class="check" bindtap="checkIn">{{checked ? '已签到' : '每日签到'}}</button></view>
       <view class="stats row">
         <view class="grow" bindtap="go" data-mode="points"><text class="stat-value">{{profile.points || 0}}</text>积分</view>
         <view class="grow" bindtap="go" data-mode="wallet"><text class="stat-value">{{usableCoupons || 0}}</text>可用券</view>
@@ -104,10 +108,10 @@
       </view>
     </view>
     <view class="panel">
-      <view class="row between"><text class="heading">我的订单</text><button class="link small" bindtap="orders">全部订单 ›</button></view>
+      <view class="row between"><text class="heading">我的订单</text><button class="link small with-icon" bindtap="orders">全部订单<image class="ui-icon" src="/assets/ui/arrow.png" mode="aspectFit" /></button></view>
       <view class="shortcut-grid order-links">
         <view wx:for="{{orderLinks}}" wx:key="id" class="shortcut" bindtap="orders" data-id="{{item.id}}" role="button">
-          <text class="shortcut-icon">{{item.icon}}</text><text>{{item.name}}</text>
+          <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
         </view>
       </view>
     </view>
@@ -120,15 +124,15 @@
       <text class="heading">我的服务</text>
       <view class="shortcut-grid">
         <view wx:for="{{apps}}" wx:key="id" class="shortcut" bindtap="go" data-mode="{{item.id}}" role="button">
-          <text class="shortcut-icon">{{item.icon}}</text><text>{{item.name}}</text>
+          <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
         </view>
       </view>
     </view>
-    <view class="panel row between"><text>想把好物分享给朋友？</text><button open-type="share" data-tab="shop">分享商城</button></view>
+    <button class="outline" open-type="share" data-tab="shop">分享商城</button>
   </view>
 </view>
 <view class="tabbar">
   <view wx:for="{{tabs}}" wx:key="id" class="tab {{item.id === tab ? 'active' : ''}}" bindtap="switchTab" data-id="{{item.id}}" aria-label="{{item.name}}" role="button">
-    <text class="tab-icon">{{item.icon}}</text><text>{{item.name}}</text>
+    <view class="tab-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
   </view>
 </view>

@@ -2,7 +2,7 @@
   <view wx:if="{{mode === 'catalog'}}" class="stack">
     <view class="searchbar row">
       <input class="grow" placeholder="输入名称或产地" value="{{query}}" confirm-type="search" bindinput="queryInput" bindconfirm="search" />
-      <button wx:if="{{query}}" class="link" bindtap="clear" aria-label="清空搜索">×</button>
+      <button wx:if="{{query}}" class="link small" bindtap="clear">清空</button>
       <button class="primary mini" bindtap="search">搜索</button>
     </view>
     <scroll-view scroll-x class="chips">
@@ -11,8 +11,8 @@
       </view>
     </scroll-view>
     <view class="row between sorts">
-      <button wx:for="{{sorting}}" wx:key="id" class="link {{sort === item.id || (item.id === 'price' && sort === 'price-desc') ? 'sort-active' : ''}}" data-id="{{item.id}}" bindtap="changeSort">{{item.name}}{{item.id === 'price' && sort === 'price' ? ' ↑' : item.id === 'price' && sort === 'price-desc' ? ' ↓' : ''}}</button>
-      <button class="link {{inStock ? 'sort-active' : ''}}" bindtap="toggleFilter">筛选 {{filterOpen ? '−' : '+'}}</button>
+      <button wx:for="{{sorting}}" wx:key="id" class="link {{sort === item.id || (item.id === 'price' && sort === 'price-desc') ? 'sort-active' : ''}}" data-id="{{item.id}}" bindtap="changeSort">{{item.id === 'price' && sort === 'price' ? '价格升序' : item.id === 'price' && sort === 'price-desc' ? '价格降序' : item.name}}</button>
+      <button class="link {{inStock ? 'sort-active' : ''}}" bindtap="toggleFilter">{{filterOpen ? '收起筛选' : '筛选'}}</button>
     </view>
     <view wx:if="{{filterOpen}}" class="panel row between"><text>仅显示有货商品</text><switch checked="{{inStock}}" color="#31593c" bindchange="filterStock" /></view>
   </view>
@@ -24,19 +24,19 @@
       <product-grid wx:if="{{items.length}}" items="{{items}}" />
       <view wx:else class="empty">
         {{mode === 'catalog' ? '没有找到符合条件的商品' : mode === 'history' ? '暂无浏览记录' : '还没有收藏商品'}}
-        <button wx:if="{{mode !== 'catalog'}}" class="link" bindtap="home">去商城逛逛 ›</button>
+        <button wx:if="{{mode !== 'catalog'}}" class="link" bindtap="home">返回商城</button>
       </view>
     </block>
 
     <view wx:elif="{{mode === 'product'}}" class="stack">
       <image class="large-photo" src="{{product.photo}}" mode="aspectFill" bindtap="zoom" aria-label="查看商品大图" />
-      <view class="panel stack">
+      <view class="panel product-summary stack">
         <view class="row between">
           <text class="price big">¥{{sku.shownPrice}}</text><text class="tag">{{product.tag}}</text>
         </view>
         <text class="title">{{product.name}}</text>
-        <view class="row between"><text class="muted">{{product.origin}}</text><button class="link small" open-type="share">分享 ↗</button></view>
-        <view class="rule row between" bindtap="openSheet" data-id="buy" role="button"><text>已选 {{sku.label}} × {{qty}}</text><text>›</text></view>
+        <view class="row between"><text class="muted">{{product.origin}}</text><button class="link small" open-type="share">分享商品</button></view>
+        <view class="rule row between spec-selection" bindtap="openSheet" data-id="buy" aria-role="button"><text>已选 {{sku.label}}，{{qty}} 件</text><view class="chevron"></view></view>
       </view>
       <view class="panel stack">
         <view class="row tabsline">
@@ -50,9 +50,9 @@
         </view>
       </view>
       <view class="fixed product-footer">
-        <button class="link compact" data-mode="inquiry" bindtap="go">客服</button>
-        <button class="link compact" bindtap="favorite">{{favorite ? '已收藏' : '收藏'}}</button>
-        <button class="link compact" data-mode="cart" bindtap="go">购物车</button>
+        <button class="link compact" data-mode="inquiry" bindtap="go"><image src="/assets/ui/chat.png" mode="aspectFit" /><text>客服</text></button>
+        <button class="link compact {{favorite ? 'saved' : ''}}" bindtap="favorite"><image src="/assets/ui/star.png" mode="aspectFit" /><text>{{favorite ? '已收藏' : '收藏'}}</text></button>
+        <button class="link compact" data-mode="cart" bindtap="go"><image src="/assets/ui/cart.png" mode="aspectFit" /><text>购物车</text></button>
         <button class="grow outline" data-id="cart" bindtap="openSheet">加入购物车</button>
         <button class="grow primary" data-id="buy" bindtap="openSheet">立即购买</button>
       </view>
@@ -62,7 +62,7 @@
           <view class="row">
             <image class="thumb" src="{{product.photo}}" mode="aspectFill" />
             <view class="grow"><view class="price big">¥{{sku.shownPrice}}</view><view class="muted small">库存 {{sku.stock}} 件</view></view>
-            <button class="link" bindtap="closeSheet" aria-label="关闭">×</button>
+            <button class="link" bindtap="closeSheet">关闭</button>
           </view>
           <view class="strong">规格</view>
           <view class="row wrap">
@@ -71,8 +71,8 @@
           <view class="row between">
             <text class="strong">数量</text>
             <view class="stepper">
-              <button aria-label="减少数量" data-delta="-1" bindtap="quantity" disabled="{{qty === 1}}">−</button><text>{{qty}}</text>
-              <button aria-label="增加数量" data-delta="1" bindtap="quantity" disabled="{{qty >= sku.stock}}">＋</button>
+              <button aria-label="减少数量" data-delta="-1" bindtap="quantity" disabled="{{qty === 1}}">-</button><text>{{qty}}</text>
+              <button aria-label="增加数量" data-delta="1" bindtap="quantity" disabled="{{qty >= sku.stock}}">+</button>
             </view>
           </view>
           <button class="primary" loading="{{sending}}" disabled="{{!sku.stock || sending}}" bindtap="confirmSKU">{{sheet === 'buy' ? '去结算' : '确认加入购物车'}}</button>
@@ -83,7 +83,9 @@
     <view wx:elif="{{mode === 'cart'}}" class="stack">
       <block wx:if="{{items.length}}">
         <view wx:for="{{items}}" wx:key="sku" class="panel row cart-item">
-          <button class="checkbox {{selected[item.sku] ? 'ticked' : ''}}" aria-label="选择 {{item.name}}" bindtap="toggleLine" data-id="{{item.sku}}">{{selected[item.sku] ? '✓' : ''}}</button>
+          <button class="checkbox {{selected[item.sku] ? 'ticked' : ''}}" aria-label="{{(selected[item.sku] ? '取消选择 ' : '选择 ') + item.name}}" bindtap="toggleLine" data-id="{{item.sku}}">
+            <image wx:if="{{selected[item.sku]}}" class="ui-icon" src="/assets/ui/check.png" mode="aspectFit" />
+          </button>
           <image class="thumb" src="{{item.photo}}" mode="aspectFill" />
           <view class="grow">
             <view class="row between"><text class="strong">{{item.name}}</text><button class="link small" data-id="{{item.sku}}" data-delta="0" bindtap="editCart">移除</button></view>
@@ -91,38 +93,41 @@
             <view class="row between">
               <text class="price">¥{{item.shownPrice}}</text>
               <view class="stepper">
-                <button data-id="{{item.sku}}" data-delta="-1" bindtap="editCart" disabled="{{sending}}" aria-label="减少数量">−</button>
+                <button data-id="{{item.sku}}" data-delta="-1" bindtap="editCart" disabled="{{sending}}" aria-label="减少数量">-</button>
                 <text>{{item.qty}}</text>
-                <button data-id="{{item.sku}}" data-delta="1" bindtap="editCart" disabled="{{sending || item.qty >= item.stock}}" aria-label="增加数量">＋</button>
+                <button data-id="{{item.sku}}" data-delta="1" bindtap="editCart" disabled="{{sending || item.qty >= item.stock}}" aria-label="增加数量">+</button>
               </view>
             </view>
             <view wx:if="{{item.qty > item.stock}}" class="small danger">当前库存 {{item.stock}} 件</view>
           </view>
         </view>
         <view class="fixed">
-          <button class="link small" bindtap="toggleAll">{{allSelected ? '☑' : '□'}} 全选</button>
+          <button class="link small all-control" bindtap="toggleAll">
+            <view class="select-indicator {{allSelected ? 'ticked' : ''}}"><image wx:if="{{allSelected}}" class="ui-icon" src="/assets/ui/check.png" mode="aspectFit" /></view>
+            <text>全选</text>
+          </button>
           <view class="grow">合计 <text class="price">¥{{selectedTotal}}</text></view>
           <button class="primary" disabled="{{!selectedCount}}" bindtap="checkoutCart">去结算 ({{selectedCount}})</button>
         </view>
       </block>
-      <view wx:else class="empty">购物车还空着<button class="link" bindtap="home">去商城逛逛 ›</button></view>
+      <view wx:else class="empty">购物车还空着<button class="link" bindtap="home">返回商城</button></view>
     </view>
 
     <view wx:elif="{{mode === 'checkout'}}" class="stack">
       <view wx:if="{{kind === 'goods'}}" class="panel row between" bindtap="chooseAddress" role="button">
         <view wx:if="{{selectedAddress.id}}" class="grow"><view class="strong">{{selectedAddress.name}}　{{selectedAddress.phone}}</view><view class="small muted">{{selectedAddress.region}} {{selectedAddress.detail}}</view></view>
-        <text wx:else class="strong">添加收货地址</text><text>›</text>
+        <text wx:else class="strong">添加收货地址</text><view class="chevron"></view>
       </view>
       <view wx:if="{{quoteError}}" class="empty">{{quoteError}}<button class="link" bindtap="requote">重试</button></view>
       <view wx:if="{{quote}}" class="panel stack">
         <view wx:for="{{quote.items}}" wx:key="sku" class="rule row">
           <image class="thumb" src="{{item.photo}}" mode="aspectFill" />
-          <view class="grow"><view class="strong">{{item.name}}</view><view class="small muted">{{item.label}} × {{item.qty}}</view></view>
+          <view class="grow"><view class="strong">{{item.name}}</view><view class="small muted">{{item.label}}，{{item.qty}} 件</view></view>
           <text class="price">¥{{item.lineTotal}}</text>
         </view>
       </view>
       <view wx:if="{{quote && kind === 'goods'}}" class="panel">
-        <view class="rule row between" bindtap="chooseCoupon" role="button"><text>优惠券</text><text class="muted">{{couponTitle || ('可用 ' + eligibleCoupons.length + ' 张')}} ›</text></view>
+        <view class="rule row between" bindtap="chooseCoupon" aria-role="button"><text>优惠券</text><view class="row"><text class="muted">{{couponTitle || ('可用 ' + eligibleCoupons.length + ' 张')}}</text><view class="chevron"></view></view></view>
         <view wx:if="{{profile.pass.active && profile.pass.balance}}" class="rule row between"><text>使用特权卡抵扣</text><switch checked="{{usePass}}" color="#31593c" bindchange="togglePass" /></view>
         <view class="rule row between"><text>配送费</text><text>¥{{quote.freightText}}</text></view>
         <view wx:if="{{quote.discount}}" class="rule row between"><text>优惠券抵扣</text><text>−¥{{quote.discountText}}</text></view>
@@ -146,7 +151,7 @@
         <view wx:for="{{orderItem.items}}" wx:key="sku" class="rule row">
           <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
         </view>
-        <view class="row between"><text>实付 <text class="price">¥{{orderItem.totalText}}</text></text><text>详情 ›</text></view>
+        <view class="row between"><text>订单金额 <text class="price">¥{{orderItem.totalText}}</text></text><view class="row">详情<view class="chevron"></view></view></view>
       </view>
       <view wx:if="{{!items.length}}" class="empty">此状态下暂无订单</view>
     </view>
@@ -185,7 +190,7 @@
       <view wx:for="{{addressList}}" wx:key="id" class="panel stack">
         <view class="row between" bindtap="pickAddress" data-id="{{item.id}}">
           <view class="grow"><view class="strong">{{item.name}}　{{item.phone}} <text wx:if="{{item.default}}" class="tag">默认</text></view><view class="small muted">{{item.region}} {{item.detail}}</view></view>
-          <text wx:if="{{choose}}">选择 ›</text>
+          <view wx:if="{{choose}}" class="row">选择<view class="chevron"></view></view>
         </view>
         <view class="row">
           <button class="link small" data-mode="address" data-id="{{item.id}}" bindtap="go">编辑</button>
@@ -226,11 +231,11 @@
     </view>
 
     <view wx:elif="{{mode === 'checkin'}}" class="panel stack feature-card">
-      <view class="feature-icon">✓</view>
+      <view class="feature-icon"><image src="/assets/ui/calendar.png" mode="aspectFit" /></view>
       <text class="title">每日签到</text><text class="muted">每天签到可领 10 积分</text>
       <text class="strong">当前积分 {{profile.points}}</text>
       <button class="primary" disabled="{{profile.checked || sending}}" bindtap="checkIn">{{profile.checked ? '今日已签到' : '立即签到'}}</button>
-      <button class="link" data-mode="points" bindtap="go">去积分商城 ›</button>
+      <button class="link" data-mode="points" bindtap="go">去积分商城</button>
     </view>
 
     <view wx:elif="{{mode === 'points' || mode === 'coupons' || mode === 'wallet'}}" class="stack">
@@ -240,7 +245,7 @@
           <view><view class="strong">{{item.title}}</view><text class="small muted">满 ¥{{item.minimumText}} 可用</text></view>
           <view class="align-right"><view class="price big">¥{{item.amountText}}</view><text class="tag">{{item.used ? '已用' : '可用'}}</text></view>
         </view>
-        <view wx:if="{{!profile.coupons.length}}" class="empty">券包暂无优惠券<button class="link" bindtap="go" data-mode="coupons">去领券 ›</button></view>
+        <view wx:if="{{!profile.coupons.length}}" class="empty">券包暂无优惠券<button class="link" bindtap="go" data-mode="coupons">去领券</button></view>
       </block>
       <block wx:else>
         <view wx:for="{{rewards}}" wx:key="id" class="panel row between">
@@ -256,9 +261,9 @@
           <button wx:for="{{activityTabs}}" wx:key="*this" class="chip {{activityTab === index ? 'chosen' : ''}}" bindtap="activityTab" data-index="{{index}}">{{item}}</button>
         </view>
         <view wx:if="{{activityTab === 0 && demo}}" class="panel stack feature-card">
-          <view class="feature-icon">✦</view><text class="heading">幸运大转盘</text><text class="muted">每位用户可参与一次</text>
+          <view class="feature-icon"><image src="/assets/ui/gift.png" mode="aspectFit" /></view><text class="heading">幸运大转盘</text><text class="muted">每位用户可参与一次</text>
           <button class="primary" disabled="{{sending || profile.prizes.length}}" bindtap="draw">{{profile.prizes.length ? '已抽奖' : '参与抽奖'}}</button>
-          <button class="link" data-mode="prizes" bindtap="go">中奖记录 ›</button>
+          <button class="link" data-mode="prizes" bindtap="go">中奖记录</button>
         </view>
         <view wx:else class="empty">暂无活动</view>
       </view>
@@ -269,8 +274,8 @@
     </view>
 
     <view wx:elif="{{mode === 'settings'}}" class="panel">
-      <view class="rule row between" bindtap="editNickname" role="button"><text>昵称</text><text>{{profile.name}} ›</text></view>
-      <view class="rule row between" bindtap="go" data-mode="addresses" role="button"><text>收货地址</text><text>›</text></view>
+      <view class="rule row between" bindtap="editNickname" aria-role="button"><text>昵称</text><view class="row">{{profile.name}}<view class="chevron"></view></view></view>
+      <view class="rule row between" bindtap="go" data-mode="addresses" aria-role="button"><text>收货地址</text><view class="chevron"></view></view>
     </view>
 
     <view wx:elif="{{mode === 'follow'}}">
@@ -279,7 +284,7 @@
     </view>
 
     <view wx:elif="{{mode === 'inquiry'}}" class="stack">
-      <view wx:if="{{sent}}" class="panel stack feature-card"><view class="feature-icon">✓</view><text class="heading">留言已提交</text><button class="primary" bindtap="home">返回商城</button></view>
+      <view wx:if="{{sent}}" class="panel stack feature-card"><view class="feature-icon"><image src="/assets/ui/check.png" mode="aspectFit" /></view><text class="heading">留言已提交</text><button class="primary" bindtap="home">返回商城</button></view>
       <block wx:else>
         <view class="panel">
           <view class="heading form-title">{{business ? '企业采购及团购' : '联系门店客服'}}</view>
