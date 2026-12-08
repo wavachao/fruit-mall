@@ -150,6 +150,56 @@ function admin(path, method = 'GET', data) {
   return raw('/admin' + path, method, data, getAdminToken())
 }
 
+function uploadImage(filePath) {
+  return new Promise((resolve, reject) => {
+    const token = getAdminToken()
+    if (!token) {
+      const err = new Error('请先登录商家账号')
+      err.status = 401
+      err.authRequired = true
+      return reject(err)
+    }
+    wx.uploadFile({
+      url: config.baseURL + '/admin/upload',
+      filePath,
+      name: 'file',
+      timeout: 30000,
+      header: {
+        Authorization: 'Bearer ' + token,
+        'X-Admin-Token': token
+      },
+      success(response) {
+        let data = {}
+        try {
+          data = typeof response.data === 'string' ? JSON.parse(response.data) : (response.data || {})
+        } catch {
+          data = {}
+        }
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          if (data && data.url) {
+            resolve({ url: data.url, name: data.name || '' })
+          } else {
+            reject(new Error('上传响应异常，请重试'))
+          }
+        } else {
+          const error = new Error((data && data.error) || ('图片上传失败 (' + response.statusCode + ')'))
+          error.status = response.statusCode
+          if (response.statusCode === 401 || response.statusCode === 403) {
+            error.authRequired = true
+          }
+          reject(error)
+        }
+      },
+      fail(err) {
+        const msg = err && err.errMsg && err.errMsg.includes('timeout')
+          ? '图片上传超时，请稍后重试'
+          : '图片上传失败，请检查网络'
+        reject(new Error(msg))
+      }
+    })
+  })
+}
+
 function maskPhone(phone) {
   if (!phone || phone.length < 7) return phone || ''
   return phone.slice(0, 3) + '****' + phone.slice(-4)
@@ -180,19 +230,46 @@ function picture(name) {
   return '/assets/' + name + '.jpg'
 }
 
-function presentation(product) {
+function decorateProduct(product) {
   const parts = splitPrice(product.price)
-  const defaultSku = (product.skus || []).find(s => s.stock > 0) || (product.skus || [])[0]
+  const skus = product.skus || []
+  const inStockSku = skus.find(s => s.stock > 0) || null
+  const rawList = []
+  const seenRaw = new Set()
+  const pushRaw = val => {
+    const s = String(val || '').trim()
+    if (!s || seenRaw.has(s)) return
+    seenRaw.add(s)
+    rawList.push(s)
+  }
+  pushRaw(product.image)
+  if (Array.isArray(product.images)) {
+    for (const img of product.images) pushRaw(img)
+  }
+  const photos = []
+  const seenUrl = new Set()
+  for (const item of rawList) {
+    const url = picture(item)
+    if (!seenUrl.has(url)) {
+      seenUrl.add(url)
+      photos.push(url)
+    }
+  }
+  if (!photos.length) photos.push(picture(product.image))
   return {
     ...product,
-    photo: picture(product.image),
+    photos,
+    photo: photos[0] || picture(product.image),
     shownPrice: money(product.price),
     priceInt: parts.intPart,
     priceDec: parts.decPart,
     origPrice: product.originalPrice && product.originalPrice > product.price ? money(product.originalPrice) : '',
-    defaultSkuId: defaultSku ? defaultSku.id : ''
+    defaultSkuId: inStockSku ? inStockSku.id : '',
+    soldOut: !inStockSku
   }
 }
+
+const presentation = decorateProduct
 
 function bindLine(line) {
   return {
@@ -235,9 +312,9 @@ function open(mode, params) {
   wx.navigateTo({ url: route(mode, params) })
 }
 
-function requireLogin() {
+function requireLogin(redirect) {
   if (isLoggedIn()) return true
-  open('login')
+  open('login', redirect ? { redirect } : {})
   return false
 }
 
@@ -245,22 +322,25 @@ function tip(title) {
   wx.showToast({ title: String(title || ''), icon: 'none', duration: 2200 })
 }
 
-function confirm(title, content, editable = false) {
+function confirm(title, content, editable = false, defaultValue = '') {
   return new Promise(resolve => {
-    wx.showModal({
-      title, content, editable,
-      placeholderText: editable ? content : '',
-      success: result => resolve(result.confirm ? (editable ? result.content : true) : false),
+    const modal = {
+      title,
+      content: editable ? String(defaultValue || '') : String(content || ''),
+      editable,
+      success: result => resolve(result.confirm ? (editable ? String(result.content || '').trim() : true) : false),
       fail: () => resolve(false)
-    })
+    }
+    if (editable) modal.placeholderText = String(content || '')
+    wx.showModal(modal)
   })
 }
 
 module.exports = {
-  request, account, admin, isLoggedIn, getCustomerToken, requireLogin,
+  request, account, admin, uploadImage, isLoggedIn, getCustomerToken, requireLogin,
   wechatLogin, phoneLogin, phoneRegister, logout,
   getAdminToken, setAdminToken, merchantLogin, merchantLogout,
   merchantSSO, merchantBindCurrentWechat, merchantUnbindCurrentWechat,
-  maskPhone, config, money, splitPrice, date, today, picture, presentation,
+  maskPhone, config, money, splitPrice, date, today, picture, presentation, decorateProduct,
   bindLine, bindOrder, route, open, tip, confirm
 }

@@ -36,22 +36,184 @@ const promises = [
 const merchantFallback = { name: m.config.appName || '鲜果集', bossName: '门店主理人', bossTitle: '店长', contact: '门店客服', views: 411, likes: 86 }
 const initialOf = name => Array.from(String(name || '').trim())[0] || '鲜'
 
+function haptic(type = 'light') {
+  try {
+    if (typeof wx.vibrateShort === 'function') wx.vibrateShort({ type, fail: () => {} })
+  } catch {}
+}
+
+function getWindowMetrics() {
+  try {
+    if (typeof wx.getWindowInfo === 'function') {
+      const info = wx.getWindowInfo()
+      if (info && info.windowWidth) return info
+    }
+  } catch {}
+  try {
+    if (typeof wx.getSystemInfoSync === 'function') {
+      const info = wx.getSystemInfoSync()
+      if (info && info.windowWidth) return info
+    }
+  } catch {}
+  return { windowWidth: 375, windowHeight: 667 }
+}
+
 Page({
   data: {
     tabs: m.config.catalogOnly ? tabs.filter(t => t.id !== 'pass' && t.id !== 'me') : tabs,
-    orderLinks, apps, promises, tab: 'shop', categories: [], products: [], campaigns: [],
+    orderLinks, apps, promises, tab: 'shop', activeTabIndex: 0,
+    categories: [], products: [], campaigns: [],
     catalogOnly: m.config.catalogOnly, merchant: merchantFallback,
     merchantInitial: initialOf(merchantFallback.name), loggedIn: m.isLoggedIn(),
-    cartCount: 0, profile: {}, maskedPhone: '',
-    memberCode: '800001', pass: {}, busy: true, error: '', liked: false
+    cartCount: 0, usableCoupons: 0, profile: {}, maskedPhone: '',
+    memberCode: '800001', pass: {}, passBalance: '', passExpiry: '', passActive: false,
+    checked: false, busy: true, error: '', liked: false,
+    themeClass: 'theme-light', glassClass: 'glass-on',
+    // Motion & micro-interaction state
+    flyOrbs: [], cartBump: false, likePop: false,
+    fxToast: '', fxToastKey: 0
+  },
+  schedule(fn, delay) {
+    if (!this._timers) this._timers = new Set()
+    const id = setTimeout(() => {
+      if (this._timers) this._timers.delete(id)
+      if (!this._unloaded) fn()
+    }, delay)
+    this._timers.add(id)
+    return id
+  },
+  clearTimer(id) {
+    if (!id) return
+    clearTimeout(id)
+    if (this._timers) this._timers.delete(id)
+  },
+  tabIndexOf(tabId) {
+    const idx = (this.data.tabs || []).findIndex(t => t.id === tabId)
+    return idx >= 0 ? idx : 0
+  },
+  applyAppearance(ap) {
+    const app = getApp()
+    const info = ap || (app && app.getAppearance ? app.getAppearance() : { themeClass: 'theme-light', glassClass: 'glass-on' })
+    this.setData({ themeClass: info.themeClass, glassClass: info.glassClass })
+    if (app && app.syncNavBar) app.syncNavBar('home', this.data.tab)
   },
   onLoad(options) {
-    this.setData({ tab: this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop' })
+    this._unloaded = false
+    this._timers = new Set()
+    this._orbSeq = 0
+    const tab = this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop'
+    this.setData({ tab, activeTabIndex: this.tabIndexOf(tab) })
+    const app = getApp()
+    if (app && app.getAppearance) {
+      this.applyAppearance(app.getAppearance())
+      this._unsubAppearance = app.subscribeAppearance(ap => this.applyAppearance(ap))
+    }
     this.load()
   },
   onShow() {
+    this.applyAppearance()
     this.refreshAccount()
     if (!this.data.busy && this.data.products.length) this.load(true)
+  },
+  onUnload() {
+    this._unloaded = true
+    if (this._timers) {
+      this._timers.forEach(id => clearTimeout(id))
+      this._timers.clear()
+    }
+    if (this._unsubAppearance) {
+      this._unsubAppearance()
+      this._unsubAppearance = null
+    }
+  },
+  bumpCart() {
+    this.clearTimer(this._cartBumpTimer)
+    this.clearTimer(this._cartBumpKickTimer)
+    haptic('light')
+    const trigger = () => {
+      this.setData({ cartBump: true })
+      this._cartBumpTimer = this.schedule(() => {
+        this.setData({ cartBump: false })
+      }, 440)
+    }
+    if (this.data.cartBump) {
+      this.setData({ cartBump: false })
+      this._cartBumpKickTimer = this.schedule(trigger, 20)
+    } else {
+      trigger()
+    }
+  },
+  launchFlyOrb(startX, startY) {
+    if (this.data.glassClass === 'glass-off') {
+      this.bumpCart()
+      return
+    }
+    const win = getWindowMetrics()
+    const sx = typeof startX === 'number' && Number.isFinite(startX) ? startX : win.windowWidth * 0.5
+    const sy = typeof startY === 'number' && Number.isFinite(startY) ? startY : win.windowHeight * 0.55
+    const query = wx.createSelectorQuery().in(this)
+    query.select('.cart-chip').boundingClientRect()
+    query.select('.float-cart-btn').boundingClientRect()
+    query.exec(rects => {
+      if (this._unloaded) return
+      const chip = rects && rects[0]
+      const fab = rects && rects[1]
+      let target = null
+      if (chip && chip.width > 0 && chip.top >= 0 && chip.top < 200) {
+        target = chip
+      } else if (fab && fab.width > 0) {
+        target = fab
+      } else if (chip && chip.width > 0) {
+        target = chip
+      }
+      const tx = target ? (target.left + target.width / 2) : (win.windowWidth - 34)
+      const ty = target ? (target.top + target.height / 2) : (win.windowHeight - 120)
+      const orbId = ++this._orbSeq
+      const orb = {
+        id: orbId,
+        sx: Math.round(sx),
+        sy: Math.round(sy),
+        dx: Math.round(tx - sx),
+        dy: Math.round(ty - sy),
+        active: false
+      }
+      const next = (this.data.flyOrbs || []).slice(-7).concat(orb)
+      this.setData({ flyOrbs: next }, () => {
+        this.schedule(() => {
+          const list = this.data.flyOrbs || []
+          const idx = list.findIndex(o => o.id === orbId)
+          if (idx >= 0) this.setData({ ['flyOrbs[' + idx + '].active']: true })
+          this.schedule(() => this.bumpCart(), 510)
+          this.schedule(() => {
+            const cur = this.data.flyOrbs || []
+            if (cur.some(o => o.id === orbId)) {
+              this.setData({ flyOrbs: cur.filter(o => o.id !== orbId) })
+            }
+          }, 560)
+        }, 24)
+      })
+    })
+  },
+  showFxToast(text) {
+    this.clearTimer(this._fxToastTimer)
+    this.clearTimer(this._fxToastKickTimer)
+    haptic('medium')
+    const key = (this.data.fxToastKey || 0) + 1
+    const show = () => {
+      this.setData({ fxToast: text, fxToastKey: key })
+      this._fxToastTimer = this.schedule(() => {
+        this.setData({ fxToast: '' })
+      }, 1350)
+    }
+    if (this.data.fxToast) {
+      this.setData({ fxToast: '' })
+      this._fxToastKickTimer = this.schedule(show, 24)
+    } else {
+      show()
+    }
+  },
+  reload() {
+    this.load(false)
   },
   async load(silent = false) {
     if (!silent) this.setData({ busy: true, error: '' })
@@ -87,12 +249,17 @@ Page({
   },
   async refreshAccount() {
     if (m.config.catalogOnly) return
+    const cleared = {
+      loggedIn: false, profile: {}, maskedPhone: '', usableCoupons: 0,
+      cartCount: 0, passBalance: '', passExpiry: '', passActive: false, checked: false
+    }
     if (!m.isLoggedIn()) {
-      this.setData({ loggedIn: false, profile: {}, maskedPhone: '', usableCoupons: 0, cartCount: 0, passBalance: '', passExpiry: '', checked: false })
+      this.setData(cleared)
       return
     }
     try {
       const profile = await m.account('/me')
+      const passActive = !!(profile.pass && (!profile.pass.expiresAt || new Date(profile.pass.expiresAt).getTime() > Date.now()))
       this.setData({
         loggedIn: true,
         profile,
@@ -100,13 +267,14 @@ Page({
         memberCode: (profile.id || '800001').replace(/[^0-9a-f]/gi, '').slice(-6).toUpperCase() || '800001',
         usableCoupons: (profile.coupons || []).filter(c => !c.used).length,
         cartCount: (profile.cart || []).reduce((count, line) => count + line.qty, 0),
-        passBalance: profile.pass ? m.money(profile.pass.balance) : '',
-        passExpiry: profile.pass ? m.date(profile.pass.expiresAt) : '',
+        passActive,
+        passBalance: passActive ? m.money(profile.pass.balance) : '',
+        passExpiry: passActive ? m.date(profile.pass.expiresAt) : '',
         checked: profile.checkIn === m.today()
       })
     } catch (error) {
       if (error.authRequired) {
-        this.setData({ loggedIn: false, profile: {}, maskedPhone: '', cartCount: 0 })
+        this.setData(cleared)
       } else if (this.data.tab === 'me' || this.data.tab === 'pass') {
         m.tip(error.message)
       }
@@ -114,18 +282,26 @@ Page({
   },
   switchTab(event) {
     const tab = event.currentTarget.dataset.id
-    this.setData({ tab })
+    if (tab !== this.data.tab) haptic('light')
+    this.setData({ tab, activeTabIndex: this.tabIndexOf(tab) })
+    const app = getApp()
+    if (app && app.syncNavBar) app.syncNavBar('home', tab)
     wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     if (tab === 'me' || tab === 'pass') this.refreshAccount()
   },
   go(event) {
     const { mode, id } = event.currentTarget.dataset
+    const app = getApp()
     if (mode === 'passTab') {
-      this.setData({ tab: 'pass' })
+      haptic('light')
+      this.setData({ tab: 'pass', activeTabIndex: this.tabIndexOf('pass') })
+      if (app && app.syncNavBar) app.syncNavBar('home', 'pass')
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
       this.refreshAccount()
     } else if (mode === 'shopTab') {
-      this.setData({ tab: 'shop' })
+      haptic('light')
+      this.setData({ tab: 'shop', activeTabIndex: this.tabIndexOf('shop') })
+      if (app && app.syncNavBar) app.syncNavBar('home', 'shop')
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     } else m.open(mode, id ? { id } : {})
   },
@@ -134,12 +310,17 @@ Page({
     m.open(kind === 'group' ? 'group' : 'flash')
   },
   async quickAdd(event) {
-    const { sku, name } = event.detail || {}
+    const { sku, name, x, y } = event.detail || {}
     if (!sku) return
     if (!m.requireLogin()) return
     try {
-      await m.account('/cart/' + sku, 'PUT', { delta: 1 })
-      await this.refreshAccount()
+      const lines = await m.account('/cart/' + sku, 'PUT', { delta: 1 })
+      if (Array.isArray(lines)) {
+        this.setData({ cartCount: lines.reduce((count, line) => count + line.qty, 0) })
+      } else {
+        await this.refreshAccount()
+      }
+      this.launchFlyOrb(x, y)
       m.tip('已加入购物车：' + (name || '商品'))
     } catch (error) {
       if (error.authRequired) return m.open('login')
@@ -150,8 +331,9 @@ Page({
     m.open('catalog', { category: event.currentTarget.dataset.id || '' })
   },
   orders(event) {
-    if (!m.requireLogin()) return
-    m.open('orders', { status: event.currentTarget.dataset.id || '' })
+    const status = event.currentTarget.dataset.id || ''
+    if (!m.requireLogin(m.route('orders', { status }))) return
+    m.open('orders', { status })
   },
   openLogin() {
     m.open('login')
@@ -168,7 +350,11 @@ Page({
       const previous = this.data.checked
       await m.account('/check-in', 'POST', {})
       await this.refreshAccount()
-      m.tip(previous ? '今天已经签到' : '签到成功，获得 10 积分')
+      if (previous) {
+        m.tip('今天已经签到')
+      } else {
+        this.showFxToast('+10 积分 ✨')
+      }
     } catch (error) {
       if (error.authRequired) return m.open('login')
       m.tip(error.message)
@@ -178,8 +364,12 @@ Page({
     if (this.data.liked) return m.tip('已经点赞过啦')
     try {
       const res = await m.request('/store/like', 'POST', {})
-      this.setData({ liked: true, 'merchant.likes': res.likes })
-      m.tip('感谢点赞支持')
+      this.clearTimer(this._likePopTimer)
+      haptic('light')
+      this.setData({ liked: true, likePop: true, 'merchant.likes': res.likes })
+      this._likePopTimer = this.schedule(() => {
+        this.setData({ likePop: false })
+      }, 650)
     } catch (error) { m.tip(error.message) }
   },
   call() {

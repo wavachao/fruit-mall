@@ -1,4 +1,5 @@
-<view class="home safe">
+<view class="page-root {{themeClass}} {{glassClass}}">
+<view class="home home-page safe">
   <!-- TAB 1: SHOP -->
   <view wx:if="{{tab === 'shop'}}">
     <view class="shop-top-wash">
@@ -8,13 +9,13 @@
           <text class="grow muted">搜索水果、干货、特产、产地</text>
           <text class="search-cta">搜索</text>
         </view>
-        <view wx:if="{{!catalogOnly}}" class="cart-chip" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
+        <view wx:if="{{!catalogOnly}}" class="cart-chip {{cartBump ? 'cart-chip-bump' : ''}}" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
           <image class="ui-icon" src="/assets/ui/cart.png" mode="aspectFit" />
-          <text wx:if="{{cartCount}}" class="count">{{cartCount > 99 ? '99+' : cartCount}}</text>
+          <text wx:if="{{cartCount}}" class="count {{cartBump ? 'badge-bump' : ''}}">{{cartCount > 99 ? '99+' : cartCount}}</text>
         </view>
       </view>
 
-      <view class="hero" bindtap="filter" data-id="fruit">
+      <view class="hero" hover-class="spring-press" hover-stay-time="70" bindtap="filter" data-id="fruit">
         <image class="hero-photo" src="/assets/seasonal.jpg" mode="aspectFill" />
         <view class="hero-mask"></view>
         <view class="hero-copy">
@@ -28,12 +29,35 @@
     <view class="shop-body">
       <view class="notice-bar row" bindtap="go" data-mode="inquiry" data-id="business">
         <text class="notice-tag">公告</text>
-        <text class="notice-text grow">{{merchant.notice || '承接单位团购、企业采购、批发合作 · 满 ¥99 包邮 · 坏果包赔'}}</text>
+        <text class="notice-text grow">{{merchant.notice || (catalogOnly ? '承接单位团购、企业采购、批发合作 · 源头鲜果直供 · 欢迎在线咨询' : '承接单位团购、企业采购、批发合作 · 满 ¥99 包邮 · 坏果包赔')}}</text>
         <view class="chevron"></view>
       </view>
 
-      <view wx:if="{{error}}" class="empty section">{{error}}<button class="link" bindtap="load">重新加载</button></view>
-      <view wx:elif="{{busy}}" class="empty section">正在为您挑选当季鲜果…</view>
+      <view wx:if="{{error}}" class="empty section">{{error}}<button class="link" bindtap="reload">重新加载</button></view>
+      <view wx:elif="{{busy}}" class="home-skeleton section">
+        <view class="panel cat-panel">
+          <view class="sk-line short" style="margin-bottom:20rpx"></view>
+          <view class="categories">
+            <view class="category" wx:for="{{[1,2,3,4]}}" wx:key="*this">
+              <view class="sk-box sk-cat-thumb"></view>
+              <view class="sk-line sk-cat-label"></view>
+            </view>
+          </view>
+        </view>
+        <view class="skeleton-grid section">
+          <view class="skeleton-card" wx:for="{{[1,2,3,4]}}" wx:key="*this">
+            <view class="sk-box skeleton-photo"></view>
+            <view class="skeleton-card-body">
+              <view class="sk-line"></view>
+              <view class="sk-line short"></view>
+              <view class="row between" style="margin-top:6rpx">
+                <view class="sk-line xs"></view>
+                <view class="sk-circle" style="width:48rpx;height:48rpx"></view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
       <block wx:else>
         <!-- SELF-OPERATED CATEGORIES -->
         <view class="panel cat-panel section">
@@ -49,7 +73,7 @@
             </view>
           </view>
           <view class="categories">
-            <view class="category" wx:for="{{categories}}" wx:key="id" bindtap="filter" data-id="{{item.id}}" role="button">
+            <view class="category" hover-class="spring-press" hover-stay-time="60" wx:for="{{categories}}" wx:key="id" bindtap="filter" data-id="{{item.id}}" role="button">
               <image src="{{item.photo}}" mode="aspectFill" />
               <text class="cat-name">{{item.name}}</text>
             </view>
@@ -67,7 +91,7 @@
             <text class="tiny muted">领券下单更优惠</text>
           </view>
           <view class="zone-grid">
-            <view class="zone-left" bindtap="go" data-mode="points">
+            <view class="zone-left" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="points">
               <text class="vip-chip">VIP</text>
               <view class="zone-icon c-gold"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
               <text class="strong">积分商城</text>
@@ -76,12 +100,12 @@
             <view class="zone-right">
               <view class="zone-banner">每日签到 · 领券立减</view>
               <view class="zone-subgrid">
-                <view class="zone-mini" bindtap="go" data-mode="checkin">
+                <view class="zone-mini" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="checkin">
                   <view class="zone-icon c-amber"><image src="/assets/ui/calendar.png" mode="aspectFit" /></view>
                   <text class="strong small">每日签到</text>
                   <text class="tiny orange-txt">{{checked ? '今日已签' : '+10 积分'}}</text>
                 </view>
-                <view class="zone-mini" bindtap="go" data-mode="coupons">
+                <view class="zone-mini" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="coupons">
                   <view class="zone-icon c-orange"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
                   <text class="strong small">领券中心</text>
                   <text class="tiny orange-txt">立领满减</text>
@@ -105,7 +129,7 @@
           </view>
           <scroll-view scroll-x class="deals-scroll">
             <view class="deals-row">
-              <view wx:for="{{campaigns}}" wx:key="id" class="deal-card" bindtap="openCampaign" data-kind="{{item.kind}}">
+              <view wx:for="{{campaigns}}" wx:key="id" class="deal-card" hover-class="spring-press" hover-stay-time="60" bindtap="openCampaign" data-kind="{{item.kind}}">
                 <view class="deal-photo-wrap">
                   <image class="deal-photo" src="{{item.photo}}" mode="aspectFill" />
                   <text class="deal-badge {{item.kind==='flash'?'b-flash':'b-group'}}">{{item.badge || (item.kind==='flash'?'限时特惠':'超值拼团')}}</text>
@@ -132,17 +156,17 @@
             </view>
           </view>
           <view class="perk-grid">
-            <view class="perk-card perk-a" bindtap="go" data-mode="coupons">
+            <view class="perk-card perk-a" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="coupons">
               <view class="perk-icon c-orange"><image src="/assets/ui/gift.png" mode="aspectFit" /></view>
               <text class="strong small">新人礼包</text>
               <text class="perk-pill">立即领取</text>
             </view>
-            <view class="perk-card perk-b" bindtap="go" data-mode="draw">
+            <view class="perk-card perk-b" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="draw">
               <view class="perk-icon c-rose"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
               <text class="strong small">幸运大转盘</text>
               <text class="perk-pill">每日抽奖</text>
             </view>
-            <view class="perk-card perk-c" bindtap="go" data-mode="passTab">
+            <view class="perk-card perk-c" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="passTab">
               <view class="perk-icon c-emerald"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
               <text class="strong small">鲜果特权卡</text>
               <text class="perk-pill">专享抵扣</text>
@@ -162,7 +186,7 @@
               <view class="chevron"></view>
             </view>
           </view>
-          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" bind:quickadd="quickAdd" />
+          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" bind:quickadd="quickAdd" />
         </view>
 
         <!-- B2B & SERVICE -->
@@ -171,19 +195,19 @@
             <view class="strong">企业采购与社区团购</view>
             <text class="small muted">支持鲜果礼盒定制、单位福利及批量直供</text>
           </view>
-          <button class="primary trade-btn" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
+          <button class="primary trade-btn" hover-class="spring-btn" hover-stay-time="60" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
         </view>
       </block>
     </view>
 
     <!-- FLOATING QUICK ACTIONS -->
     <view wx:if="{{!catalogOnly}}" class="float-tools">
-      <button class="float-btn" open-type="share" data-tab="shop" aria-label="分享商城">
+      <button class="float-btn" hover-class="spring-btn" hover-stay-time="60" open-type="share" data-tab="shop" aria-label="分享商城">
         <image src="/assets/ui/globe.png" mode="aspectFit" />
       </button>
-      <view class="float-btn" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
+      <view class="float-btn float-cart-btn {{cartBump ? 'cart-chip-bump' : ''}}" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
         <image src="/assets/ui/cart.png" mode="aspectFit" />
-        <text wx:if="{{cartCount}}" class="float-count">{{cartCount > 99 ? '99+' : cartCount}}</text>
+        <text wx:if="{{cartCount}}" class="float-count {{cartBump ? 'badge-bump' : ''}}">{{cartCount > 99 ? '99+' : cartCount}}</text>
       </view>
     </view>
   </view>
@@ -196,10 +220,10 @@
         <view class="pass-icon"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
       </view>
       <view class="pass-name">{{pass.title || '鲜果特权卡'}}</view>
-      <view wx:if="{{profile.pass}}" class="pass-value">¥{{passBalance}}<text class="pass-unit"> 可用余额</text></view>
+      <view wx:if="{{passActive}}" class="pass-value">¥{{passBalance}}<text class="pass-unit"> 可用余额</text></view>
       <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="pass-unit"> 全场抵扣额度</text></view>
       <view class="pass-foot row between">
-        <text class="tiny">{{profile.pass ? ('有效期至 ' + passExpiry) : '下单自动抵扣，余额用完为止'}}</text>
+        <text class="tiny">{{passActive ? ('有效期至 ' + passExpiry) : '下单自动抵扣，余额用完为止'}}</text>
         <text class="tiny">可叠加优惠券</text>
       </view>
     </view>
@@ -212,9 +236,9 @@
         <view class="pass-perk-item"><text class="strong">退单返还</text><text class="tiny muted">取消退款自动退回</text></view>
       </view>
       <view class="rule"><text class="muted small">{{pass.rules}}</text></view>
-      <button wx:if="{{pass.id}}" class="primary" bindtap="go" data-mode="pass">{{profile.pass ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
+      <button wx:if="{{pass.id}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="pass">{{passActive ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
     </view>
-    <button wx:if="{{!pass.id && error}}" class="outline" bindtap="load">重新加载</button>
+    <button wx:if="{{!pass.id && error}}" class="outline" hover-class="spring-btn" hover-stay-time="60" bindtap="reload">重新加载</button>
   </view>
 
   <!-- TAB 3: BUSINESS CARD -->
@@ -231,26 +255,31 @@
           <text class="verified-dot">V</text>
         </view>
         <view wx:if="{{merchant.phone}}" class="small muted" bindtap="call">📞 {{merchant.phone}}</view>
+        <view wx:if="{{merchant.wechat}}" class="small muted" bindtap="copyWeChat" style="margin-top:4rpx">💬 微信：{{merchant.wechat}}（点击复制）</view>
         <view wx:if="{{merchant.address}}" class="small muted" bindtap="map" style="margin-top:4rpx">📍 {{merchant.address}}</view>
         <view wx:if="{{merchant.hours}}" class="tiny muted" style="margin-top:6rpx">营业时间：{{merchant.hours}}</view>
       </view>
     </view>
 
     <view class="row">
-      <button class="grow outline" open-type="share" data-tab="card">我要分享</button>
-      <button class="grow primary" bindtap="saveContact">存入手机通讯录</button>
+      <button class="grow outline" hover-class="spring-btn" hover-stay-time="60" open-type="share" data-tab="card">我要分享</button>
+      <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="saveContact">存入手机通讯录</button>
     </view>
 
     <view class="card-tiles">
-      <view class="card-tile" bindtap="call">
+      <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="call">
         <text class="strong small">拨打电话</text>
         <text class="tiny muted">{{merchant.phone || '在线联系'}}</text>
       </view>
-      <view class="card-tile" bindtap="copyAddress">
+      <view wx:if="{{merchant.wechat}}" class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="copyWeChat">
+        <text class="strong small">复制微信</text>
+        <text class="tiny muted">{{merchant.wechat}}</text>
+      </view>
+      <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="copyAddress">
         <text class="strong small">复制地址</text>
         <text class="tiny muted">{{merchant.address ? '一键复制' : '门店直发'}}</text>
       </view>
-      <view class="card-tile" bindtap="go" data-mode="inquiry">
+      <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="inquiry">
         <text class="strong small">在线留言</text>
         <text class="tiny muted">客服快速响应</text>
       </view>
@@ -258,8 +287,11 @@
 
     <view class="panel row between">
       <text class="small muted">浏览人数 {{merchant.views || 411}}</text>
-      <view class="like-btn {{liked ? 'liked' : ''}}" bindtap="likeCard">
-        <text>👍 {{liked ? '已赞' : '点赞'}} {{merchant.likes || 86}}</text>
+      <view class="like-wrap">
+        <view class="like-btn {{liked ? 'liked' : ''}} {{likePop ? 'like-popping' : ''}}" hover-class="spring-btn" hover-stay-time="60" bindtap="likeCard">
+          <text>👍 {{liked ? '已赞' : '点赞'}} {{merchant.likes || 86}}</text>
+        </view>
+        <text wx:if="{{likePop}}" class="like-plus-one">+1</text>
       </view>
     </view>
 
@@ -309,8 +341,8 @@
       </view>
 
       <view class="panel stack">
-        <button class="primary" bindtap="go" data-mode="inquiry" data-id="business">企业采购与社区团购咨询</button>
-        <button class="outline-muted" bindtap="call">{{merchant.phone ? '致电门店：' + merchant.phone : '联系门店客服'}}</button>
+        <button class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="inquiry" data-id="business">企业采购与社区团购咨询</button>
+        <button class="outline-muted" hover-class="spring-btn" hover-stay-time="60" bindtap="call">{{merchant.phone ? '致电门店：' + merchant.phone : '联系门店客服'}}</button>
       </view>
     </view>
   </view>
@@ -326,7 +358,7 @@
             <text class="me-id">{{maskedPhone ? maskedPhone + ' · ' : ''}}ID: {{memberCode}} ›</text>
           </view>
         </view>
-        <button class="checkin-pill" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
+        <button class="checkin-pill" hover-class="spring-btn" hover-stay-time="60" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
       </view>
       <view wx:else class="row between" bindtap="openLogin">
         <view class="row">
@@ -336,7 +368,7 @@
             <text class="me-id">登录享积分、优惠券与订单同步</text>
           </view>
         </view>
-        <button class="checkin-pill" catchtap="openLogin">立即登录</button>
+        <button class="checkin-pill" hover-class="spring-btn" hover-stay-time="60" catchtap="openLogin">立即登录</button>
       </view>
     </view>
 
@@ -344,11 +376,11 @@
       <view class="panel stats-card row">
         <view class="grow stat-col" bindtap="go" data-mode="points"><text class="stat-num">{{profile.points || 0}}</text><text class="tiny muted">积分</text></view>
         <view class="grow stat-col" bindtap="go" data-mode="wallet"><text class="stat-num">{{usableCoupons || 0}}</text><text class="tiny muted">可用券</text></view>
-        <view class="grow stat-col" bindtap="go" data-mode="pass"><text class="stat-num">{{passBalance ? '¥'+passBalance : '未开通'}}</text><text class="tiny muted">特权卡</text></view>
+        <view class="grow stat-col" bindtap="go" data-mode="pass"><text class="stat-num">{{passActive && passBalance ? '¥'+passBalance : '未开通'}}</text><text class="tiny muted">特权卡</text></view>
         <view class="grow stat-col" bindtap="go" data-mode="cart"><text class="stat-num">{{cartCount}}</text><text class="tiny muted">购物车</text></view>
       </view>
 
-      <view wx:if="{{loggedIn && profile.isMerchant}}" class="merchant-entry-card row between" bindtap="openMerchantWorkbench">
+      <view wx:if="{{loggedIn && profile.isMerchant}}" class="merchant-entry-card row between" hover-class="spring-press" hover-stay-time="60" bindtap="openMerchantWorkbench">
         <view>
           <view class="merchant-entry-title">🏪 商家工作台（{{profile.merchantRole === 'owner' ? '店主' : '店员'}}专属）</view>
           <text class="tiny merchant-entry-sub">仅已绑定门店账号可见 · 管理商品定价与订单发货</text>
@@ -361,7 +393,7 @@
           <view class="promo-title">鲜果推荐官</view>
           <text class="tiny promo-sub">分享给好友，共享当季产地好果</text>
         </view>
-        <button class="promo-btn" open-type="share" data-tab="shop">马上分享</button>
+        <button class="promo-btn" hover-class="spring-btn" hover-stay-time="60" open-type="share" data-tab="shop">马上分享</button>
       </view>
 
       <view class="panel">
@@ -377,7 +409,7 @@
           <view class="row" bindtap="orders"><text class="small muted">全部订单</text><view class="chevron"></view></view>
         </view>
         <view class="order-grid">
-          <view wx:for="{{orderLinks}}" wx:key="id" class="order-item" bindtap="orders" data-id="{{item.id}}" role="button">
+          <view wx:for="{{orderLinks}}" wx:key="id" class="order-item" hover-class="spring-press" hover-stay-time="60" bindtap="orders" data-id="{{item.id}}" role="button">
             <image class="order-icon" src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
             <text class="small">{{item.name}}</text>
           </view>
@@ -387,7 +419,7 @@
       <view class="panel stack">
         <text class="heading">我的服务</text>
         <view class="service-grid">
-          <view wx:for="{{apps}}" wx:key="id" class="service-item" bindtap="go" data-mode="{{item.id}}" role="button">
+          <view wx:for="{{apps}}" wx:key="id" class="service-item" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="{{item.id}}" role="button">
             <view class="service-circle {{item.bg}}">
               <image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
             </view>
@@ -399,10 +431,51 @@
   </view>
 </view>
 
-<!-- BOTTOM TABBAR -->
+<!-- BOTTOM TABBAR WITH LIQUID SLIDING PILL -->
 <view class="tabbar">
-  <view wx:for="{{tabs}}" wx:key="id" class="tab {{item.id === tab ? 'active' : ''}}" bindtap="switchTab" data-id="{{item.id}}" aria-label="{{item.name}}" role="button">
-    <view class="tab-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view>
-    <text>{{item.name}}</text>
+  <view class="tabbar-track">
+    <view
+      class="tabbar-pill"
+      style="width: {{100 / tabs.length}}%; transform: translate3d({{activeTabIndex * 100}}%, 0, 0);"
+    >
+      <view class="tabbar-pill-inner"></view>
+    </view>
+    <view wx:for="{{tabs}}" wx:key="id" class="tab {{item.id === tab ? 'active' : ''}}" bindtap="switchTab" data-id="{{item.id}}" aria-label="{{item.name}}" role="button">
+      <view class="tab-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view>
+      <text>{{item.name}}</text>
+    </view>
   </view>
+</view>
+
+<!-- ADD-TO-CART FLYING ORB OVERLAY -->
+<view wx:if="{{flyOrbs.length}}" class="fly-orb-layer">
+  <view
+    wx:for="{{flyOrbs}}"
+    wx:key="id"
+    class="fly-orb-x"
+    style="left: {{item.sx}}px; top: {{item.sy}}px; transform: translate3d({{item.active ? item.dx : 0}}px, 0, 0);"
+  >
+    <view
+      class="fly-orb-y"
+      style="transform: translate3d(0, {{item.active ? item.dy : 0}}px, 0) scale({{item.active ? 0.45 : 1}}); opacity: {{item.active ? 0.72 : 1}};"
+    ></view>
+  </view>
+</view>
+
+<!-- CELEBRATION FLOATING TOAST -->
+<view wx:if="{{fxToast}}" class="fx-toast-wrap">
+  <view class="fx-toast">
+    <text>{{fxToast}}</text>
+    <view class="fx-sparkles">
+      <view class="fx-spark s1"></view>
+      <view class="fx-spark s2"></view>
+      <view class="fx-spark s3"></view>
+      <view class="fx-spark s4"></view>
+      <view class="fx-spark s5"></view>
+      <view class="fx-spark s6"></view>
+      <view class="fx-spark s7"></view>
+      <view class="fx-spark s8"></view>
+    </view>
+  </view>
+</view>
 </view>
