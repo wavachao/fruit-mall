@@ -42,6 +42,9 @@ type pass struct {
 type user struct {
 	ID        string      `json:"id"`
 	Name      string      `json:"name"`
+	Phone     string      `json:"phone,omitempty"`
+	Avatar    string      `json:"avatar,omitempty"`
+	AuthType  string      `json:"authType,omitempty"`
 	Cart      []cartEntry `json:"cart"`
 	Addresses []address   `json:"addresses"`
 	Favorites []string    `json:"favorites"`
@@ -103,17 +106,21 @@ type session struct {
 }
 
 type data struct {
-	Categories []category          `json:"Categories,omitempty"`
-	Products   []product           `json:"Products,omitempty"`
-	Campaigns  []campaign          `json:"Campaigns,omitempty"`
-	Rewards    []reward            `json:"Rewards,omitempty"`
-	Groups     []groupSession      `json:"Groups,omitempty"`
-	Store      storeProfile        `json:"Store,omitempty"`
-	Users      map[string]*user    `json:"Users"`
-	Sessions   map[string]session  `json:"Sessions"`
-	Stock      map[string]int      `json:"Stock"`
-	Orders     map[string]*order   `json:"Orders"`
-	Inquiries  []inquiry           `json:"Inquiries"`
+	Categories       []category                 `json:"Categories,omitempty"`
+	Products         []product                  `json:"Products,omitempty"`
+	Campaigns        []campaign                 `json:"Campaigns,omitempty"`
+	Rewards          []reward                   `json:"Rewards,omitempty"`
+	Groups           []groupSession             `json:"Groups,omitempty"`
+	Store            storeProfile               `json:"Store,omitempty"`
+	Merchants        []merchantAccount          `json:"Merchants,omitempty"`
+	MerchantSessions map[string]merchantSession `json:"MerchantSessions"`
+	Users            map[string]*user           `json:"Users"`
+	Credentials      map[string]string          `json:"Credentials"`
+	PhoneUsers       map[string]string          `json:"PhoneUsers"`
+	Sessions         map[string]session         `json:"Sessions"`
+	Stock            map[string]int             `json:"Stock"`
+	Orders           map[string]*order          `json:"Orders"`
+	Inquiries        []inquiry                  `json:"Inquiries"`
 }
 
 type store struct {
@@ -144,6 +151,18 @@ func openStore(path string) (*store, error) {
 	}
 	if s.data.Stock == nil {
 		s.data.Stock = map[string]int{}
+	}
+	if s.data.Credentials == nil {
+		s.data.Credentials = map[string]string{}
+	}
+	if s.data.PhoneUsers == nil {
+		s.data.PhoneUsers = map[string]string{}
+	}
+	if s.data.MerchantSessions == nil {
+		s.data.MerchantSessions = map[string]merchantSession{}
+	}
+	if len(s.data.Merchants) == 0 {
+		s.data.Merchants = []merchantAccount{defaultBossMerchant()}
 	}
 	if len(s.data.Categories) == 0 {
 		s.data.Categories = defaultCategories()
@@ -194,6 +213,15 @@ func (s *store) run(write bool, fn func(*data) (any, error)) (any, error) {
 	var next data
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return nil, err
+	}
+	if next.MerchantSessions == nil {
+		next.MerchantSessions = map[string]merchantSession{}
+	}
+	if next.Credentials == nil {
+		next.Credentials = map[string]string{}
+	}
+	if next.PhoneUsers == nil {
+		next.PhoneUsers = map[string]string{}
 	}
 	next.Store.Customized = s.data.Store.Customized
 	result, err := fn(&next)

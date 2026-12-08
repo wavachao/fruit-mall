@@ -4,9 +4,10 @@ const titles = {
   catalog: '分类选购', product: '商品详情', cart: '购物车', checkout: '确认订单', orders: '我的订单',
   order: '订单详情', addresses: '收货地址', address: '编辑收货地址', favorites: '我的收藏',
   history: '浏览足迹', follow: '我的关注', pass: '特权卡详情', checkin: '每日签到', points: '积分商城',
-  coupons: '领券中心', wallet: '我的券包', settings: '设置', inquiry: '在线留言', draw: '幸运大转盘',
-  prizes: '中奖记录', group: '超值拼团', flash: '限时抢购', merchant: '商家工作台'
+  coupons: '领券中心', wallet: '我的券包', settings: '账号与设置', inquiry: '在线留言', draw: '幸运大转盘',
+  prizes: '中奖记录', group: '超值拼团', flash: '限时抢购', merchant: '商家工作台', login: '登录 / 注册'
 }
+const authModes = ['cart', 'checkout', 'orders', 'order', 'addresses', 'address', 'favorites', 'history', 'follow', 'pass', 'checkin', 'points', 'coupons', 'wallet', 'settings', 'draw', 'prizes']
 const states = [
   { id: '', name: '全部' }, { id: 'unpaid', name: '待付款' }, { id: 'paid', name: '待发货' },
   { id: 'shipped', name: '待收货' }, { id: 'after-sale', name: '退换货' }
@@ -40,10 +41,12 @@ Page({
     sheet: '', form: {}, selectedTotal: '0.00', freeShipGap: '99.00', freeShipReady: false,
     note: '', kind: 'goods', usePass: false, demo: m.config.demo, catalogOnly: m.config.catalogOnly,
     campaigns: [], groups: [],
+    // Customer auth state
+    loginTab: 'phone', loginForm: { phone: '', password: '', name: '' }, storeName: m.config.appName || '鲜果集',
     // Merchant workbench state
-    merchantAuthed: false, adminKeyInput: '', merchantTab: 'products', merchantStats: {},
-    merchantProducts: [], merchantOrders: [], merchantStore: {}, prodEditorOpen: false,
-    editingProdId: '', prodForm: { ...blankProdForm }, catIndex: 0
+    merchantAuthed: false, merchantInfo: {}, merchantUser: 'boss', merchantPass: '',
+    merchantTab: 'products', merchantStats: {}, merchantProducts: [], merchantOrders: [],
+    merchantStore: {}, prodEditorOpen: false, editingProdId: '', prodForm: { ...blankProdForm }, catIndex: 0
   },
 
   onLoad(options) {
@@ -61,8 +64,7 @@ Page({
     this.setData({
       mode, options, category: options.category || '', status: options.status || '',
       editing: !!options.id, choose: options.choose === '1', business: options.id === 'business',
-      kind: this.draft ? this.draft.kind : 'goods',
-      adminKeyInput: m.getAdminKey() || (m.config.demo ? 'admin123' : '')
+      kind: this.draft ? this.draft.kind : 'goods'
     })
     wx.setNavigationBarTitle({ title: titles[mode] })
   },
@@ -71,6 +73,10 @@ Page({
 
   async load() {
     const { mode, options } = this.data
+    if (authModes.includes(mode) && !m.isLoggedIn()) {
+      this.setData({ busy: false, error: '' })
+      return wx.redirectTo({ url: m.route('login') })
+    }
     const revision = (this.loadRevision || 0) + 1
     this.loadRevision = revision
     const show = data => { if (this.loadRevision === revision) this.setData(data) }
@@ -99,7 +105,7 @@ Page({
           const sku = specs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || specs.find(s => s.stock > 0) || specs[0]
           show({ product: p, specs, sku, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)) })
           wx.setNavigationBarTitle({ title: p.name })
-          if (m.config.catalogOnly) break
+          if (m.config.catalogOnly || !m.isLoggedIn()) break
           try {
             const profile = await m.account('/me')
             show({
@@ -214,21 +220,29 @@ Page({
             show({ inquiryProduct: { ...p, photo: m.picture(p.image) } })
           }
           break
+        case 'login': {
+          const st = await m.request('/store').catch(() => ({}))
+          show({ storeName: st.name || m.config.appName || '鲜果集' })
+          break
+        }
         case 'merchant': {
-          if (m.getAdminKey()) {
+          if (m.getAdminToken()) {
             try {
               await this.loadMerchantData(show)
             } catch {
-              m.setAdminKey('')
-              show({ merchantAuthed: false })
+              m.setAdminToken('')
+              show({ merchantAuthed: false, merchantInfo: {} })
             }
           } else {
-            show({ merchantAuthed: false })
+            show({ merchantAuthed: false, merchantInfo: {} })
           }
           break
         }
       }
     } catch (error) {
+      if (error.authRequired) {
+        return wx.redirectTo({ url: m.route('login') })
+      }
       show({ error: error.message })
     } finally {
       show({ busy: false })
@@ -236,11 +250,12 @@ Page({
   },
 
   async loadMerchantData(show) {
-    const [stats, products, orders, store, categories] = await Promise.all([
-      m.admin('/stats'), m.admin('/products'), m.admin('/orders'), m.admin('/store'), m.admin('/categories')
+    const [me, stats, products, orders, store, categories] = await Promise.all([
+      m.admin('/auth/me'), m.admin('/stats'), m.admin('/products'), m.admin('/orders'), m.admin('/store'), m.admin('/categories')
     ])
     show({
       merchantAuthed: true,
+      merchantInfo: me,
       merchantStats: { ...stats, revenueText: m.money(stats.revenue) },
       merchantProducts: products.map(m.presentation),
       merchantOrders: orders.map(m.bindOrder),
@@ -281,7 +296,7 @@ Page({
 
   async quickAddCatalog(event) {
     const { sku, name } = event.currentTarget.dataset
-    if (!sku) return
+    if (!sku || !m.requireLogin()) return
     this.submit(async () => {
       await m.account('/cart/' + sku, 'PUT', { delta: 1 })
       m.tip('已加入购物车：' + (name || ''))
@@ -293,6 +308,7 @@ Page({
     wx.previewImage({ current: photo, urls: [photo] })
   },
   async favorite() {
+    if (!m.requireLogin()) return
     if (this.savingFavorite) return
     this.savingFavorite = true
     try {
@@ -300,7 +316,10 @@ Page({
       await m.account('/favorites/' + this.data.product.id, 'PUT', { selected: value })
       this.setData({ favorite: value })
       m.tip(value ? '已收藏' : '已取消收藏')
-    } catch (error) { m.tip(error.message) }
+    } catch (error) {
+      if (error.authRequired) return m.open('login')
+      m.tip(error.message)
+    }
     finally { this.savingFavorite = false }
   },
   openSheet(event) { this.setData({ sheet: event.currentTarget.dataset.id }) },
@@ -316,6 +335,10 @@ Page({
   confirmSKU() {
     const { sku, qty, sheet } = this.data
     if (!sku || !sku.stock) return m.tip('当前规格已售罄')
+    if (!m.requireLogin()) {
+      this.setData({ sheet: '' })
+      return
+    }
     if (sheet === 'buy') {
       this.setData({ sheet: '' })
       return m.open('checkout', { sku: sku.id, qty })
@@ -326,13 +349,15 @@ Page({
       m.tip('已加入购物车')
     })
   },
-  buyPass() { m.open('checkout', { pass: '1' }) },
+  buyPass() { if (m.requireLogin()) m.open('checkout', { pass: '1' }) },
 
   buyCampaign(event) {
+    if (!m.requireLogin()) return
     const { sku, campaign } = event.currentTarget.dataset
     m.open('checkout', { sku, qty: 1, campaign })
   },
   async startGroup(event) {
+    if (!m.requireLogin()) return
     const { id, sku } = event.currentTarget.dataset
     this.submit(async () => {
       await m.account('/groups', 'POST', { campaignId: id })
@@ -341,6 +366,7 @@ Page({
     })
   },
   async joinGroup(event) {
+    if (!m.requireLogin()) return
     const { id, sku, campaign } = event.currentTarget.dataset
     this.submit(async () => {
       const g = await m.account('/groups', 'POST', { groupId: id })
@@ -543,6 +569,7 @@ Page({
     this.setData({ form: { ...this.data.form, [event.currentTarget.dataset.id]: event.detail.value } })
   },
   sendInquiry() {
+    if (!m.config.catalogOnly && !m.requireLogin()) return
     this.submit(async () => {
       const send = m.config.catalogOnly ? m.request : m.account
       await send('/inquiries', 'POST', {
@@ -554,21 +581,79 @@ Page({
   },
   productInquiry() { m.open('inquiry', { product: this.data.product.id }) },
 
-  // --- MERCHANT WORKBENCH ACTIONS ---
-  adminKeyInput(event) { this.setData({ adminKeyInput: event.detail.value }) },
-  merchantLogin() {
-    const key = String(this.data.adminKeyInput || '').trim()
-    if (!key) return m.tip('请输入商家密钥')
+  // --- CUSTOMER AUTH ACTIONS ---
+  switchLoginTab(event) { this.setData({ loginTab: event.currentTarget.dataset.id }) },
+  loginInput(event) {
+    this.setData({ loginForm: { ...this.data.loginForm, [event.currentTarget.dataset.id]: event.detail.value } })
+  },
+  finishLogin() {
+    m.tip('登录成功')
+    setTimeout(() => {
+      if (getCurrentPages().length > 1) wx.navigateBack()
+      else wx.reLaunch({ url: '/pages/home/index?tab=me' })
+    }, 350)
+  },
+  doWechatLogin() {
     this.submit(async () => {
-      await m.request('/admin/login', 'POST', { key })
-      m.setAdminKey(key)
+      await m.wechatLogin()
+      this.finishLogin()
+    })
+  },
+  doPhoneAuth() {
+    const { phone, password, name } = this.data.loginForm
+    this.submit(async () => {
+      if (this.data.loginTab === 'register') await m.phoneRegister(phone, password, name)
+      else await m.phoneLogin(phone, password)
+      this.finishLogin()
+    })
+  },
+  async bindPhoneAction() {
+    const phone = await m.confirm('绑定手机号', '请输入 11 位手机号', true)
+    if (!phone) return
+    const password = await m.confirm('设置登录密码', '请设置 6 位以上登录密码', true)
+    if (!password) return
+    this.submit(async () => {
+      const profile = await m.account('/auth/bind-phone', 'POST', { phone, password })
+      this.setData({ profile: this.bindProfile(profile) })
+      m.tip('手机号已绑定，可用于密码登录')
+    })
+  },
+  async customerLogout() {
+    if (!await m.confirm('退出登录', '确定退出当前顾客账号？')) return
+    await m.logout()
+    m.tip('已退出登录')
+    setTimeout(() => wx.reLaunch({ url: '/pages/home/index?tab=me' }), 350)
+  },
+
+  // --- MERCHANT WORKBENCH ACTIONS ---
+  merchantUserInput(event) { this.setData({ merchantUser: event.detail.value }) },
+  merchantPassInput(event) { this.setData({ merchantPass: event.detail.value }) },
+  merchantLogin() {
+    const username = String(this.data.merchantUser || '').trim()
+    const password = String(this.data.merchantPass || '').trim()
+    if (!username || !password) return m.tip('请输入商家账号和密码')
+    this.submit(async () => {
+      await m.merchantLogin(username, password)
+      this.setData({ merchantPass: '' })
       await this.load()
       m.tip('已进入商家工作台')
     })
   },
-  merchantLogout() {
-    m.setAdminKey('')
-    this.setData({ merchantAuthed: false })
+  async merchantChangePwd() {
+    const oldPassword = await m.confirm('修改商家密码', '请输入当前密码', true)
+    if (!oldPassword) return
+    const newPassword = await m.confirm('设置新密码', '请输入 6–64 位新密码', true)
+    if (!newPassword) return
+    this.submit(async () => {
+      const res = await m.admin('/auth/password', 'POST', { oldPassword, newPassword })
+      if (res.token) m.setAdminToken(res.token)
+      m.tip('密码已修改，其他设备已自动下线')
+    })
+  },
+  async merchantLogout() {
+    await m.merchantLogout()
+    this.setData({ merchantAuthed: false, merchantInfo: {} })
+    m.tip('已安全退出商家端')
   },
   switchMerchantTab(event) { this.setData({ merchantTab: event.currentTarget.dataset.id }) },
   openProdEditor(event) {

@@ -430,10 +430,36 @@
       </view>
 
       <!-- SETTINGS -->
-      <view wx:elif="{{mode === 'settings'}}" class="panel">
-        <view class="rule row between" bindtap="editNickname"><text>昵称</text><view class="row">{{profile.name}}<view class="chevron"></view></view></view>
-        <view class="rule row between" bindtap="go" data-mode="addresses"><text>收货地址管理</text><view class="chevron"></view></view>
-        <view class="rule row between" bindtap="go" data-mode="merchant"><text>商家工作台入口</text><view class="chevron"></view></view>
+      <view wx:elif="{{mode === 'settings'}}" class="stack">
+        <view class="panel">
+          <view class="rule row between" bindtap="editNickname"><text>昵称</text><view class="row">{{profile.name}}<view class="chevron"></view></view></view>
+          <view class="rule row between" bindtap="bindPhoneAction"><text>绑定手机号</text><view class="row muted">{{profile.phone || '未绑定（去绑定）'}}<view class="chevron"></view></view></view>
+          <view class="rule row between" bindtap="go" data-mode="addresses"><text>收货地址管理</text><view class="chevron"></view></view>
+          <view class="rule row between" bindtap="go" data-mode="merchant"><text>商家工作台入口</text><view class="chevron"></view></view>
+        </view>
+        <button class="outline-muted danger" bindtap="customerLogout">退出登录 / 切换账号</button>
+      </view>
+
+      <!-- CUSTOMER LOGIN / REGISTER -->
+      <view wx:elif="{{mode === 'login'}}" class="stack">
+        <view class="panel stack login-hero">
+          <view class="login-brand-badge">果</view>
+          <text class="title">{{storeName}}</text>
+          <text class="small muted">登录即可同步购物车、订单物流、优惠券与特权卡</text>
+          <button class="secondary" style="width:100%" loading="{{sending}}" disabled="{{sending}}" bindtap="doWechatLogin">微信一键登录</button>
+        </view>
+
+        <view class="panel stack">
+          <view class="row" style="gap:12rpx">
+            <button class="grow chip {{loginTab==='phone'?'chosen':''}}" data-id="phone" bindtap="switchLoginTab">手机号登录</button>
+            <button class="grow chip {{loginTab==='register'?'chosen':''}}" data-id="register" bindtap="switchLoginTab">新用户注册</button>
+          </view>
+          <view class="field"><text class="small strong">手机号</text><input type="number" maxlength="11" value="{{loginForm.phone}}" data-id="phone" bindinput="loginInput" placeholder="请输入 11 位手机号" /></view>
+          <view class="field"><text class="small strong">登录密码</text><input password maxlength="64" value="{{loginForm.password}}" data-id="password" bindinput="loginInput" placeholder="请输入 6–64 位密码" /></view>
+          <view wx:if="{{loginTab==='register'}}" class="field"><text class="small strong">昵称（选填）</text><input maxlength="24" value="{{loginForm.name}}" data-id="name" bindinput="loginInput" placeholder="如何称呼您" /></view>
+          <button class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="doPhoneAuth">{{loginTab==='register' ? '注册并登录' : '立即登录'}}</button>
+          <text class="tiny muted" style="text-align:center">账号信息仅用于订单配送、售后及会员权益同步</text>
+        </view>
       </view>
 
       <!-- FOLLOW -->
@@ -468,20 +494,27 @@
       <!-- IN-APP MERCHANT WORKBENCH -->
       <view wx:elif="{{mode === 'merchant'}}" class="stack">
         <view wx:if="{{!merchantAuthed}}" class="panel stack">
-          <text class="title">🏪 商家工作台</text>
-          <text class="small muted">店主可直接在手机端添加商品、调整售价库存、处理订单发货，或在电脑端访问服务端 /admin/ 后台。</text>
+          <text class="title">🏪 商家工作台登录</text>
+          <text class="small muted">店主和店员使用独立商家账号登录，可直接在手机端上架商品、调整价格库存与发货；电脑端亦可访问 /admin/ 后台。</text>
           <view class="field">
-            <text class="strong small">商家密钥 (MALL_ADMIN_KEY)</text>
-            <input password value="{{adminKeyInput}}" bindinput="adminKeyInput" placeholder="{{demo ? '演示模式默认密钥：admin123' : '请输入商家密钥'}}" />
+            <text class="strong small">商家账号</text>
+            <input value="{{merchantUser}}" bindinput="merchantUserInput" placeholder="默认店主账号：boss" />
           </view>
-          <button class="primary" loading="{{sending}}" bindtap="merchantLogin">进入商家工作台</button>
+          <view class="field">
+            <text class="strong small">登录密码</text>
+            <input password value="{{merchantPass}}" bindinput="merchantPassInput" placeholder="请输入商家登录密码" />
+          </view>
+          <button class="primary" loading="{{sending}}" bindtap="merchantLogin">登录商家工作台</button>
         </view>
 
         <block wx:else>
           <view class="merchant-hero panel stack">
             <view class="row between">
-              <text class="strong" style="color:#fff;font-size:32rpx">🏪 {{merchantStore.name || '鲜果集'}} · 商家端</text>
-              <text class="tiny" style="color:#d6efd9" bindtap="merchantLogout">退出</text>
+              <text class="strong" style="color:#fff;font-size:32rpx">🏪 {{merchantStore.name || '鲜果集'}} · {{merchantInfo.name || '商家端'}}</text>
+              <view class="row" style="gap:18rpx">
+                <text class="tiny" style="color:#fae39c" bindtap="merchantChangePwd">改密码</text>
+                <text class="tiny" style="color:#d6efd9" bindtap="merchantLogout">退出</text>
+              </view>
             </view>
             <view class="row between" style="margin-top:10rpx">
               <view><view class="m-stat-val">¥{{merchantStats.revenueText}}</view><text class="tiny m-stat-lbl">累计营收</text></view>

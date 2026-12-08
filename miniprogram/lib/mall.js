@@ -1,7 +1,6 @@
 const config = require('../config')
 const tokenKey = 'fruitmall.session'
-const adminStorageKey = 'fruitmall.adminKey'
-let signingIn
+const adminStorageKey = 'fruitmall.adminToken'
 
 function serverOrigin() {
   return String(config.baseURL || '').replace(/\/api\/?$/, '')
@@ -31,8 +30,11 @@ function raw(path, method, data, token) {
   })
 }
 
-function loginCode() {
-  if (config.demo) return Promise.resolve('local-demo')
+function isLoggedIn() {
+  return !!wx.getStorageSync(tokenKey)
+}
+
+function wxLoginCode() {
   return new Promise((resolve, reject) => {
     wx.login({
       success(result) {
@@ -44,27 +46,56 @@ function loginCode() {
   })
 }
 
-function session() {
-  const token = wx.getStorageSync(tokenKey)
-  if (token) return Promise.resolve(token)
-  if (!signingIn) {
-    signingIn = loginCode().then(code => raw('/session', 'POST', { code })).then(result => {
-      wx.setStorageSync(tokenKey, result.token)
-      return result.token
-    }).finally(() => { signingIn = null })
+async function wechatLogin() {
+  try {
+    const code = await wxLoginCode()
+    const result = await raw('/session', 'POST', { code })
+    wx.setStorageSync(tokenKey, result.token)
+    return result
+  } catch (err) {
+    if (!config.demo) throw err
+    const result = await raw('/session', 'POST', { code: 'local-demo' })
+    wx.setStorageSync(tokenKey, result.token)
+    return result
   }
-  return signingIn
+}
+
+async function phoneLogin(phone, password) {
+  const result = await raw('/auth/login', 'POST', { phone, password })
+  wx.setStorageSync(tokenKey, result.token)
+  return result
+}
+
+async function phoneRegister(phone, password, name) {
+  const result = await raw('/auth/register', 'POST', { phone, password, name })
+  wx.setStorageSync(tokenKey, result.token)
+  return result
+}
+
+async function logout() {
+  const token = wx.getStorageSync(tokenKey)
+  wx.removeStorageSync(tokenKey)
+  if (token) {
+    try { await raw('/auth/logout', 'POST', {}, token) } catch {}
+  }
 }
 
 async function request(path, method = 'GET', data, privateRoute = false) {
   if (!privateRoute) return raw(path, method, data)
-  const token = await session()
+  const token = wx.getStorageSync(tokenKey)
+  if (!token) {
+    const err = new Error('请先登录后继续')
+    err.authRequired = true
+    throw err
+  }
   try {
     return await raw(path, method, data, token)
   } catch (error) {
-    if (error.status !== 401) throw error
-    if (wx.getStorageSync(tokenKey) === token) wx.removeStorageSync(tokenKey)
-    return raw(path, method, data, await session())
+    if (error.status === 401) {
+      if (wx.getStorageSync(tokenKey) === token) wx.removeStorageSync(tokenKey)
+      error.authRequired = true
+    }
+    throw error
   }
 }
 
@@ -72,17 +103,36 @@ function account(path, method, data) {
   return request(path, method, data, true)
 }
 
-function getAdminKey() {
+function getAdminToken() {
   return wx.getStorageSync(adminStorageKey) || ''
 }
 
-function setAdminKey(key) {
-  if (key) wx.setStorageSync(adminStorageKey, key)
+function setAdminToken(token) {
+  if (token) wx.setStorageSync(adminStorageKey, token)
   else wx.removeStorageSync(adminStorageKey)
 }
 
+async function merchantLogin(username, password) {
+  const result = await raw('/admin/auth/login', 'POST', { username, password })
+  setAdminToken(result.token)
+  return result
+}
+
+async function merchantLogout() {
+  const tok = getAdminToken()
+  setAdminToken('')
+  if (tok) {
+    try { await raw('/admin/auth/logout', 'POST', {}, tok) } catch {}
+  }
+}
+
 function admin(path, method = 'GET', data) {
-  return raw('/admin' + path, method, data, getAdminKey())
+  return raw('/admin' + path, method, data, getAdminToken())
+}
+
+function maskPhone(phone) {
+  if (!phone || phone.length < 7) return phone || ''
+  return phone.slice(0, 3) + '****' + phone.slice(-4)
 }
 
 function money(cents) {
@@ -165,6 +215,12 @@ function open(mode, params) {
   wx.navigateTo({ url: route(mode, params) })
 }
 
+function requireLogin() {
+  if (isLoggedIn()) return true
+  open('login')
+  return false
+}
+
 function tip(title) {
   wx.showToast({ title: String(title || ''), icon: 'none', duration: 2200 })
 }
@@ -181,7 +237,9 @@ function confirm(title, content, editable = false) {
 }
 
 module.exports = {
-  request, account, admin, getAdminKey, setAdminKey, config,
-  money, splitPrice, date, today, picture, presentation,
+  request, account, admin, isLoggedIn, requireLogin,
+  wechatLogin, phoneLogin, phoneRegister, logout,
+  getAdminToken, setAdminToken, merchantLogin, merchantLogout,
+  maskPhone, config, money, splitPrice, date, today, picture, presentation,
   bindLine, bindOrder, route, open, tip, confirm
 }

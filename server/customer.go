@@ -12,6 +12,7 @@ var mobile = regexp.MustCompile(`^1[0-9]{10}$`)
 func profile(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct {
 		Name   *string
+		Avatar *string
 		Follow *bool
 	}
 	if err := input(w, r, &req); err != nil {
@@ -23,6 +24,13 @@ func profile(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any, err
 			return nil, invalid("昵称应为 1–24 个字")
 		}
 		u.Name = *req.Name
+	}
+	if req.Avatar != nil {
+		trim(req.Avatar)
+		if !bounded(*req.Avatar, 0, 500) {
+			return nil, invalid("头像地址过长")
+		}
+		u.Avatar = *req.Avatar
 	}
 	if req.Follow != nil {
 		u.Follow = *req.Follow

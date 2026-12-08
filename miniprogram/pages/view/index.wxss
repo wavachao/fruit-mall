@@ -141,3 +141,11 @@
   border-radius: 18rpx; padding: 22rpx 10rpx; display: flex; flex-direction: column; align-items: center; gap: 6rpx;
 }
 .form-title { margin-bottom: 20rpx; }
+.login-hero { align-items: center; text-align: center; padding: 40rpx 28rpx; }
+.login-brand-badge {
+  width: 108rpx; height: 108rpx; border-radius: 28rpx;
+  background: linear-gradient(135deg, #43a047, #27733f);
+  color: #ffffff; font-size: 52rpx; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 10rpx 24rpx rgba(39, 115, 63, 0.24);
+}

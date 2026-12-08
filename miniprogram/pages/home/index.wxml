@@ -318,15 +318,25 @@
   <!-- TAB 5: ME -->
   <view wx:elif="{{tab === 'me'}}">
     <view class="me-header">
-      <view class="row between">
+      <view wx:if="{{loggedIn}}" class="row between">
         <view class="row" bindtap="go" data-mode="settings">
           <view class="me-avatar"><image src="/assets/ui/me.png" mode="aspectFit" /></view>
           <view>
             <view class="me-name">{{profile.name || '微信用户'}}</view>
-            <text class="me-id">会员 ID: {{memberCode}}</text>
+            <text class="me-id">{{maskedPhone ? maskedPhone + ' · ' : ''}}ID: {{memberCode}} ›</text>
           </view>
         </view>
         <button class="checkin-pill" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
+      </view>
+      <view wx:else class="row between" bindtap="openLogin">
+        <view class="row">
+          <view class="me-avatar"><image src="/assets/ui/me.png" mode="aspectFit" /></view>
+          <view>
+            <view class="me-name">点击登录 / 注册</view>
+            <text class="me-id">登录享积分、优惠券与订单同步</text>
+          </view>
+        </view>
+        <button class="checkin-pill" catchtap="openLogin">立即登录</button>
       </view>
     </view>
 

@@ -200,7 +200,7 @@ func (a *api) changeOrder(u *user, d *data, w http.ResponseWriter, r *http.Reque
 		if o.Status != unpaid {
 			return nil, conflict("此订单不能付款")
 		}
-		if o.Total > 0 && !(a.demo && strings.HasPrefix(u.ID, "demo-")) {
+		if o.Total > 0 && !a.demo {
 			return nil, apiError{503, "微信支付尚未接入"}
 		}
 		o.Status = paid

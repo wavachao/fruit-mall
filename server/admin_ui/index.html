@@ -120,9 +120,25 @@
         <p>商品上架定价 · 订单发货 · 店铺名片配置</p>
       </div>
     </div>
-    <div class="field">
-      <label>商家管理密钥 (MALL_ADMIN_KEY)</label>
-      <input id="keyInput" type="password" placeholder="请输入商家密钥" onkeydown="if(event.key==='Enter')doLogin()">
+    <div class="tabs" style="margin-bottom:16px">
+      <button id="modeAccountBtn" class="tab active" style="flex:1" onclick="setLoginMode('account')">账号密码登录</button>
+      <button id="modeKeyBtn" class="tab" style="flex:1" onclick="setLoginMode('key')">运维密钥登录</button>
+    </div>
+    <div id="accountFields">
+      <div class="field">
+        <label>商家账号</label>
+        <input id="userInput" placeholder="默认店主账号：boss" value="boss" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
+      </div>
+      <div class="field">
+        <label>登录密码</label>
+        <input id="passInput" type="password" placeholder="请输入商家登录密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+      </div>
+    </div>
+    <div id="keyFields" class="hidden">
+      <div class="field">
+        <label>运维管理密钥 (MALL_ADMIN_KEY)</label>
+        <input id="keyInput" type="password" placeholder="请输入运维密钥" onkeydown="if(event.key==='Enter')doLogin()">
+      </div>
     </div>
     <button class="btn-primary" style="width:100%;padding:12px" onclick="doLogin()">进入商家工作台</button>
     <div class="hint" id="loginHint">正在检测服务状态…</div>
@@ -144,8 +160,10 @@
     <button class="nav-btn" data-tab="marketing" onclick="switchTab('marketing')">🎯 营销与优惠券</button>
     <button class="nav-btn" data-tab="store" onclick="switchTab('store')">🏪 店铺与名片</button>
     <button class="nav-btn" data-tab="inquiries" onclick="switchTab('inquiries')">💬 客户留言 <span class="nav-badge" id="badgeInquiries">0</span></button>
+    <button class="nav-btn" data-tab="account" onclick="switchTab('account')">👤 账号与安全</button>
     <div class="sidebar-foot">
-      <button class="nav-btn" onclick="logout()">退出登录</button>
+      <div id="sideUserMeta" style="font-size:12px;color:#9bb6a4;padding:0 12px 8px"></div>
+      <button class="nav-btn" onclick="logout()">安全退出登录</button>
     </div>
   </aside>
 
@@ -239,6 +257,39 @@
         <button class="btn-ghost" onclick="loadInquiries()">刷新留言</button>
       </div>
       <div class="card" id="inquiryList"></div>
+    </section>
+
+    <!-- ACCOUNT & STAFF -->
+    <section id="tab-account" class="hidden">
+      <div class="topbar">
+        <div><h2>账号与安全设置</h2><div class="sub">修改当前商家登录密码，店主可管理店员子账号</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>修改我的密码</span></div>
+          <div class="field"><label>当前密码</label><input id="oldPwd" type="password" placeholder="请输入当前密码"></div>
+          <div class="field"><label>新密码（6–64 位）</label><input id="newPwd" type="password" placeholder="建议字母+数字组合"></div>
+          <div class="field"><label>确认新密码</label><input id="confirmPwd" type="password" placeholder="再次输入新密码"></div>
+          <button class="btn-primary" onclick="changePassword()">保存新密码</button>
+          <div class="hint" style="margin-top:12px">修改密码后将自动吊销其他设备上的旧登录会话，保障店铺资金与商品安全。</div>
+        </div>
+        <div class="card" id="staffCard">
+          <div class="card-title"><span>店员与管理员账号</span></div>
+          <div id="staffList" style="margin-bottom:14px"></div>
+          <div id="staffCreateBox">
+            <div style="font-weight:700;margin-bottom:8px;font-size:13px">新增店员账号</div>
+            <div class="grid-2">
+              <div class="field"><label>登录账号</label><input id="newStaffUser" placeholder="如 clerk1"></div>
+              <div class="field"><label>姓名/称呼</label><input id="newStaffName" placeholder="如 小李"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>初始密码</label><input id="newStaffPwd" type="password" placeholder="至少 6 位"></div>
+              <div class="field"><label>角色</label><select id="newStaffRole"><option value="staff">店员（商品与订单）</option><option value="owner">店主（全部权限）</option></select></div>
+            </div>
+            <button class="btn-green" onclick="createStaff()">创建账号</button>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -337,8 +388,10 @@ const STATUS_MAP = {
   completed:['已完成','pill-gray'], cancelled:['已取消','pill-gray'],
   refunding:['售后待审','pill-red'], refunded:['已退款','pill-gray']
 };
-let adminKey = sessionStorage.getItem('mall.adminKey') || '';
-let state = { stats:{}, products:[], categories:[], orders:[], orderStatus:'', campaigns:[], coupons:[], store:{}, inquiries:[] };
+let adminKey = sessionStorage.getItem('mall.adminToken') || sessionStorage.getItem('mall.adminKey') || '';
+let loginMode = 'account';
+let currentMerchant = null;
+let state = { stats:{}, products:[], categories:[], orders:[], orderStatus:'', campaigns:[], coupons:[], store:{}, inquiries:[], staff:[] };
 
 function toast(msg){
   const el = document.getElementById('toast');
@@ -370,33 +423,60 @@ async function api(path, method='GET', body){
   return data;
 }
 
+function setLoginMode(mode){
+  loginMode = mode;
+  document.getElementById('modeAccountBtn').classList.toggle('active', mode === 'account');
+  document.getElementById('modeKeyBtn').classList.toggle('active', mode === 'key');
+  document.getElementById('accountFields').classList.toggle('hidden', mode !== 'account');
+  document.getElementById('keyFields').classList.toggle('hidden', mode !== 'key');
+}
+
 async function init(){
   try {
     const health = await api('/health');
     document.getElementById('loginHint').innerHTML = health.demo
-      ? '当前为 <b>演示模式 (MALL_DEMO=1)</b>，默认商家密钥为 <code>admin123</code>（可通过 MALL_ADMIN_KEY 自定义）。'
-      : '请输入服务端环境变量 <code>MALL_ADMIN_KEY</code> 配置的商家密钥。';
+      ? '默认店主账号：<code>boss</code>，初始密码：<code>Fruit2026!</code>（登录后可在「账号与安全」立即修改密码；微信一键登录状态：<b>' + (health.wechatLogin ? '已启用' : '演示模式') + '</b>）。'
+      : '请使用店主/店员账号密码登录（登录后可在「账号与安全」修改密码或管理店员）。';
   } catch {
     document.getElementById('loginHint').textContent = '无法连接后端 API，请确认 Go 服务已启动。';
   }
   if(adminKey){
-    try { await api('/admin/stats'); enterApp(); } catch { sessionStorage.removeItem('mall.adminKey'); adminKey = ''; }
+    try {
+      currentMerchant = await api('/admin/auth/me');
+      enterApp();
+    } catch {
+      sessionStorage.removeItem('mall.adminToken');
+      sessionStorage.removeItem('mall.adminKey');
+      adminKey = '';
+    }
   }
 }
 
 async function doLogin(){
-  const key = document.getElementById('keyInput').value.trim();
-  if(!key) return toast('请输入商家密钥');
   try {
-    await api('/admin/login', 'POST', { key });
-    adminKey = key;
-    sessionStorage.setItem('mall.adminKey', key);
+    let res;
+    if(loginMode === 'key'){
+      const key = document.getElementById('keyInput').value.trim();
+      if(!key) return toast('请输入运维密钥');
+      res = await api('/admin/auth/login', 'POST', { key });
+    } else {
+      const username = document.getElementById('userInput').value.trim();
+      const password = document.getElementById('passInput').value.trim();
+      if(!username || !password) return toast('请输入商家账号和密码');
+      res = await api('/admin/auth/login', 'POST', { username, password });
+    }
+    adminKey = res.token;
+    currentMerchant = res.merchant;
+    sessionStorage.setItem('mall.adminToken', adminKey);
     enterApp();
   } catch(e){ toast(e.message); }
 }
 
-function logout(){
-  sessionStorage.removeItem('mall.adminKey'); adminKey = '';
+async function logout(){
+  try { await api('/admin/auth/logout', 'POST', {}); } catch {}
+  sessionStorage.removeItem('mall.adminToken');
+  sessionStorage.removeItem('mall.adminKey');
+  adminKey = ''; currentMerchant = null;
   document.getElementById('appView').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
 }
@@ -409,19 +489,21 @@ function enterApp(){
 
 function switchTab(name){
   document.querySelectorAll('.nav-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  ['overview','products','orders','marketing','store','inquiries'].forEach(t => {
+  ['overview','products','orders','marketing','store','inquiries','account'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
   });
 }
 
 async function refreshAll(){
   try {
-    const [stats, categories, products, orders, campaigns, coupons, store, inquiries] = await Promise.all([
+    const reqs = [
       api('/admin/stats'), api('/admin/categories'), api('/admin/products'),
       api('/admin/orders'), api('/admin/campaigns'), api('/admin/coupons'),
-      api('/admin/store'), api('/admin/inquiries')
-    ]);
-    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries });
+      api('/admin/store'), api('/admin/inquiries'),
+      currentMerchant && currentMerchant.role === 'owner' ? api('/admin/staff').catch(() => []) : Promise.resolve([])
+    ];
+    const [stats, categories, products, orders, campaigns, coupons, store, inquiries, staff] = await Promise.all(reqs);
+    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff });
     renderAll();
   } catch(e){ toast(e.message); }
 }
@@ -433,7 +515,59 @@ function renderAll(){
   document.getElementById('badgeProducts').textContent = state.products.length;
   document.getElementById('badgeOrders').textContent = state.stats.pendingShip || 0;
   document.getElementById('badgeInquiries').textContent = state.stats.unreadInquiries || 0;
-  renderOverview(); renderCategorySelects(); renderProducts(); renderOrders(); renderMarketing(); renderStore(); renderInquiries();
+  if(currentMerchant){
+    document.getElementById('sideUserMeta').textContent = `${currentMerchant.name} (${currentMerchant.username} · ${currentMerchant.role === 'owner' ? '店主' : '店员'})`;
+  }
+  renderOverview(); renderCategorySelects(); renderProducts(); renderOrders(); renderMarketing(); renderStore(); renderInquiries(); renderAccount();
+}
+
+function renderAccount(){
+  const isOwner = currentMerchant && currentMerchant.role === 'owner';
+  document.getElementById('staffCard').classList.toggle('hidden', !isOwner);
+  if(!isOwner) return;
+  document.getElementById('staffList').innerHTML = (state.staff || []).map(a => `
+    <div class="row between" style="padding:9px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(a.name)}</b> <code>${esc(a.username)}</code> <span class="pill ${a.role==='owner'?'pill-orange':'pill-green'}">${a.role==='owner'?'店主':'店员'}</span></div>
+      ${a.id !== currentMerchant.id ? `<button class="btn-danger btn-sm" onclick="deleteStaff('${esc(a.id)}')">删除</button>` : '<span class="pill pill-gray">当前账号</span>'}
+    </div>
+  `).join('');
+}
+
+async function changePassword(){
+  const oldPassword = document.getElementById('oldPwd').value;
+  const newPassword = document.getElementById('newPwd').value;
+  const confirmPwd = document.getElementById('confirmPwd').value;
+  if(!oldPassword || !newPassword) return toast('请填写当前密码和新密码');
+  if(newPassword !== confirmPwd) return toast('两次输入的新密码不一致');
+  try {
+    const res = await api('/admin/auth/password', 'POST', { oldPassword, newPassword });
+    if(res.token){ adminKey = res.token; sessionStorage.setItem('mall.adminToken', adminKey); }
+    document.getElementById('oldPwd').value = '';
+    document.getElementById('newPwd').value = '';
+    document.getElementById('confirmPwd').value = '';
+    toast('密码修改成功，旧设备已下线');
+  } catch(e){ toast(e.message); }
+}
+
+async function createStaff(){
+  try {
+    await api('/admin/staff', 'POST', {
+      username: document.getElementById('newStaffUser').value.trim(),
+      name: document.getElementById('newStaffName').value.trim(),
+      password: document.getElementById('newStaffPwd').value,
+      role: document.getElementById('newStaffRole').value
+    });
+    document.getElementById('newStaffUser').value = '';
+    document.getElementById('newStaffName').value = '';
+    document.getElementById('newStaffPwd').value = '';
+    toast('员工账号已创建');
+    refreshAll();
+  } catch(e){ toast(e.message); }
+}
+
+async function deleteStaff(id){
+  if(!confirm('确定删除该员工账号并立即踢出其登录状态？')) return;
+  try { await api('/admin/staff/' + id, 'DELETE'); toast('已删除'); refreshAll(); } catch(e){ toast(e.message); }
 }
 
 function renderOverview(){

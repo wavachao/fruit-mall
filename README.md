@@ -54,6 +54,7 @@
 ### 1. 商家端：商品、定价、订单与店铺全自主管理
 | 模块 | Web 后台 (`/admin/`) | 小程序工作台 (`我的 → 商家工作台`) | 说明 |
 | :--- | :---: | :---: | :--- |
+| **商家与店员账号管理** | ✅ | 改密码 / 退出 | 独立账号+PBKDF2 密码哈希、7 天会话 Token、防爆破限流、改密自动踢出旧设备、店主增删店员 |
 | **经营概览 KPI** | ✅ | ✅ | 实时统计累计营收、待发货数、在售商品、低库存预警、待跟进留言 |
 | **商品新增 / 编辑 / 删除** | ✅ | ✅ | 自定义商品名、分类、产地、卖点标签、自营/精选标识、详情描述 |
 | **多规格定价与库存** | ✅ | ✅ | 自由增删 SKU 规格（如 `500g` / `1kg` / `礼盒`），独立定价、划线价与库存 |
@@ -162,15 +163,18 @@ go run ./server
 | | `GET /api/products/{id}` | 获取商品详情与实时 SKU 库存 |
 | | `GET /api/store` / `POST /api/store/like` | 获取店铺名片配置 / 名片点赞 |
 | | `GET /api/campaigns` / `GET /api/groups` | 获取限时抢购、拼团活动与进行中的拼单 |
-| **顾客交易** | `POST /api/session` | 微信 `wx.login` 换取会话 Token（演示模式支持 `local-demo`） |
+| **顾客认证与交易** | `POST /api/session` | 微信 `wx.login()` 一键登录换取 `openid` 永久会话（30 天有效） |
+| | `POST /api/auth/register` · `/api/auth/login` · `/api/auth/logout` | 顾客手机号 + 密码注册、登录与注销 |
+| | `POST /api/auth/bind-phone` | 微信登录用户绑定手机号与密码 |
 | | `GET/PUT /api/me` | 读取/修改资料与关注状态 |
 | | `GET /api/cart` · `PUT /api/cart/{sku}` | 购物车查询与增删改数量 |
 | | `PUT/DELETE /api/addresses/{id}` | 收货地址管理 |
 | | `POST /api/quote` · `POST /api/orders` | 服务端算价与幂等下单（支持活动价/券/特权卡） |
 | | `POST /api/orders/{id}/{pay\|cancel\|receive\|refund}` | 订单支付、取消、收货与售后申请 |
 | | `POST /api/check-in` · `POST /api/coupons` · `POST /api/draw` · `POST /api/groups` | 签到、领券、抽奖、开团/参团 |
-| **商家管理** | `POST /api/admin/login` · `GET /api/admin/stats` | 商家密钥校验与经营统计 KPI |
-| (`Bearer <MALL_ADMIN_KEY>`) | `GET/POST /api/admin/products` · `PUT/DELETE /api/admin/products/{id}` | 商品增删改、多规格定价、库存与上下架 |
+| **商家管理** | `POST /api/admin/auth/login` · `GET /api/admin/auth/me` · `POST /api/admin/auth/logout` | 商家账号密码登录（防爆破限流）、会话校验与安全退出 |
+| (`Bearer <Merchant Token>`) | `POST /api/admin/auth/password` · `GET/POST/DELETE /api/admin/staff` | 在线改密（自动吊销旧会话）与店主管理店员子账号 |
+| | `GET /api/admin/stats` | 经营统计 KPI |
 | | `POST /api/admin/upload` · `GET /api/uploads/{name}` | 上传与访问真实商品图片（JPG/PNG/WebP ≤ 5MB） |
 | | `GET/POST/DELETE /api/admin/categories` | 分类管理 |
 | | `GET/PUT /api/admin/store` | 店铺名称、名片、地址与首页公告实时编辑 |
@@ -186,7 +190,8 @@ go run ./server
 | :--- | :--- | :--- |
 | `MALL_LISTEN` | `127.0.0.1:8787` | HTTP 监听地址 |
 | `MALL_DATA` | `data/store.json` | 持久化数据文件路径（上传图片存于同级 `uploads/`） |
-| `MALL_ADMIN_KEY` | 演示模式 `admin123` | 商家管理后台与 API 鉴权密钥（生产环境务必设置强随机密钥） |
+| `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | `boss` / `Fruit2026!` | 首次启动自动初始化的店主账号与初始密码（登录后可在后台立即修改） |
+| `MALL_ADMIN_KEY` | 演示模式 `admin123` | 运维应急密钥（生产环境建议设置强随机密钥） |
 | `MALL_DEMO` | `0` | 设为 `1` 开启演示登录与模拟支付（生产环境关闭） |
 | `MALL_CATALOG_ONLY` | `0` | 设为 `1` 开启免登录展示与咨询模式（禁用账户与下单接口） |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | — | 生产环境微信小程序登录凭证 |

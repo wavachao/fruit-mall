@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -27,6 +26,7 @@ type api struct {
 	appID       string
 	secret      string
 	adminKey    string
+	limiter     *authLimiter
 	client      *http.Client
 }
 
@@ -89,9 +89,18 @@ func (a *api) routes() http.Handler {
 
 	// Public storefront APIs
 	route("GET /api/health", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
-		return map[string]any{"ok": true, "demo": a.demo, "catalogOnly": a.catalogOnly}, nil
+		return map[string]any{
+			"ok":          true,
+			"demo":        a.demo,
+			"catalogOnly": a.catalogOnly,
+			"wechatLogin": a.appID != "" && a.secret != "",
+		}, nil
 	})
 	route("POST /api/session", a.signIn)
+	route("POST /api/auth/register", a.customerRegister)
+	route("POST /api/auth/login", a.customerLogin)
+	route("POST /api/auth/logout", a.customerLogout)
+	account("POST /api/auth/bind-phone", true, bindCustomerPhone)
 	route("GET /api/categories", a.listCategories)
 	route("GET /api/products", a.products)
 	route("GET /api/products/{id}", a.product)
@@ -132,6 +141,13 @@ func (a *api) routes() http.Handler {
 
 	// Merchant Admin APIs
 	route("POST /api/admin/login", a.staffLogin)
+	route("POST /api/admin/auth/login", a.merchantAuthLogin)
+	route("GET /api/admin/auth/me", a.merchantAuthMe)
+	route("POST /api/admin/auth/logout", a.merchantAuthLogout)
+	route("POST /api/admin/auth/password", a.merchantChangePassword)
+	route("GET /api/admin/staff", a.staffListAccounts)
+	route("POST /api/admin/staff", a.staffCreateAccount)
+	route("DELETE /api/admin/staff/{id}", a.staffDeleteAccount)
 	route("GET /api/admin/stats", a.staffStats)
 	route("GET /api/admin/products", a.staffProducts)
 	route("POST /api/admin/products", a.staffCreateProduct)
@@ -186,16 +202,18 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := input(w, r, &req); err != nil {
 		return nil, err
 	}
-	var userID string
+	var userID, authType string
 	switch {
 	case a.demo && req.Code == "local-demo":
 		userID = "demo-" + id()
+		authType = "demo"
 	case a.appID != "" && a.secret != "" && req.Code != "" && len(req.Code) <= 256:
 		var err error
 		userID, err = a.wechatUser(r.Context(), req.Code)
 		if err != nil {
 			return nil, err
 		}
+		authType = "wechat"
 	default:
 		return nil, apiError{503, "登录服务尚未配置"}
 	}
@@ -208,9 +226,11 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		if d.Users[userID] == nil {
-			d.Users[userID] = &user{ID: userID, Name: "微信用户"}
+			d.Users[userID] = &user{ID: userID, Name: "微信用户", AuthType: authType}
+		} else if d.Users[userID].AuthType == "" {
+			d.Users[userID].AuthType = authType
 		}
-		d.Sessions[token] = session{userID, now.Add(30 * 24 * time.Hour)}
+		d.Sessions[token] = session{userID, now.Add(customerSessionTTL)}
 		return map[string]string{"token": token}, nil
 	})
 }
@@ -343,7 +363,8 @@ func (a *api) likeStore(_ http.ResponseWriter, _ *http.Request) (any, error) {
 }
 
 func (a *api) staff(r *http.Request) bool {
-	return a.adminKey != "" && subtle.ConstantTimeCompare([]byte(a.adminKey), []byte(bearer(r))) == 1
+	_, ok := a.resolveMerchant(r)
+	return ok
 }
 
 func (a *api) staffInquiries(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -378,7 +399,8 @@ func main() {
 		store: s, demo: demo, appID: os.Getenv("WECHAT_APP_ID"),
 		catalogOnly: os.Getenv("MALL_CATALOG_ONLY") == "1",
 		secret:      os.Getenv("WECHAT_APP_SECRET"), adminKey: adminKey,
-		client: &http.Client{Timeout: 6 * time.Second},
+		limiter:     newAuthLimiter(),
+		client:      &http.Client{Timeout: 6 * time.Second},
 	}
 	httpServer := &http.Server{
 		Addr: env("MALL_LISTEN", "127.0.0.1:8787"), Handler: a.routes(),

@@ -41,7 +41,8 @@ Page({
     tabs: m.config.catalogOnly ? tabs.filter(t => t.id !== 'pass' && t.id !== 'me') : tabs,
     orderLinks, apps, promises, tab: 'shop', categories: [], products: [], campaigns: [],
     catalogOnly: m.config.catalogOnly, merchant: merchantFallback,
-    merchantInitial: initialOf(merchantFallback.name), cartCount: 0, profile: {},
+    merchantInitial: initialOf(merchantFallback.name), loggedIn: m.isLoggedIn(),
+    cartCount: 0, profile: {}, maskedPhone: '',
     memberCode: '800001', pass: {}, busy: true, error: '', liked: false
   },
   onLoad(options) {
@@ -86,10 +87,16 @@ Page({
   },
   async refreshAccount() {
     if (m.config.catalogOnly) return
+    if (!m.isLoggedIn()) {
+      this.setData({ loggedIn: false, profile: {}, maskedPhone: '', usableCoupons: 0, cartCount: 0, passBalance: '', passExpiry: '', checked: false })
+      return
+    }
     try {
       const profile = await m.account('/me')
       this.setData({
+        loggedIn: true,
         profile,
+        maskedPhone: m.maskPhone(profile.phone),
         memberCode: (profile.id || '800001').replace(/[^0-9a-f]/gi, '').slice(-6).toUpperCase() || '800001',
         usableCoupons: (profile.coupons || []).filter(c => !c.used).length,
         cartCount: (profile.cart || []).reduce((count, line) => count + line.qty, 0),
@@ -98,7 +105,11 @@ Page({
         checked: profile.checkIn === m.today()
       })
     } catch (error) {
-      if (this.data.tab === 'me' || this.data.tab === 'pass') m.tip(error.message)
+      if (error.authRequired) {
+        this.setData({ loggedIn: false, profile: {}, maskedPhone: '', cartCount: 0 })
+      } else if (this.data.tab === 'me' || this.data.tab === 'pass') {
+        m.tip(error.message)
+      }
     }
   },
   switchTab(event) {
@@ -125,11 +136,13 @@ Page({
   async quickAdd(event) {
     const { sku, name } = event.detail || {}
     if (!sku) return
+    if (!m.requireLogin()) return
     try {
       await m.account('/cart/' + sku, 'PUT', { delta: 1 })
       await this.refreshAccount()
       m.tip('已加入购物车：' + (name || '商品'))
     } catch (error) {
+      if (error.authRequired) return m.open('login')
       m.tip(error.message)
     }
   },
@@ -137,15 +150,23 @@ Page({
     m.open('catalog', { category: event.currentTarget.dataset.id || '' })
   },
   orders(event) {
+    if (!m.requireLogin()) return
     m.open('orders', { status: event.currentTarget.dataset.id || '' })
   },
+  openLogin() {
+    m.open('login')
+  },
   async checkIn() {
+    if (!m.requireLogin()) return
     try {
       const previous = this.data.checked
       await m.account('/check-in', 'POST', {})
       await this.refreshAccount()
       m.tip(previous ? '今天已经签到' : '签到成功，获得 10 积分')
-    } catch (error) { m.tip(error.message) }
+    } catch (error) {
+      if (error.authRequired) return m.open('login')
+      m.tip(error.message)
+    }
   },
   async likeCard() {
     if (this.data.liked) return m.tip('已经点赞过啦')
@@ -185,11 +206,15 @@ Page({
     wx.openLocation({ latitude: +latitude, longitude: +longitude, name, address })
   },
   async follow() {
+    if (!m.requireLogin()) return
     try {
       await m.account('/me', 'PUT', { follow: !this.data.profile.follow })
       await this.refreshAccount()
       m.tip(this.data.profile.follow ? '已关注门店' : '已取消关注')
-    } catch (error) { m.tip(error.message) }
+    } catch (error) {
+      if (error.authRequired) return m.open('login')
+      m.tip(error.message)
+    }
   },
   onShareAppMessage(event) {
     const tab = event.target && event.target.dataset.tab || this.data.tab
