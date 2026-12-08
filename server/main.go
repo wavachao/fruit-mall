@@ -82,7 +82,12 @@ func (a *api) routes() http.Handler {
 
 	// Embedded Web Merchant Admin Console & uploaded assets
 	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
+		target := "admin/"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		w.Header().Set("Location", target)
+		w.WriteHeader(http.StatusFound)
 	})
 	mux.Handle("GET /admin/", adminUIHandler())
 	mux.HandleFunc("GET /api/uploads/{name}", a.serveUpload)
@@ -223,11 +228,7 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) (any, error) {
 	token := id()
 	return a.store.run(true, func(d *data) (any, error) {
 		now := time.Now()
-		for key, existing := range d.Sessions {
-			if now.After(existing.Expires) {
-				delete(d.Sessions, key)
-			}
-		}
+		pruneExpiredCustomerSessions(d, now)
 		if d.Users[userID] == nil {
 			d.Users[userID] = &user{ID: userID, Name: "微信用户", AuthType: authType}
 		} else if d.Users[userID].AuthType == "" {
@@ -329,7 +330,7 @@ func (a *api) product(_ http.ResponseWriter, r *http.Request) (any, error) {
 	key := r.PathValue("id")
 	return a.store.run(false, func(d *data) (any, error) {
 		p, ok := d.findProduct(key)
-		if !ok {
+		if !ok || !p.OnSale {
 			return nil, missing("商品不存在")
 		}
 		sales := productSales(d)
@@ -352,14 +353,27 @@ func (a *api) merchant(_ http.ResponseWriter, _ *http.Request) (any, error) {
 	return a.store.run(false, func(d *data) (any, error) {
 		st := d.Store
 		if !st.Customized {
-			st = defaultStoreProfile()
+			def := defaultStoreProfile()
+			if st.Likes > 0 {
+				def.Likes = st.Likes
+			}
+			if st.Views > 0 {
+				def.Views = st.Views
+			}
+			st = def
 		}
 		return st, nil
 	})
 }
 
-func (a *api) likeStore(_ http.ResponseWriter, _ *http.Request) (any, error) {
+func (a *api) likeStore(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if !a.limiter.allow(clientKey(r, "store-like"), 20, 15*time.Minute) {
+		return nil, apiError{429, "点赞过于频繁，请稍后再试"}
+	}
 	return a.store.run(true, func(d *data) (any, error) {
+		if d.Store.Name == "" {
+			d.Store = defaultStoreProfile()
+		}
 		d.Store.Likes++
 		return map[string]int{"likes": d.Store.Likes}, nil
 	})
@@ -374,7 +388,12 @@ func (a *api) staffInquiries(_ http.ResponseWriter, r *http.Request) (any, error
 	if !a.staff(r) {
 		return nil, apiError{403, "无权访问"}
 	}
-	return a.store.run(false, func(d *data) (any, error) { return d.Inquiries, nil })
+	return a.store.run(false, func(d *data) (any, error) {
+		if len(d.Inquiries) == 0 {
+			return []inquiry{}, nil
+		}
+		return slices.Clone(d.Inquiries), nil
+	})
 }
 
 func bounded(value string, minLen, maxLen int) bool {

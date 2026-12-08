@@ -62,7 +62,7 @@ func calculate(u *user, d *data, req orderRequest) (*order, error) {
 	var promo *campaign
 	if req.CampaignID != "" {
 		c, ok := d.findCampaign(req.CampaignID)
-		if !ok || !c.Active {
+		if !ok || !c.Active || campaignExpired(c.EndsAt, time.Now()) {
 			return nil, conflict("活动已结束或不存在")
 		}
 		promo = &c
@@ -316,7 +316,13 @@ func (a *api) staffChangeOrder(w http.ResponseWriter, r *http.Request) (any, err
 			if o.Status != refunding {
 				return nil, conflict("订单没有待处理的售后")
 			}
-			o.Status = o.PreviousState
+			if o.PreviousState != "" {
+				o.Status = o.PreviousState
+			} else if o.Tracking != "" {
+				o.Status = shipped
+			} else {
+				o.Status = paid
+			}
 		default:
 			return nil, missing("找不到此订单操作")
 		}

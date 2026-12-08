@@ -129,7 +129,6 @@ func editAddress(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any,
 			return nil, missing("地址不存在")
 		}
 		req.ID = key
-		req.Default = req.Default || u.Addresses[index].Default
 		u.Addresses[index] = req
 	}
 	if req.Default {
@@ -198,7 +197,12 @@ func editCart(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, er
 	} else {
 		qty = *req.Qty
 	}
-	if qty < 0 || qty > 99 || qty > d.Stock[key] {
+	existingQty := 0
+	if index >= 0 {
+		existingQty = u.Cart[index].Qty
+	}
+	decreasing := index >= 0 && qty < existingQty
+	if qty < 0 || qty > 99 || (!decreasing && qty > d.Stock[key]) {
 		return nil, conflict("商品数量超出库存")
 	}
 	switch {

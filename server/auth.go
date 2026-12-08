@@ -119,12 +119,34 @@ func verifyPassword(password, encoded string) bool {
 }
 
 type authLimiter struct {
-	mu       sync.Mutex
-	failures map[string][]time.Time
+	mu        sync.Mutex
+	failures  map[string][]time.Time
+	lastPrune time.Time
 }
 
 func newAuthLimiter() *authLimiter {
-	return &authLimiter{failures: map[string][]time.Time{}}
+	return &authLimiter{failures: map[string][]time.Time{}, lastPrune: time.Now()}
+}
+
+func (l *authLimiter) pruneLocked(now time.Time) {
+	if now.Sub(l.lastPrune) < 5*time.Minute && len(l.failures) < 1000 {
+		return
+	}
+	l.lastPrune = now
+	cutoff := now.Add(-15 * time.Minute)
+	for k, list := range l.failures {
+		recent := list[:0]
+		for _, ts := range list {
+			if ts.After(cutoff) {
+				recent = append(recent, ts)
+			}
+		}
+		if len(recent) == 0 {
+			delete(l.failures, k)
+		} else {
+			l.failures[k] = recent
+		}
+	}
 }
 
 func (l *authLimiter) blocked(key string) bool {
@@ -133,7 +155,9 @@ func (l *authLimiter) blocked(key string) bool {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	cutoff := time.Now().Add(-15 * time.Minute)
+	now := time.Now()
+	l.pruneLocked(now)
+	cutoff := now.Add(-15 * time.Minute)
 	recent := l.failures[key][:0]
 	for _, ts := range l.failures[key] {
 		if ts.After(cutoff) {
@@ -148,13 +172,38 @@ func (l *authLimiter) blocked(key string) bool {
 	return len(recent) >= 10
 }
 
+func (l *authLimiter) allow(key string, limit int, window time.Duration) bool {
+	if l == nil {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	l.pruneLocked(now)
+	cutoff := now.Add(-window)
+	recent := l.failures[key][:0]
+	for _, ts := range l.failures[key] {
+		if ts.After(cutoff) {
+			recent = append(recent, ts)
+		}
+	}
+	if len(recent) >= limit {
+		l.failures[key] = recent
+		return false
+	}
+	l.failures[key] = append(recent, now)
+	return true
+}
+
 func (l *authLimiter) recordFailure(key string) {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.failures[key] = append(l.failures[key], time.Now())
+	now := time.Now()
+	l.pruneLocked(now)
+	l.failures[key] = append(l.failures[key], now)
 }
 
 func (l *authLimiter) reset(key string) {
@@ -167,16 +216,39 @@ func (l *authLimiter) reset(key string) {
 }
 
 func clientKey(r *http.Request, scope string) string {
-	ip := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
-	if ip == "" {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err == nil {
-			ip = host
-		} else {
-			ip = r.RemoteAddr
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = strings.TrimSpace(r.RemoteAddr)
+	}
+	ip := host
+	if parsed := net.ParseIP(host); parsed != nil && parsed.IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				if candidate := strings.TrimSpace(parts[i]); candidate != "" {
+					ip = candidate
+					break
+				}
+			}
 		}
 	}
 	return scope + ":" + ip
+}
+
+func pruneExpiredCustomerSessions(d *data, now time.Time) {
+	for k, s := range d.Sessions {
+		if now.After(s.Expires) {
+			delete(d.Sessions, k)
+		}
+	}
+}
+
+func pruneExpiredMerchantSessions(d *data, now time.Time) {
+	for k, s := range d.MerchantSessions {
+		if now.After(s.Expires) {
+			delete(d.MerchantSessions, k)
+		}
+	}
 }
 
 func defaultBossMerchant() merchantAccount {
@@ -254,11 +326,7 @@ func (a *api) merchantAuthLogin(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	res, err := a.store.run(true, func(d *data) (any, error) {
 		now := time.Now()
-		for k, s := range d.MerchantSessions {
-			if now.After(s.Expires) {
-				delete(d.MerchantSessions, k)
-			}
-		}
+		pruneExpiredMerchantSessions(d, now)
 		idx := slices.IndexFunc(d.Merchants, func(m merchantAccount) bool { return m.Username == uname })
 		if idx < 0 || !d.Merchants[idx].Active || !verifyPassword(req.Password, d.Merchants[idx].PasswordHash) {
 			return nil, apiError{401, "商家账号或密码错误"}
@@ -307,6 +375,10 @@ func (a *api) merchantChangePassword(w http.ResponseWriter, r *http.Request) (an
 	if m.ID == "admin-key" {
 		return nil, invalid("运维密钥登录不可在线修改密码，请使用商家账号登录")
 	}
+	limKey := clientKey(r, "merchant-pwd")
+	if a.limiter.blocked(limKey) {
+		return nil, apiError{429, "密码验证失败次数过多，请 15 分钟后再试"}
+	}
 	var req struct {
 		OldPassword string `json:"oldPassword"`
 		NewPassword string `json:"newPassword"`
@@ -318,7 +390,7 @@ func (a *api) merchantChangePassword(w http.ResponseWriter, r *http.Request) (an
 	if !bounded(req.NewPassword, 6, 64) {
 		return nil, invalid("新密码长度需为 6–64 位")
 	}
-	return a.store.run(true, func(d *data) (any, error) {
+	res, err := a.store.run(true, func(d *data) (any, error) {
 		idx := slices.IndexFunc(d.Merchants, func(acc merchantAccount) bool { return acc.ID == m.ID })
 		if idx < 0 {
 			return nil, missing("账号不存在")
@@ -338,6 +410,12 @@ func (a *api) merchantChangePassword(w http.ResponseWriter, r *http.Request) (an
 		d.MerchantSessions[newToken] = merchantSession{MerchantID: m.ID, Expires: expires}
 		return map[string]any{"ok": true, "token": newToken, "expiresAt": expires}, nil
 	})
+	if err != nil {
+		a.limiter.recordFailure(limKey)
+		return nil, err
+	}
+	a.limiter.reset(limKey)
+	return res, nil
 }
 
 func (a *api) staffListAccounts(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -460,6 +538,8 @@ func (a *api) customerRegister(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, invalid("昵称应为 1–24 个字")
 	}
 	return a.store.run(true, func(d *data) (any, error) {
+		now := time.Now()
+		pruneExpiredCustomerSessions(d, now)
 		if _, exists := d.PhoneUsers[req.Phone]; exists {
 			a.limiter.recordFailure(limKey)
 			return nil, conflict("该手机号已注册，请直接登录")
@@ -470,8 +550,8 @@ func (a *api) customerRegister(w http.ResponseWriter, r *http.Request) (any, err
 		d.PhoneUsers[req.Phone] = uid
 		d.Credentials[uid] = hashPassword(req.Password)
 		token := id()
-		d.Sessions[token] = session{UserID: uid, Expires: time.Now().Add(customerSessionTTL)}
-		return map[string]any{"token": token, "user": u}, nil
+		d.Sessions[token] = session{UserID: uid, Expires: now.Add(customerSessionTTL)}
+		return map[string]any{"token": token, "user": buildUserView(u, d)}, nil
 	})
 }
 
@@ -496,13 +576,15 @@ func (a *api) customerLogin(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, invalid("请输入正确的手机号和密码")
 	}
 	res, err := a.store.run(true, func(d *data) (any, error) {
+		now := time.Now()
+		pruneExpiredCustomerSessions(d, now)
 		uid, ok := d.PhoneUsers[req.Phone]
 		if !ok || d.Users[uid] == nil || !verifyPassword(req.Password, d.Credentials[uid]) {
 			return nil, apiError{401, "手机号或密码错误"}
 		}
 		token := id()
-		d.Sessions[token] = session{UserID: uid, Expires: time.Now().Add(customerSessionTTL)}
-		return map[string]any{"token": token, "user": d.Users[uid]}, nil
+		d.Sessions[token] = session{UserID: uid, Expires: now.Add(customerSessionTTL)}
+		return map[string]any{"token": token, "user": buildUserView(d.Users[uid], d)}, nil
 	})
 	if err != nil {
 		a.limiter.recordFailure(limKey)
@@ -583,8 +665,10 @@ func merchantSSO(u *user, d *data, _ http.ResponseWriter, _ *http.Request) (any,
 	if idx < 0 {
 		return nil, apiError{403, "当前微信未绑定商家权限"}
 	}
+	now := time.Now()
+	pruneExpiredMerchantSessions(d, now)
 	token := id()
-	expires := time.Now().Add(merchantSessionTTL)
+	expires := now.Add(merchantSessionTTL)
 	d.MerchantSessions[token] = merchantSession{MerchantID: d.Merchants[idx].ID, Expires: expires}
 	return map[string]any{
 		"token":     token,

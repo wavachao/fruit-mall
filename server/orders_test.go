@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -51,8 +52,13 @@ func TestCommerceFlow(t *testing.T) {
 	if checked.Points != 10 || rechecked.Points != checked.Points {
 		t.Fatal("check-in granted a duplicate reward")
 	}
-	call[prize](t, h, owner, "POST", "/api/draw", nil, 200)
-	call[prize](t, h, owner, "POST", "/api/draw", nil, 200)
+	draw1 := call[drawResult](t, h, owner, "POST", "/api/draw", nil, 200)
+	draw2 := call[drawResult](t, h, owner, "POST", "/api/draw", nil, 200)
+	if draw1.AlreadyDrawn || !draw2.AlreadyDrawn || draw1.Title == "" || draw2.Title != draw1.Title {
+		t.Fatalf("unexpected draw responses: first=%+v second=%+v", draw1, draw2)
+	}
+	afterDraw := call[user](t, h, owner, "GET", "/api/me", nil, 200)
+	expectedPoints := afterDraw.Points
 	call[user](t, h, owner, "POST", "/api/coupons", map[string]string{"id": "welcome"}, 200)
 
 	req := orderRequest{RequestID: "test-order-1", Kind: "goods", FromCart: true,
@@ -91,8 +97,9 @@ func TestCommerceFlow(t *testing.T) {
 	current := call[order](t, h, owner, "GET", one, nil, 200)
 	profile := call[user](t, h, owner, "GET", "/api/me", nil, 200)
 	product := call[product](t, h, "", "GET", "/api/products/strawberry", nil, 200)
+	welcomeIdx := slices.IndexFunc(profile.Coupons, func(c coupon) bool { return c.ID == "welcome" })
 	if current.Status != refunded || current.Tracking != "DELIVERY-1" ||
-		profile.Coupons[0].Used || profile.Points != 20 || product.SKUs[0].Stock != 50 {
+		welcomeIdx < 0 || profile.Coupons[welcomeIdx].Used || profile.Points != expectedPoints || product.SKUs[0].Stock != 50 {
 		t.Fatalf("refund state failed after restart: order=%+v user=%+v product=%+v", current, profile, product)
 	}
 
@@ -105,7 +112,8 @@ func TestCommerceFlow(t *testing.T) {
 	}
 	call[order](t, h, owner, "POST", "/api/orders/"+o.ID+"/cancel", nil, 200)
 	profile = call[user](t, h, owner, "GET", "/api/me", nil, 200)
-	if profile.Pass.Balance != 3000 || profile.Coupons[0].Used || len(profile.Pass.Records) != 3 {
+	welcomeIdx = slices.IndexFunc(profile.Coupons, func(c coupon) bool { return c.ID == "welcome" })
+	if profile.Pass.Balance != 3000 || welcomeIdx < 0 || profile.Coupons[welcomeIdx].Used || len(profile.Pass.Records) != 3 {
 		t.Fatal("cancel failed to release benefit reservation")
 	}
 }

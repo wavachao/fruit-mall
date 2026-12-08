@@ -24,22 +24,23 @@ type sku struct {
 }
 
 type product struct {
-	ID            string `json:"id"`
-	Category      string `json:"category"`
-	Name          string `json:"name"`
-	Origin        string `json:"origin"`
-	Tag           string `json:"tag"`
-	Image         string `json:"image"`
-	Description   string `json:"description"`
-	SKUs          []sku  `json:"skus"`
-	Price         int    `json:"price"`
-	OriginalPrice int    `json:"originalPrice,omitempty"`
-	Sold          int    `json:"sold"`
-	OnSale        bool   `json:"onSale"`
-	SelfOperated  bool   `json:"selfOperated"`
-	Featured      bool   `json:"featured"`
-	Views         int    `json:"views"`
-	SortOrder     int    `json:"sortOrder"`
+	ID            string   `json:"id"`
+	Category      string   `json:"category"`
+	Name          string   `json:"name"`
+	Origin        string   `json:"origin"`
+	Tag           string   `json:"tag"`
+	Image         string   `json:"image"`
+	Images        []string `json:"images,omitempty"`
+	Description   string   `json:"description"`
+	SKUs          []sku    `json:"skus"`
+	Price         int      `json:"price"`
+	OriginalPrice int      `json:"originalPrice,omitempty"`
+	Sold          int      `json:"sold"`
+	OnSale        bool     `json:"onSale"`
+	SelfOperated  bool     `json:"selfOperated"`
+	Featured      bool     `json:"featured"`
+	Views         int      `json:"views"`
+	SortOrder     int      `json:"sortOrder"`
 }
 
 type campaign struct {
@@ -67,6 +68,7 @@ type groupSession struct {
 	LeaderName  string    `json:"leaderName"`
 	TargetSize  int       `json:"targetSize"`
 	Members     []string  `json:"members"`
+	MemberIDs   []string  `json:"memberIds,omitempty"`
 	Status      string    `json:"status"` // "open" or "completed"
 	CreatedAt   time.Time `json:"createdAt"`
 }
@@ -131,7 +133,7 @@ func defaultCatalog() []product {
 }
 
 func defaultCampaigns() []campaign {
-	ends := time.Now().Add(72 * time.Hour).Format("2006-01-02 15:04")
+	ends := time.Now().In(time.FixedZone("CST", 8*60*60)).Add(72 * time.Hour).Format("2006-01-02 15:04")
 	return []campaign{
 		{ID: "flash-strawberry", Kind: "flash", ProductID: "strawberry", SKUID: "strawberry-1", Title: "丹东红颜草莓 500g 限时秒杀", Badge: "直降 ¥10", Price: 2990, OriginalPrice: 3990, Active: true, EndsAt: ends},
 		{ID: "flash-blueberry", Kind: "flash", ProductID: "blueberry", SKUID: "blueberry-1", Title: "云南大果蓝莓 2 盒装特惠", Badge: "限时 8 折", Price: 2890, OriginalPrice: 3590, Active: true, EndsAt: ends},
@@ -217,6 +219,9 @@ func normalizeProduct(p product) product {
 
 func withStock(p product, stock map[string]int) product {
 	p.SKUs = append([]sku(nil), p.SKUs...)
+	if len(p.Images) > 0 {
+		p.Images = slices.Clone(p.Images)
+	}
 	for i := range p.SKUs {
 		if v, ok := stock[p.SKUs[i].ID]; ok {
 			p.SKUs[i].Stock = v

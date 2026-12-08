@@ -140,27 +140,7 @@ func openStore(path string) (*store, error) {
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	}
-	if s.data.Users == nil {
-		s.data.Users = map[string]*user{}
-	}
-	if s.data.Sessions == nil {
-		s.data.Sessions = map[string]session{}
-	}
-	if s.data.Orders == nil {
-		s.data.Orders = map[string]*order{}
-	}
-	if s.data.Stock == nil {
-		s.data.Stock = map[string]int{}
-	}
-	if s.data.Credentials == nil {
-		s.data.Credentials = map[string]string{}
-	}
-	if s.data.PhoneUsers == nil {
-		s.data.PhoneUsers = map[string]string{}
-	}
-	if s.data.MerchantSessions == nil {
-		s.data.MerchantSessions = map[string]merchantSession{}
-	}
+	ensureMaps(&s.data)
 	if len(s.data.Merchants) == 0 {
 		s.data.Merchants = []merchantAccount{defaultBossMerchant()}
 	}
@@ -196,6 +176,30 @@ func openStore(path string) (*store, error) {
 	return s, nil
 }
 
+func ensureMaps(d *data) {
+	if d.Users == nil {
+		d.Users = map[string]*user{}
+	}
+	if d.Sessions == nil {
+		d.Sessions = map[string]session{}
+	}
+	if d.Orders == nil {
+		d.Orders = map[string]*order{}
+	}
+	if d.Stock == nil {
+		d.Stock = map[string]int{}
+	}
+	if d.MerchantSessions == nil {
+		d.MerchantSessions = map[string]merchantSession{}
+	}
+	if d.Credentials == nil {
+		d.Credentials = map[string]string{}
+	}
+	if d.PhoneUsers == nil {
+		d.PhoneUsers = map[string]string{}
+	}
+}
+
 func (s *store) uploadsDir() string {
 	return filepath.Join(filepath.Dir(s.path), "uploads")
 }
@@ -214,15 +218,7 @@ func (s *store) run(write bool, fn func(*data) (any, error)) (any, error) {
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return nil, err
 	}
-	if next.MerchantSessions == nil {
-		next.MerchantSessions = map[string]merchantSession{}
-	}
-	if next.Credentials == nil {
-		next.Credentials = map[string]string{}
-	}
-	if next.PhoneUsers == nil {
-		next.PhoneUsers = map[string]string{}
-	}
+	ensureMaps(&next)
 	next.Store.Customized = s.data.Store.Customized
 	result, err := fn(&next)
 	if err != nil {

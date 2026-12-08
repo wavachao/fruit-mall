@@ -1,9 +1,12 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,11 +14,39 @@ import (
 	"strings"
 )
 
-var safeFilename = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$`)
+var (
+	safeFilename    = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$`)
+	safePresetImage = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+)
+
+func validImageURL(raw string) bool {
+	if raw == "" || len(raw) > 256 {
+		return false
+	}
+	if strings.ContainsAny(raw, " \t\r\n<>\"'") {
+		return false
+	}
+	if safePresetImage.MatchString(raw) {
+		return true
+	}
+	if name, ok := strings.CutPrefix(raw, "/api/uploads/"); ok {
+		return safeFilename.MatchString(name)
+	}
+	lower := strings.ToLower(raw)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+		u, err := url.Parse(raw)
+		return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+	}
+	return false
+}
 
 func (a *api) staffLogin(w http.ResponseWriter, r *http.Request) (any, error) {
 	if a.adminKey == "" {
 		return nil, apiError{503, "商家后台密钥未配置（请设置 MALL_ADMIN_KEY）"}
+	}
+	limKey := clientKey(r, "merchant")
+	if a.limiter.blocked(limKey) {
+		return nil, apiError{429, "登录失败次数过多，请 15 分钟后再试"}
 	}
 	var req struct {
 		Key string `json:"key"`
@@ -23,9 +54,12 @@ func (a *api) staffLogin(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := input(w, r, &req); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(req.Key) != a.adminKey {
+	key := strings.TrimSpace(req.Key)
+	if subtle.ConstantTimeCompare([]byte(key), []byte(a.adminKey)) != 1 {
+		a.limiter.recordFailure(limKey)
 		return nil, apiError{403, "商家密钥不正确"}
 	}
+	a.limiter.reset(limKey)
 	return map[string]any{"ok": true, "demo": a.demo}, nil
 }
 
@@ -97,17 +131,18 @@ func (a *api) staffProducts(_ http.ResponseWriter, r *http.Request) (any, error)
 }
 
 type productPayload struct {
-	Category     string `json:"category"`
-	Name         string `json:"name"`
-	Origin       string `json:"origin"`
-	Tag          string `json:"tag"`
-	Image        string `json:"image"`
-	Description  string `json:"description"`
-	OnSale       *bool  `json:"onSale"`
-	SelfOperated *bool  `json:"selfOperated"`
-	Featured     *bool  `json:"featured"`
-	SortOrder    *int   `json:"sortOrder"`
-	SKUs         []sku  `json:"skus"`
+	Category     string   `json:"category"`
+	Name         string   `json:"name"`
+	Origin       string   `json:"origin"`
+	Tag          string   `json:"tag"`
+	Image        string   `json:"image"`
+	Images       []string `json:"images,omitempty"`
+	Description  string   `json:"description"`
+	OnSale       *bool    `json:"onSale"`
+	SelfOperated *bool    `json:"selfOperated"`
+	Featured     *bool    `json:"featured"`
+	SortOrder    *int     `json:"sortOrder"`
+	SKUs         []sku    `json:"skus"`
 }
 
 func validateProductPayload(d *data, req productPayload, existingID string) (product, error) {
@@ -124,8 +159,38 @@ func validateProductPayload(d *data, req productPayload, existingID string) (pro
 	if !slices.ContainsFunc(d.Categories, func(c category) bool { return c.ID == req.Category }) {
 		return product{}, invalid("所选商品分类不存在")
 	}
+	if req.Image != "" && !validImageURL(req.Image) {
+		return product{}, invalid("商品主图地址无效")
+	}
+	images := make([]string, 0, len(req.Images))
+	seenImg := map[string]bool{}
+	for _, rawImg := range req.Images {
+		img := strings.TrimSpace(rawImg)
+		if img == "" {
+			continue
+		}
+		if !validImageURL(img) {
+			return product{}, invalid("商品图片地址无效")
+		}
+		if !seenImg[img] {
+			seenImg[img] = true
+			images = append(images, img)
+		}
+	}
 	if req.Image == "" {
-		req.Image = "gift"
+		if len(images) > 0 {
+			req.Image = images[0]
+		} else {
+			req.Image = "gift"
+		}
+	} else if len(images) > 0 && !seenImg[req.Image] {
+		images = append([]string{req.Image}, images...)
+	}
+	if len(images) > 9 {
+		return product{}, invalid("商品图片最多 9 张")
+	}
+	if len(images) == 0 {
+		images = nil
 	}
 	if len(req.SKUs) == 0 || len(req.SKUs) > 20 {
 		return product{}, invalid("请至少配置 1 个商品规格（最多 20 个）")
@@ -133,6 +198,15 @@ func validateProductPayload(d *data, req productPayload, existingID string) (pro
 	pid := existingID
 	if pid == "" {
 		pid = "p-" + id()[:10]
+	}
+	otherSKUs := map[string]bool{}
+	for _, existing := range d.Products {
+		if existing.ID == existingID {
+			continue
+		}
+		for _, es := range existing.SKUs {
+			otherSKUs[es.ID] = true
+		}
 	}
 	skus := make([]sku, 0, len(req.SKUs))
 	seenSKU := map[string]bool{}
@@ -151,10 +225,18 @@ func validateProductPayload(d *data, req productPayload, existingID string) (pro
 		if s.Stock < 0 || s.Stock > 99999 {
 			return product{}, invalid("库存应为 0–99999")
 		}
+		if s.ID != "" {
+			if !bounded(s.ID, 1, 64) {
+				return product{}, invalid("规格编号长度无效")
+			}
+			if otherSKUs[s.ID] {
+				return product{}, conflict("规格编号与其他商品冲突")
+			}
+		}
 		if s.ID == "" {
 			s.ID = pid + "-sku-" + id()[:6]
 		}
-		if seenSKU[s.ID] {
+		if seenSKU[s.ID] || otherSKUs[s.ID] {
 			s.ID = pid + "-sku-" + id()[:6] + string(rune('a'+i%26))
 		}
 		seenSKU[s.ID] = true
@@ -183,6 +265,7 @@ func validateProductPayload(d *data, req productPayload, existingID string) (pro
 		Origin:       req.Origin,
 		Tag:          req.Tag,
 		Image:        req.Image,
+		Images:       images,
 		Description:  req.Description,
 		SKUs:         skus,
 		OnSale:       onSale,
@@ -233,6 +316,18 @@ func (a *api) staffUpdateProduct(w http.ResponseWriter, r *http.Request) (any, e
 			so := prev.SortOrder
 			req.SortOrder = &so
 		}
+		if req.OnSale == nil {
+			v := prev.OnSale
+			req.OnSale = &v
+		}
+		if req.SelfOperated == nil {
+			v := prev.SelfOperated
+			req.SelfOperated = &v
+		}
+		if req.Featured == nil {
+			v := prev.Featured
+			req.Featured = &v
+		}
 		p, err := validateProductPayload(d, req, pid)
 		if err != nil {
 			return nil, err
@@ -256,7 +351,14 @@ func (a *api) staffDeleteProduct(_ http.ResponseWriter, r *http.Request) (any, e
 		if idx < 0 {
 			return nil, missing("商品不存在")
 		}
+		prev := d.Products[idx]
 		d.Products = slices.Delete(d.Products, idx, idx+1)
+		for _, s := range prev.SKUs {
+			delete(d.Stock, s.ID)
+		}
+		d.Campaigns = slices.DeleteFunc(d.Campaigns, func(c campaign) bool {
+			return c.ProductID == pid || slices.ContainsFunc(prev.SKUs, func(s sku) bool { return s.ID == c.SKUID })
+		})
 		return map[string]bool{"deleted": true}, nil
 	})
 }
@@ -274,6 +376,11 @@ func (a *api) staffUploadImage(w http.ResponseWriter, r *http.Request) (any, err
 		if err := r.ParseMultipartForm(maxSize); err != nil {
 			return nil, invalid("图片大小不能超过 5MB")
 		}
+		defer func() {
+			if r.MultipartForm != nil {
+				_ = r.MultipartForm.RemoveAll()
+			}
+		}()
 		file, _, err := r.FormFile("file")
 		if err != nil {
 			return nil, invalid("未收到上传的图片文件")
@@ -287,9 +394,10 @@ func (a *api) staffUploadImage(w http.ResponseWriter, r *http.Request) (any, err
 		var req struct {
 			Data string `json:"data"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxSize*2)
-		if err := input(w, r, &req); err != nil {
-			return nil, err
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSize*2))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&req); err != nil || dec.Decode(new(any)) != io.EOF {
+			return nil, invalid("请求内容无效")
 		}
 		encoded := req.Data
 		if idx := strings.Index(encoded, ","); idx >= 0 {
@@ -358,6 +466,12 @@ func (a *api) staffSaveCategory(w http.ResponseWriter, r *http.Request) (any, er
 	if !bounded(req.Name, 1, 20) {
 		return nil, invalid("分类名称应为 1–20 个字")
 	}
+	if req.ID != "" && (!bounded(req.ID, 1, 40) || !safePresetImage.MatchString(req.ID)) {
+		return nil, invalid("分类编号格式无效")
+	}
+	if req.Image != "" && !validImageURL(req.Image) {
+		return nil, invalid("分类图片地址无效")
+	}
 	return a.store.run(true, func(d *data) (any, error) {
 		if req.ID == "" {
 			req.ID = "cat-" + id()[:8]
@@ -410,10 +524,21 @@ func (a *api) staffUpdateStore(w http.ResponseWriter, r *http.Request) (any, err
 	if !bounded(req.Name, 1, 40) {
 		return nil, invalid("店铺名称应为 1–40 个字")
 	}
+	if !bounded(req.BossName, 0, 30) || !bounded(req.BossTitle, 0, 30) || !bounded(req.Contact, 0, 30) ||
+		!bounded(req.Phone, 0, 30) || !bounded(req.WeChat, 0, 50) || !bounded(req.Address, 0, 200) ||
+		!bounded(req.Latitude, 0, 32) || !bounded(req.Longitude, 0, 32) ||
+		!bounded(req.Notice, 0, 300) || !bounded(req.Hours, 0, 60) || !bounded(req.Description, 0, 1000) {
+		return nil, invalid("门店信息字段超出长度限制")
+	}
 	return a.store.run(true, func(d *data) (any, error) {
 		req.Views = d.Store.Views
 		req.Likes = d.Store.Likes
 		req.Customized = true
+		if (req.Latitude == "" || req.Latitude == "0") && (req.Longitude == "" || req.Longitude == "0") &&
+			(d.Store.Latitude != "" || d.Store.Longitude != "") {
+			req.Latitude = d.Store.Latitude
+			req.Longitude = d.Store.Longitude
+		}
 		if req.Contact == "" {
 			req.Contact = req.BossName
 		}
@@ -427,6 +552,9 @@ func (a *api) staffCampaigns(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, apiError{403, "无权访问"}
 	}
 	return a.store.run(false, func(d *data) (any, error) {
+		if len(d.Campaigns) == 0 {
+			return []campaign{}, nil
+		}
 		return slices.Clone(d.Campaigns), nil
 	})
 }
@@ -443,20 +571,30 @@ func (a *api) staffSaveCampaign(w http.ResponseWriter, r *http.Request) (any, er
 	if req.Kind != "flash" && req.Kind != "group" {
 		return nil, invalid("活动类型必须为 flash 或 group")
 	}
-	if !bounded(req.Title, 2, 60) || req.Price < 1 {
-		return nil, invalid("请填写活动标题和有效活动价")
+	if !bounded(req.ID, 0, 64) || !bounded(req.Title, 2, 60) || !bounded(req.Badge, 0, 30) || !bounded(req.EndsAt, 0, 40) || req.Price < 1 {
+		return nil, invalid("请填写有效的活动标题、标签和活动价")
+	}
+	if req.Kind == "group" {
+		if req.TargetSize == 0 {
+			req.TargetSize = 2
+		}
+		if req.TargetSize < 2 || req.TargetSize > 20 {
+			return nil, invalid("拼团人数需为 2–20 人")
+		}
+	} else {
+		req.TargetSize = 0
 	}
 	return a.store.run(true, func(d *data) (any, error) {
 		p, s, ok := d.findSKU(req.SKUID)
 		if !ok {
 			return nil, missing("所选商品规格不存在")
 		}
+		if req.Price > s.Price {
+			return nil, invalid("活动价不能高于商品规格原价")
+		}
 		req.ProductID = p.ID
 		if req.OriginalPrice <= req.Price {
 			req.OriginalPrice = s.Price
-		}
-		if req.Kind == "group" && req.TargetSize < 2 {
-			req.TargetSize = 2
 		}
 		if req.ID == "" {
 			req.ID = req.Kind + "-" + id()[:8]
@@ -478,6 +616,9 @@ func (a *api) staffDeleteCampaign(_ http.ResponseWriter, r *http.Request) (any, 
 	cid := r.PathValue("id")
 	return a.store.run(true, func(d *data) (any, error) {
 		d.Campaigns = slices.DeleteFunc(d.Campaigns, func(c campaign) bool { return c.ID == cid })
+		if len(d.Campaigns) == 0 {
+			return []campaign{}, nil
+		}
 		return slices.Clone(d.Campaigns), nil
 	})
 }
@@ -487,6 +628,9 @@ func (a *api) staffCoupons(_ http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, apiError{403, "无权访问"}
 	}
 	return a.store.run(false, func(d *data) (any, error) {
+		if len(d.Rewards) == 0 {
+			return []reward{}, nil
+		}
 		return slices.Clone(d.Rewards), nil
 	})
 }
@@ -500,7 +644,11 @@ func (a *api) staffSaveCoupon(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	trim(&req.ID, &req.Title)
-	if !bounded(req.Title, 2, 30) || req.Amount < 100 || req.Minimum < req.Amount || req.Points < 0 {
+	req.Used = false
+	if !bounded(req.ID, 0, 64) || !bounded(req.Title, 2, 30) ||
+		req.Amount < 1 || req.Amount > 100000 ||
+		req.Minimum < req.Amount || req.Minimum > 1000000 ||
+		req.Points < 0 || req.Points > 1000000 {
 		return nil, invalid("请填写有效的优惠券名称、面额与门槛")
 	}
 	return a.store.run(true, func(d *data) (any, error) {
@@ -524,6 +672,9 @@ func (a *api) staffDeleteCoupon(_ http.ResponseWriter, r *http.Request) (any, er
 	cid := r.PathValue("id")
 	return a.store.run(true, func(d *data) (any, error) {
 		d.Rewards = slices.DeleteFunc(d.Rewards, func(c reward) bool { return c.ID == cid })
+		if len(d.Rewards) == 0 {
+			return []reward{}, nil
+		}
 		return slices.Clone(d.Rewards), nil
 	})
 }
