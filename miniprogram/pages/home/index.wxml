@@ -73,7 +73,7 @@
 
   <view wx:elif="{{tab === 'card'}}" class="stack">
     <view class="contact-card">
-      <view class="avatar">鲜</view>
+      <view class="avatar">{{merchantInitial}}</view>
       <view class="title">{{merchant.name}}</view>
       <view class="muted">{{merchant.contact}}</view>
       <view wx:if="{{merchant.phone}}" class="rule" bindtap="call">{{merchant.phone}}</view>

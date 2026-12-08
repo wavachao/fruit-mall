@@ -23,6 +23,7 @@ Copy-Item -LiteralPath (Join-Path $root 'miniprogram') -Destination $output -Rec
 $project = Get-Content -LiteralPath (Join-Path $root 'project.config.json') -Raw | ConvertFrom-Json
 $project.appid = $AppId
 $project.projectname = $AppName
+$project.description = "$AppName 微信小程序"
 $project.setting.urlCheck = $true
 $project | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath (Join-Path $output 'project.config.json') -Encoding utf8
 

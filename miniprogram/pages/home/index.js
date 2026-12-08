@@ -23,12 +23,13 @@ const apps = [
   { id: 'creator', name: '创客', icon: 'me' }, { id: 'earn', name: '赚购物券', icon: 'plus' }
 ]
 const merchantFallback = { name: m.config.appName || '鲜果集' }
+const initialOf = name => Array.from(String(name || '').trim())[0] || '鲜'
 
 Page({
   data: {
     tabs: m.config.catalogOnly ? tabs.filter(t => t.id !== 'pass' && t.id !== 'me') : tabs,
     orderLinks, benefits, apps, tab: 'shop', categories: [], products: [], catalogOnly: m.config.catalogOnly,
-    merchant: merchantFallback, cartCount: 0, profile: {}, pass: {}, busy: true, error: ''
+    merchant: merchantFallback, merchantInitial: initialOf(merchantFallback.name), cartCount: 0, profile: {}, pass: {}, busy: true, error: ''
   },
   onLoad(options) {
     this.setData({ tab: this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop' })
@@ -47,6 +48,7 @@ Page({
       this.setData({
         categories: categories.filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) })),
         products: products.map(m.presentation), merchant,
+        merchantInitial: initialOf(merchant.name || merchantFallback.name),
         pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {}
       })
       wx.setNavigationBarTitle({ title: merchant.name })

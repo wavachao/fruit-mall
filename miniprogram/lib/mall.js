@@ -8,7 +8,7 @@ function raw(path, method, data, token) {
       url: config.baseURL + path,
       method,
       data,
-      timeout: 8000,
+      timeout: 15000,
       header: token ? { Authorization: 'Bearer ' + token } : {},
       success(response) {
         if (response.statusCode >= 200 && response.statusCode < 300) {
