@@ -292,6 +292,18 @@
 .stat-col { display: flex; flex-direction: column; align-items: center; gap: 4rpx; }
 .stat-num { font-size: 34rpx; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
 
+.merchant-entry-card {
+  background: linear-gradient(135deg, #1d432e 0%, #2d6a47 100%);
+  border-radius: 24rpx; padding: 24rpx 26rpx; color: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(29, 67, 46, 0.22);
+}
+.merchant-entry-title { font-size: 30rpx; font-weight: 800; color: #fae39c; }
+.merchant-entry-sub { color: rgba(255, 255, 255, 0.84); }
+.merchant-entry-go {
+  background: rgba(255, 255, 255, 0.18); color: #ffffff;
+  font-size: 25rpx; font-weight: 700; padding: 8rpx 22rpx; border-radius: 999rpx;
+}
+
 .promo-strip {
   background: linear-gradient(135deg, #ff7a64 0%, #f45b4b 100%);
   border-radius: 24rpx; padding: 26rpx 26rpx; color: #ffffff;
@@ -337,19 +349,19 @@
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
   display: flex; border-top: 1rpx solid #ebefe9;
-  background: rgba(255, 255, 255, 0.97);
-  padding: 10rpx 12rpx calc(10rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -4rpx 18rpx rgba(20, 40, 26, 0.05);
+  background: rgba(255, 255, 255, 0.98);
+  padding: 12rpx 8rpx calc(12rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -4rpx 18rpx rgba(20, 40, 26, 0.06);
 }
 .tab {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3rpx;
-  color: #6b776f; font-size: 22rpx; font-weight: 500;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5rpx;
+  color: #5b685f; font-size: 26rpx; font-weight: 600; line-height: 1.25;
 }
 .tab-icon {
-  width: 68rpx; height: 46rpx; border-radius: 999rpx;
+  width: 76rpx; height: 50rpx; border-radius: 999rpx;
   display: flex; align-items: center; justify-content: center;
 }
-.tab-icon image { width: 38rpx; height: 38rpx; opacity: .72; }
+.tab-icon image { width: 44rpx; height: 44rpx; opacity: .76; }
 .tab.active { color: #ff5d22; font-weight: 700; }
 .tab.active .tab-icon { background: #fff1e8; }
 .tab.active .tab-icon image { opacity: 1; }

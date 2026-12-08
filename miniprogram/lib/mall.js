@@ -30,8 +30,12 @@ function raw(path, method, data, token) {
   })
 }
 
+function getCustomerToken() {
+  return wx.getStorageSync(tokenKey) || ''
+}
+
 function isLoggedIn() {
-  return !!wx.getStorageSync(tokenKey)
+  return !!getCustomerToken()
 }
 
 function wxLoginCode() {
@@ -124,6 +128,22 @@ async function merchantLogout() {
   if (tok) {
     try { await raw('/admin/auth/logout', 'POST', {}, tok) } catch {}
   }
+}
+
+async function merchantSSO() {
+  const result = await account('/auth/merchant-sso', 'POST', {})
+  setAdminToken(result.token)
+  return result
+}
+
+async function merchantBindCurrentWechat() {
+  const customerToken = getCustomerToken()
+  if (!customerToken) throw new Error('请先在小程序登录您的微信账号')
+  return admin('/auth/bind-user', 'POST', { customerToken })
+}
+
+async function merchantUnbindCurrentWechat() {
+  return admin('/auth/unbind-user', 'POST', {})
 }
 
 function admin(path, method = 'GET', data) {
@@ -237,9 +257,10 @@ function confirm(title, content, editable = false) {
 }
 
 module.exports = {
-  request, account, admin, isLoggedIn, requireLogin,
+  request, account, admin, isLoggedIn, getCustomerToken, requireLogin,
   wechatLogin, phoneLogin, phoneRegister, logout,
   getAdminToken, setAdminToken, merchantLogin, merchantLogout,
+  merchantSSO, merchantBindCurrentWechat, merchantUnbindCurrentWechat,
   maskPhone, config, money, splitPrice, date, today, picture, presentation,
   bindLine, bindOrder, route, open, tip, confirm
 }

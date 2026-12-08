@@ -226,6 +226,9 @@ Page({
           break
         }
         case 'merchant': {
+          if (!m.getAdminToken() && m.isLoggedIn()) {
+            try { await m.merchantSSO() } catch {}
+          }
           if (m.getAdminToken()) {
             try {
               await this.loadMerchantData(show)
@@ -648,6 +651,25 @@ Page({
       const res = await m.admin('/auth/password', 'POST', { oldPassword, newPassword })
       if (res.token) m.setAdminToken(res.token)
       m.tip('密码已修改，其他设备已自动下线')
+    })
+  },
+  async merchantBindWechat() {
+    if (!m.isLoggedIn()) {
+      m.tip('请先完成顾客微信登录，再绑定商家权限')
+      return m.open('login')
+    }
+    this.submit(async () => {
+      const info = await m.merchantBindCurrentWechat()
+      this.setData({ merchantInfo: info })
+      m.tip('已绑定当前微信，今后「我的」页将专属显示商家入口')
+    })
+  },
+  async merchantUnbindWechat() {
+    if (!await m.confirm('解绑微信', '解绑后「我的」页将隐藏商家工作台快捷入口。')) return
+    this.submit(async () => {
+      const info = await m.merchantUnbindCurrentWechat()
+      this.setData({ merchantInfo: info })
+      m.tip('已解绑当前微信')
     })
   },
   async merchantLogout() {

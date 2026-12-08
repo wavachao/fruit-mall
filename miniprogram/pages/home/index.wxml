@@ -348,6 +348,14 @@
         <view class="grow stat-col" bindtap="go" data-mode="cart"><text class="stat-num">{{cartCount}}</text><text class="tiny muted">购物车</text></view>
       </view>
 
+      <view wx:if="{{loggedIn && profile.isMerchant}}" class="merchant-entry-card row between" bindtap="openMerchantWorkbench">
+        <view>
+          <view class="merchant-entry-title">🏪 商家工作台（{{profile.merchantRole === 'owner' ? '店主' : '店员'}}专属）</view>
+          <text class="tiny merchant-entry-sub">仅已绑定门店账号可见 · 管理商品定价与订单发货</text>
+        </view>
+        <text class="merchant-entry-go">进入 ›</text>
+      </view>
+
       <view class="promo-strip row between">
         <view>
           <view class="promo-title">鲜果推荐官</view>

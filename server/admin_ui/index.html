@@ -527,7 +527,7 @@ function renderAccount(){
   if(!isOwner) return;
   document.getElementById('staffList').innerHTML = (state.staff || []).map(a => `
     <div class="row between" style="padding:9px 0;border-bottom:1px solid var(--line)">
-      <div><b>${esc(a.name)}</b> <code>${esc(a.username)}</code> <span class="pill ${a.role==='owner'?'pill-orange':'pill-green'}">${a.role==='owner'?'店主':'店员'}</span></div>
+      <div><b>${esc(a.name)}</b> <code>${esc(a.username)}</code> <span class="pill ${a.role==='owner'?'pill-orange':'pill-green'}">${a.role==='owner'?'店主':'店员'}</span> ${a.bound?'<span class="pill pill-green">已绑微信</span>':''}</div>
       ${a.id !== currentMerchant.id ? `<button class="btn-danger btn-sm" onclick="deleteStaff('${esc(a.id)}')">删除</button>` : '<span class="pill pill-gray">当前账号</span>'}
     </div>
   `).join('');

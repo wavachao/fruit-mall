@@ -102,4 +102,28 @@ func TestDualTrackAuthentication(t *testing.T) {
 	if relogin.User.ID != bound.ID {
 		t.Fatal("bound phone did not log into same user")
 	}
+
+	// 4. Customer-Merchant binding & SSO: ordinary user sees isMerchant=false; bound boss sees isMerchant=true
+	before := call[map[string]any](t, h, demoTok, "GET", "/api/me", nil, 200)
+	if before["isMerchant"] != false {
+		t.Fatalf("ordinary customer should not have isMerchant=true: %+v", before)
+	}
+	call[any](t, h, demoTok, "POST", "/api/auth/merchant-sso", nil, 403)
+
+	// Boss binds this customer/WeChat session to the owner merchant account
+	call[merchantPublic](t, h, newBossToken, "POST", "/api/admin/auth/bind-user", map[string]string{
+		"customerToken": demoTok,
+	}, 200)
+	after := call[map[string]any](t, h, demoTok, "GET", "/api/me", nil, 200)
+	if after["isMerchant"] != true || after["merchantRole"] != "owner" {
+		t.Fatalf("bound boss should see isMerchant=true: %+v", after)
+	}
+	sso := call[struct {
+		Token    string         `json:"token"`
+		Merchant merchantPublic `json:"merchant"`
+	}](t, h, demoTok, "POST", "/api/auth/merchant-sso", nil, 200)
+	if sso.Token == "" || !sso.Merchant.Bound {
+		t.Fatalf("merchant SSO failed: %+v", sso)
+	}
+	call[map[string]any](t, h, sso.Token, "GET", "/api/admin/stats", nil, 200)
 }

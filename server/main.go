@@ -101,6 +101,7 @@ func (a *api) routes() http.Handler {
 	route("POST /api/auth/login", a.customerLogin)
 	route("POST /api/auth/logout", a.customerLogout)
 	account("POST /api/auth/bind-phone", true, bindCustomerPhone)
+	account("POST /api/auth/merchant-sso", true, merchantSSO)
 	route("GET /api/categories", a.listCategories)
 	route("GET /api/products", a.products)
 	route("GET /api/products/{id}", a.product)
@@ -114,8 +115,8 @@ func (a *api) routes() http.Handler {
 	})
 
 	// Customer authenticated APIs
-	account("GET /api/me", false, func(u *user, _ *data, _ http.ResponseWriter, _ *http.Request) (any, error) {
-		return u, nil
+	account("GET /api/me", false, func(u *user, d *data, _ http.ResponseWriter, _ *http.Request) (any, error) {
+		return buildUserView(u, d), nil
 	})
 	account("PUT /api/me", true, profile)
 	account("PUT /api/history/{id}", true, history)
@@ -145,6 +146,8 @@ func (a *api) routes() http.Handler {
 	route("GET /api/admin/auth/me", a.merchantAuthMe)
 	route("POST /api/admin/auth/logout", a.merchantAuthLogout)
 	route("POST /api/admin/auth/password", a.merchantChangePassword)
+	route("POST /api/admin/auth/bind-user", a.merchantBindCustomer)
+	route("POST /api/admin/auth/unbind-user", a.merchantUnbindCustomer)
 	route("GET /api/admin/staff", a.staffListAccounts)
 	route("POST /api/admin/staff", a.staffCreateAccount)
 	route("DELETE /api/admin/staff/{id}", a.staffDeleteAccount)

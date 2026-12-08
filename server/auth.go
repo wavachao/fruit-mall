@@ -29,6 +29,7 @@ type merchantAccount struct {
 	Name         string    `json:"name"`
 	Role         string    `json:"role"` // "owner" or "staff"
 	PasswordHash string    `json:"passwordHash"`
+	BoundUserID  string    `json:"boundUserId,omitempty"`
 	Active       bool      `json:"active"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
@@ -38,6 +39,7 @@ type merchantPublic struct {
 	Username  string    `json:"username"`
 	Name      string    `json:"name"`
 	Role      string    `json:"role"`
+	Bound     bool      `json:"bound"`
 	Active    bool      `json:"active"`
 	CreatedAt time.Time `json:"createdAt"`
 }
@@ -45,7 +47,7 @@ type merchantPublic struct {
 func (m merchantAccount) public() merchantPublic {
 	return merchantPublic{
 		ID: m.ID, Username: m.Username, Name: m.Name,
-		Role: m.Role, Active: m.Active, CreatedAt: m.CreatedAt,
+		Role: m.Role, Bound: m.BoundUserID != "", Active: m.Active, CreatedAt: m.CreatedAt,
 	}
 }
 
@@ -519,6 +521,96 @@ func (a *api) customerLogout(_ http.ResponseWriter, r *http.Request) (any, error
 		delete(d.Sessions, tok)
 		return map[string]bool{"ok": true}, nil
 	})
+}
+
+func (a *api) merchantBindCustomer(w http.ResponseWriter, r *http.Request) (any, error) {
+	m, ok := a.resolveMerchant(r)
+	if !ok {
+		return nil, apiError{401, "请先登录商家账号"}
+	}
+	if m.ID == "admin-key" {
+		return nil, invalid("请使用商家账号登录后再绑定微信")
+	}
+	var req struct {
+		CustomerToken string `json:"customerToken"`
+	}
+	if err := input(w, r, &req); err != nil {
+		return nil, err
+	}
+	trim(&req.CustomerToken)
+	if req.CustomerToken == "" {
+		return nil, invalid("请先在小程序登录您的微信或顾客账号")
+	}
+	return a.store.run(true, func(d *data) (any, error) {
+		sess, ok := d.Sessions[req.CustomerToken]
+		if !ok || time.Now().After(sess.Expires) || d.Users[sess.UserID] == nil {
+			return nil, apiError{401, "当前微信登录状态已过期，请重新登录"}
+		}
+		// Unbind this customer from any other merchant first to keep 1:1 mapping clean.
+		for i := range d.Merchants {
+			if d.Merchants[i].BoundUserID == sess.UserID && d.Merchants[i].ID != m.ID {
+				d.Merchants[i].BoundUserID = ""
+			}
+		}
+		idx := slices.IndexFunc(d.Merchants, func(acc merchantAccount) bool { return acc.ID == m.ID })
+		if idx < 0 {
+			return nil, missing("商家账号不存在")
+		}
+		d.Merchants[idx].BoundUserID = sess.UserID
+		return d.Merchants[idx].public(), nil
+	})
+}
+
+func (a *api) merchantUnbindCustomer(_ http.ResponseWriter, r *http.Request) (any, error) {
+	m, ok := a.resolveMerchant(r)
+	if !ok {
+		return nil, apiError{401, "请先登录商家账号"}
+	}
+	return a.store.run(true, func(d *data) (any, error) {
+		idx := slices.IndexFunc(d.Merchants, func(acc merchantAccount) bool { return acc.ID == m.ID })
+		if idx < 0 {
+			return nil, missing("商家账号不存在")
+		}
+		d.Merchants[idx].BoundUserID = ""
+		return d.Merchants[idx].public(), nil
+	})
+}
+
+func merchantSSO(u *user, d *data, _ http.ResponseWriter, _ *http.Request) (any, error) {
+	idx := slices.IndexFunc(d.Merchants, func(acc merchantAccount) bool {
+		return acc.Active && acc.BoundUserID != "" && acc.BoundUserID == u.ID
+	})
+	if idx < 0 {
+		return nil, apiError{403, "当前微信未绑定商家权限"}
+	}
+	token := id()
+	expires := time.Now().Add(merchantSessionTTL)
+	d.MerchantSessions[token] = merchantSession{MerchantID: d.Merchants[idx].ID, Expires: expires}
+	return map[string]any{
+		"token":     token,
+		"expiresAt": expires,
+		"merchant":  d.Merchants[idx].public(),
+	}, nil
+}
+
+type userProfileView struct {
+	*user
+	IsMerchant   bool   `json:"isMerchant"`
+	MerchantRole string `json:"merchantRole,omitempty"`
+	MerchantName string `json:"merchantName,omitempty"`
+}
+
+func buildUserView(u *user, d *data) userProfileView {
+	v := userProfileView{user: u}
+	for _, acc := range d.Merchants {
+		if acc.Active && acc.BoundUserID != "" && acc.BoundUserID == u.ID {
+			v.IsMerchant = true
+			v.MerchantRole = acc.Role
+			v.MerchantName = acc.Name
+			break
+		}
+	}
+	return v
 }
 
 func bindCustomerPhone(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {

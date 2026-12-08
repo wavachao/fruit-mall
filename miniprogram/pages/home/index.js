@@ -14,7 +14,6 @@ const orderLinks = [
   { id: 'after-sale', name: '退换货', icon: 'undo' }
 ]
 const apps = [
-  { id: 'merchant', name: '商家工作台', icon: 'settings', bg: 'c-emerald' },
   { id: 'flash', name: '限时抢购', icon: 'clock', bg: 'c-orange' },
   { id: 'group', name: '拼团活动', icon: 'group', bg: 'c-rose' },
   { id: 'checkin', name: '每日签到', icon: 'calendar', bg: 'c-amber' },
@@ -25,7 +24,8 @@ const apps = [
   { id: 'wallet', name: '我的券包', icon: 'wallet', bg: 'c-teal' },
   { id: 'prizes', name: '中奖记录', icon: 'gift', bg: 'c-pink' },
   { id: 'addresses', name: '收货地址', icon: 'location', bg: 'c-indigo' },
-  { id: 'inquiry', name: '联系客服', icon: 'chat', bg: 'c-green' }
+  { id: 'inquiry', name: '联系客服', icon: 'chat', bg: 'c-green' },
+  { id: 'settings', name: '账号设置', icon: 'settings', bg: 'c-emerald' }
 ]
 const promises = [
   { title: '产地直采', desc: '源头果园每日现摘', icon: 'shop' },
@@ -155,6 +155,12 @@ Page({
   },
   openLogin() {
     m.open('login')
+  },
+  async openMerchantWorkbench() {
+    if (this.data.profile && this.data.profile.isMerchant && !m.getAdminToken()) {
+      try { await m.merchantSSO() } catch {}
+    }
+    m.open('merchant')
   },
   async checkIn() {
     if (!m.requireLogin()) return
