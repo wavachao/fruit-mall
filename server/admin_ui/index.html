@@ -83,6 +83,10 @@
     --danger-hover: rgba(217, 56, 41, 0.19);
     --danger-ink: #b92b1d;
 
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.14);
+    --amber-ink: #b45309;
+
     --gray-pill-bg: rgba(27, 45, 34, 0.08);
     --gray-pill-ink: #4a5a50;
 
@@ -172,6 +176,10 @@
     --danger-hover: rgba(248, 113, 113, 0.24);
     --danger-ink: #fca5a5;
 
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.16);
+    --amber-ink: #fcd34d;
+
     --gray-pill-bg: rgba(182, 226, 198, 0.10);
     --gray-pill-ink: #b2c5b9;
 
@@ -254,6 +262,10 @@
       --danger-soft: rgba(248, 113, 113, 0.15);
       --danger-hover: rgba(248, 113, 113, 0.24);
       --danger-ink: #fca5a5;
+
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --amber-ink: #fcd34d;
 
       --gray-pill-bg: rgba(182, 226, 198, 0.10);
       --gray-pill-ink: #b2c5b9;
@@ -639,12 +651,19 @@
     transition: transform 0.22s var(--ease-spring), border-color 0.22s ease, box-shadow 0.22s ease;
   }
   .stat:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  .stat.stat-clickable { cursor: pointer; }
+  .stat.stat-clickable:hover { transform: translateY(-3px); border-color: var(--brand); }
+  .stat.stat-clickable:active { transform: translateY(-1px) scale(0.99); }
+  .stat.stat-clickable:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .stat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .stat .label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
   .stat .val { font-size: 28px; font-weight: 800; margin-top: 10px; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; line-height: 1.15; }
   .stat .val.orange { color: var(--brand); }
   .stat .val.green { color: var(--green); }
+  .stat .val.danger { color: var(--danger); }
   .stat .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .stat .meta-alert { color: var(--danger-ink); font-weight: 700; }
+  .stat .meta-warn { color: var(--amber-ink); font-weight: 700; }
 
   /* === Cards & Tables === */
   .card { border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
@@ -678,8 +697,10 @@
   }
   .pill-green { background: var(--green-soft); color: var(--green-ink); }
   .pill-orange { background: var(--brand-soft); color: var(--brand-ink); }
+  .pill-amber { background: var(--amber-soft); color: var(--amber-ink); }
   .pill-gray { background: var(--gray-pill-bg); color: var(--gray-pill-ink); }
   .pill-red { background: var(--danger-soft); color: var(--danger-ink); }
+  .pill-xs { padding: 1px 6px; font-size: 10.5px; margin-left: 3px; }
 
   .price { color: var(--brand); font-weight: 700; font-variant-numeric: tabular-nums; }
   .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -689,6 +710,11 @@
   }
   .tab:hover { border-color: var(--line-strong); color: var(--ink); }
   .tab.active { background: var(--tab-active-bg); color: var(--tab-active-ink); border-color: transparent; }
+  .tab.tab-warn:not(.active) { border-color: var(--amber); color: var(--amber-ink); background: var(--amber-soft); }
+  .tab.tab-danger:not(.active) { border-color: var(--danger); color: var(--danger-ink); background: var(--danger-soft); }
+  .tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .tab.tab-warn .tab-dot { background: var(--amber); }
+  .tab.tab-danger .tab-dot { background: var(--danger); }
 
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -746,32 +772,47 @@
     display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;
   }
   .gallery-tile {
-    width: 96px; border-radius: 11px; overflow: hidden;
+    width: 112px; border-radius: 12px; overflow: hidden;
     border: 1px solid var(--line-strong); background: var(--surface-subtle);
     display: flex; flex-direction: column;
   }
   .gallery-tile.is-cover { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
   .gallery-thumb {
-    position: relative; width: 100%; height: 74px;
+    position: relative; width: 100%; height: 84px;
     display: grid; place-items: center; overflow: hidden;
     background: var(--surface-subtle); font-size: 11px; font-weight: 700; color: var(--muted);
   }
   .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .gallery-badge {
-    position: absolute; top: 4px; left: 4px;
+    position: absolute; top: 5px; left: 5px; z-index: 2;
     background: var(--brand); color: #ffffff;
     font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px;
   }
+  .gallery-remove-btn {
+    position: absolute; top: 5px; right: 5px; z-index: 2;
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    background: rgba(16, 28, 20, 0.72); color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  }
+  .gallery-remove-btn:hover { background: var(--danger); color: #ffffff; }
   .gallery-actions {
-    display: flex; align-items: center; justify-content: space-between; gap: 2px;
-    padding: 4px; background: var(--surface-solid); border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 5px 6px; background: var(--surface-solid); border-top: 1px solid var(--line);
+  }
+  html[data-glass="on"] .gallery-actions {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
   }
   .gallery-actions button {
     padding: 3px 5px; font-size: 10.5px; border-radius: 6px;
     background: var(--ghost-bg); color: var(--ghost-ink);
   }
   .gallery-actions button:hover:not(:disabled) { background: var(--ghost-hover); }
-  .gallery-actions button.del-btn:hover { background: var(--danger-soft); color: var(--danger-ink); }
+  .gallery-cover-btn { flex: 1; min-width: 0; padding: 3px 4px !important; }
+  .gallery-cover-text { flex: 1; font-size: 10.5px; font-weight: 700; color: var(--brand-ink); text-align: center; }
+  .gallery-move-group { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .gallery-move-group button { width: 20px; height: 20px; padding: 0; }
 
   .preset-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .preset-chip {
@@ -1047,7 +1088,7 @@
       <div class="topbar-bar">
         <div><h2>经营概览</h2><div class="sub">实时掌握鲜果店铺营收、待发货订单与库存预警</div></div>
         <div class="row">
-          <button type="button" class="btn-ghost" data-action="refresh-all">
+          <button type="button" id="refreshAllBtn" class="btn-ghost" data-action="refresh-all">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             刷新数据
           </button>
@@ -1094,7 +1135,14 @@
                 <svg class="btn-icon search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input id="prodSearch" placeholder="搜索商品名 / 产地 / 标签…">
               </div>
-              <select id="prodCatFilter" style="width:160px"></select>
+              <select id="prodCatFilter" style="width:160px" aria-label="按分类筛选"></select>
+              <select id="prodStatusFilter" style="width:155px" aria-label="按状态或库存筛选">
+                <option value="">全部状态</option>
+                <option value="on">在售中</option>
+                <option value="off">已下架</option>
+                <option value="out">已售罄</option>
+                <option value="low">低库存 (≤10)</option>
+              </select>
             </div>
             <button type="button" class="btn-primary" data-action="open-product-modal">
               <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
@@ -1558,7 +1606,8 @@ const state = {
   coupons: [],
   store: {},
   inquiries: [],
-  staff: []
+  staff: [],
+  staffError: ''
 };
 
 /* === Inline SVG Icons (Golden-Ratio Ready) === */
@@ -1575,7 +1624,9 @@ const ICONS = {
   image: '<svg style="width:24px;height:24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
   left: '<svg style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
   right: '<svg style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
-  x: '<svg style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+  x: '<svg style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  refresh: '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+  spinnerBtn: '<svg class="btn-icon spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>'
 };
 
 /* === Appearance: Theme & Liquid Glass Capability === */
@@ -1639,6 +1690,25 @@ function toast(msg, kind = 'info'){
 
 function yuan(cents){ return (Number(cents || 0) / 100).toFixed(2); }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+function shortOrderId(id){ return String(id || '').slice(-12).toUpperCase(); }
+function parseEndsAt(raw){
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 23, 59, 59, 999);
+  }
+  const dtMatch = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (dtMatch) {
+    return new Date(Number(dtMatch[1]), Number(dtMatch[2]) - 1, Number(dtMatch[3]), Number(dtMatch[4]), Number(dtMatch[5]), Number(dtMatch[6] || 0), 999);
+  }
+  const ts = Date.parse(s);
+  return Number.isNaN(ts) ? null : new Date(ts);
+}
+function isCampaignExpired(c){
+  const d = parseEndsAt(c?.endsAt);
+  return !!(d && d.getTime() < Date.now());
+}
 function isImageUrl(img){ return typeof img === 'string' && (img.startsWith('/api/uploads/') || img.startsWith('http://') || img.startsWith('https://')); }
 function resolveImgUrl(img){
   if (!img) return '';
@@ -1827,9 +1897,14 @@ function switchProdSubTab(sub){
 function updateSidebarBadges(){
   document.getElementById('badgeProducts').textContent = state.products.length;
   const pendingShip = (state.orders || []).filter(o => o.status === 'paid').length;
+  const pendingRefund = (state.orders || []).filter(o => o.status === 'refunding').length;
+  const urgentOrders = pendingShip + pendingRefund;
   const ordersBadge = document.getElementById('badgeOrders');
-  ordersBadge.textContent = pendingShip;
-  ordersBadge.classList.toggle('alert', pendingShip > 0);
+  const orderTip = `待发货 ${pendingShip} · 售后待审 ${pendingRefund}`;
+  ordersBadge.textContent = urgentOrders;
+  ordersBadge.classList.toggle('alert', urgentOrders > 0);
+  ordersBadge.title = orderTip;
+  if (ordersBadge.parentElement) ordersBadge.parentElement.title = orderTip;
   const unreadInq = (state.inquiries || []).filter(i => !i.resolved).length;
   const inqBadge = document.getElementById('badgeInquiries');
   inqBadge.textContent = unreadInq;
@@ -1838,8 +1913,31 @@ function updateSidebarBadges(){
   document.getElementById('subCatCount').textContent = `(${state.categories.length})`;
 }
 
-async function refreshAll(){
+function recomputeStatsFromLocal(){
+  const orders = state.orders || [];
+  const inquiries = state.inquiries || [];
+  state.stats = {
+    ...(state.stats || {}),
+    orderCount: orders.length,
+    pendingShip: orders.filter(o => o.status === 'paid').length,
+    refundCount: orders.filter(o => o.status === 'refunding').length,
+    inquiryCount: inquiries.length,
+    unreadInquiries: inquiries.filter(i => !i.resolved).length
+  };
+}
+
+async function refreshAll(manual = false){
+  const btn = manual ? document.getElementById('refreshAllBtn') : null;
+  if (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.innerHTML = `${ICONS.spinnerBtn}刷新中…`;
+  }
   try {
+    let staffError = '';
+    const staffPromise = currentMerchant && currentMerchant.role === 'owner'
+      ? api('/admin/staff').catch(err => { staffError = err?.message || '加载店员列表失败'; return []; })
+      : Promise.resolve([]);
     const reqs = [
       api('/admin/stats'),
       api('/admin/categories'),
@@ -1849,13 +1947,19 @@ async function refreshAll(){
       api('/admin/coupons'),
       api('/admin/store'),
       api('/admin/inquiries'),
-      currentMerchant && currentMerchant.role === 'owner' ? api('/admin/staff').catch(() => []) : Promise.resolve([])
+      staffPromise
     ];
     const [stats, categories, products, orders, campaigns, coupons, store, inquiries, staff] = await Promise.all(reqs);
-    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff });
+    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff, staffError });
     renderAll();
+    if (manual) toast('数据已刷新', 'info');
   } catch (e) {
     toast(e.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `${ICONS.refresh}刷新数据`;
+    }
   }
 }
 
@@ -1881,28 +1985,65 @@ function renderAll(){
 }
 
 /* === Overview === */
+function handleKpiJump(kpi){
+  const s = state.stats || {};
+  const pendingShip = Number(s.pendingShip || 0);
+  const refundCount = Number(s.refundCount || 0);
+  const lowStock = Number(s.lowStockCount || 0);
+  const pendingInquiries = Number(s.unreadInquiries || 0);
+
+  if (kpi === 'revenue') {
+    state.orderStatus = '';
+    document.getElementById('orderSearch').value = '';
+    switchTab('orders');
+    renderOrders();
+  } else if (kpi === 'ship') {
+    state.orderStatus = (pendingShip === 0 && refundCount > 0) ? 'refunding' : 'paid';
+    document.getElementById('orderSearch').value = '';
+    switchTab('orders');
+    renderOrders();
+  } else if (kpi === 'products') {
+    document.getElementById('prodSearch').value = '';
+    document.getElementById('prodCatFilter').value = '';
+    document.getElementById('prodStatusFilter').value = lowStock > 0 ? 'low' : '';
+    switchTab('products');
+    switchProdSubTab('products');
+    renderProducts();
+  } else if (kpi === 'inquiries') {
+    state.inquiryFilter = pendingInquiries > 0 ? 'unread' : 'all';
+    switchTab('inquiries');
+    renderInquiries();
+  }
+}
+
 function renderOverview(){
   const s = state.stats || {};
+  const pendingShip = Number(s.pendingShip || 0);
+  const refundCount = Number(s.refundCount || 0);
+  const lowStock = Number(s.lowStockCount || 0);
+  const unreadInq = Number(s.unreadInquiries || 0);
+  const shipUrgent = pendingShip > 0 || refundCount > 0;
+
   document.getElementById('kpiCards').innerHTML = `
-    <div class="stat">
+    <div class="stat stat-clickable" role="button" tabindex="0" data-action="kpiJump" data-kpi="revenue" title="点击查看全部订单">
       <div class="stat-head"><div class="label">累计有效营收</div><div class="icon-badge orange">${ICONS.revenue}</div></div>
       <div class="val orange">¥${yuan(s.revenue)}</div>
-      <div class="meta">总订单 ${s.orderCount || 0} 笔 · 顾客 ${s.userCount || 0} 位</div>
+      <div class="meta">总订单 ${Number(s.orderCount || 0)} 笔 · 顾客 ${Number(s.userCount || 0)} 位</div>
     </div>
-    <div class="stat">
-      <div class="stat-head"><div class="label">待发货订单</div><div class="icon-badge ${(s.pendingShip || 0) > 0 ? 'danger' : ''}">${ICONS.truck}</div></div>
-      <div class="val">${s.pendingShip || 0}</div>
-      <div class="meta">售后待审核 ${s.refundCount || 0} 笔</div>
+    <div class="stat stat-clickable" role="button" tabindex="0" data-action="kpiJump" data-kpi="ship" title="点击处理待发货与售后订单">
+      <div class="stat-head"><div class="label">待发货订单</div><div class="icon-badge ${shipUrgent ? 'danger' : ''}">${ICONS.truck}</div></div>
+      <div class="val ${pendingShip > 0 ? 'danger' : ''}">${pendingShip}</div>
+      <div class="meta">${refundCount > 0 ? `<span class="meta-alert">售后待审 ${refundCount} 笔</span>` : '售后待审 0 笔'}</div>
     </div>
-    <div class="stat">
-      <div class="stat-head"><div class="label">在售商品</div><div class="icon-badge">${ICONS.bag}</div></div>
-      <div class="val green">${s.onSaleCount || 0} / ${s.productCount || 0}</div>
-      <div class="meta">低库存规格预警 ${s.lowStockCount || 0} 个</div>
+    <div class="stat stat-clickable" role="button" tabindex="0" data-action="kpiJump" data-kpi="products" title="点击管理商品或低库存预警">
+      <div class="stat-head"><div class="label">在售商品</div><div class="icon-badge ${lowStock > 0 ? 'orange' : ''}">${ICONS.bag}</div></div>
+      <div class="val green">${Number(s.onSaleCount || 0)} / ${Number(s.productCount || 0)}</div>
+      <div class="meta">${lowStock > 0 ? `<span class="meta-warn">低库存规格预警 ${lowStock} 个</span>` : '低库存规格预警 0 个'}</div>
     </div>
-    <div class="stat">
-      <div class="stat-head"><div class="label">待跟进留言</div><div class="icon-badge orange">${ICONS.chat}</div></div>
-      <div class="val">${s.unreadInquiries || 0}</div>
-      <div class="meta">累计咨询 ${s.inquiryCount || 0} 条</div>
+    <div class="stat stat-clickable" role="button" tabindex="0" data-action="kpiJump" data-kpi="inquiries" title="点击查看客户留言">
+      <div class="stat-head"><div class="label">待跟进留言</div><div class="icon-badge ${unreadInq > 0 ? 'orange' : ''}">${ICONS.chat}</div></div>
+      <div class="val ${unreadInq > 0 ? 'orange' : ''}">${unreadInq}</div>
+      <div class="meta">累计咨询 ${Number(s.inquiryCount || 0)} 条</div>
     </div>
   `;
   const recent = (state.orders || []).slice(0, 6);
@@ -1910,8 +2051,14 @@ function renderOverview(){
     recent.map(o => {
       const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
       const items = (o.items || []).map(i => `${esc(i.name)}(${esc(i.label)})×${Number(i.qty || 0)}`).join('、');
-      return `<tr><td><code>${esc((o.id || '').slice(-10).toUpperCase())}</code></td><td>${items}</td><td class="price">¥${yuan(o.total)}</td><td><span class="pill ${esc(cls)}">${esc(lbl)}</span></td><td style="color:var(--muted);font-size:12.5px">${esc((o.createdAt || '').slice(0, 16).replace('T', ' '))}</td></tr>`;
-    }).join('') + `</tbody></table>` : '<div class="empty-state">暂无订单，顾客在小程序下单后将实时显示在这里。</div>';
+      return `<tr><td><code>${esc(shortOrderId(o.id))}</code></td><td>${items}</td><td class="price">¥${yuan(o.total)}</td><td><span class="pill ${esc(cls)}">${esc(lbl)}</span></td><td style="color:var(--muted);font-size:12.5px">${esc((o.createdAt || '').slice(0, 16).replace('T', ' '))}</td></tr>`;
+    }).join('') + `</tbody></table>` : `<div class="empty-state">
+      <div>暂无订单，顾客在小程序下单后将实时显示在这里。</div>
+      <div class="row" style="justify-content:center;margin-top:4px">
+        <button type="button" class="btn-ghost btn-sm" data-action="refresh-all">刷新数据</button>
+        <button type="button" class="btn-primary btn-sm" data-action="open-product-modal">上架新商品</button>
+      </div>
+    </div>`;
 }
 
 /* === Products & Categories === */
@@ -1926,17 +2073,54 @@ function renderCategorySelects(){
 function renderProducts(){
   const q = (document.getElementById('prodSearch').value || '').trim().toLowerCase();
   const cat = document.getElementById('prodCatFilter').value;
+  const status = document.getElementById('prodStatusFilter').value;
   const catName = id => (state.categories.find(c => c.id === id) || {}).name || id;
-  const list = state.products.filter(p => (!cat || p.category === cat) && (!q || ((p.name || '') + (p.origin || '') + (p.tag || '')).toLowerCase().includes(q)));
+  const list = state.products.filter(p => {
+    if (cat && p.category !== cat) return false;
+    if (q && !((p.name || '') + (p.origin || '') + (p.tag || '')).toLowerCase().includes(q)) return false;
+    const skuList = p.skus || [];
+    const totalStock = skuList.reduce((n, s) => n + Number(s.stock || 0), 0);
+    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= 10);
+    if (status === 'on') return !!p.onSale;
+    if (status === 'off') return !p.onSale;
+    if (status === 'out') return totalStock <= 0;
+    if (status === 'low') return totalStock <= 10 || hasLowSku;
+    return true;
+  });
+  const hasFilter = !!(q || cat || status);
+  const emptyHtml = `<tr><td colspan="7"><div class="empty-state">
+    <div>${hasFilter ? '当前筛选条件下没有符合的商品' : '还没有任何商品，立即上架第一款鲜果吧'}</div>
+    <div class="row" style="justify-content:center;margin-top:4px">
+      ${hasFilter ? '<button type="button" class="btn-ghost btn-sm" data-action="reset-product-filters">重置筛选</button>' : ''}
+      <button type="button" class="btn-primary btn-sm" data-action="open-product-modal">上架新商品</button>
+    </div>
+  </div></td></tr>`;
   document.getElementById('productTable').innerHTML = list.map(p => {
-    const skus = (p.skus || []).map(s => `${esc(s.label)} <b class="price">¥${yuan(s.price)}</b> <span style="color:var(--muted)">(${Number(s.stock || 0)}件)</span>`).join('<br>');
-    const totalStock = (p.skus || []).reduce((n, s) => n + (s.stock || 0), 0);
+    const skuList = p.skus || [];
+    const skus = skuList.map(s => {
+      const st = Number(s.stock || 0);
+      const badge = st <= 0
+        ? '<span class="pill pill-red pill-xs">售罄</span>'
+        : (st <= 10 ? '<span class="pill pill-amber pill-xs">低库存</span>' : '');
+      const stockColor = st <= 0 ? 'var(--danger-ink)' : (st <= 10 ? 'var(--amber-ink)' : 'var(--muted)');
+      return `${esc(s.label)} <b class="price">¥${yuan(s.price)}</b> <span style="color:${stockColor}">(${st}件)</span>${badge}`;
+    }).join('<br>');
+    const totalStock = skuList.reduce((n, s) => n + Number(s.stock || 0), 0);
+    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= 10);
+    let stockCell;
+    if (totalStock <= 0) {
+      stockCell = '<div class="row" style="gap:6px"><span style="font-weight:700;color:var(--danger-ink)">0</span><span class="pill pill-red">已售罄</span></div>';
+    } else if (totalStock <= 10 || hasLowSku) {
+      stockCell = `<div class="row" style="gap:6px"><span style="font-weight:700;color:var(--amber-ink)">${totalStock}</span><span class="pill pill-amber">低库存</span></div>`;
+    } else {
+      stockCell = `<span>${totalStock}</span>`;
+    }
     const imgCount = Array.isArray(p.images) && p.images.length > 1 ? ` <span class="pill pill-gray">${p.images.length}图</span>` : '';
     return `<tr>
       <td><div class="row" style="flex-wrap:nowrap;gap:12px">${imgPreview(p.image)}<div><b>${esc(p.name)}</b> ${p.selfOperated ? '<span class="pill pill-orange">自营</span>' : ''} ${p.featured ? '<span class="pill pill-green">精选</span>' : ''}${imgCount}<div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(p.origin || '')} ${esc(p.tag || '')}</div></div></div></td>
       <td>${esc(catName(p.category))}</td>
-      <td style="font-size:12.5px;line-height:1.65">${skus}</td>
-      <td>${totalStock <= 10 ? `<span class="pill pill-red">${totalStock}</span>` : totalStock}</td>
+      <td style="font-size:12.5px;line-height:1.7">${skus}</td>
+      <td>${stockCell}</td>
       <td>${Number(p.sold || 0)}</td>
       <td><span class="pill ${p.onSale ? 'pill-green' : 'pill-gray'}">${p.onSale ? '在售' : '已下架'}</span></td>
       <td><div class="row" style="gap:6px">
@@ -1945,7 +2129,7 @@ function renderProducts(){
         <button type="button" class="btn-danger btn-sm" data-action="delete-product" data-id="${esc(p.id)}">删除</button>
       </div></td>
     </tr>`;
-  }).join('') || '<tr><td colspan="7"><div class="empty-state">没有符合条件的商品</div></td></tr>';
+  }).join('') || emptyHtml;
 }
 
 function renderCategories(){
@@ -1963,7 +2147,10 @@ function renderCategories(){
         <button type="button" class="btn-danger btn-sm" data-action="delete-category" data-id="${esc(c.id)}">删除</button>
       </div></td>
     </tr>
-  `).join('') || '<tr><td colspan="6"><div class="empty-state">暂无商品分类</div></td></tr>';
+  `).join('') || `<tr><td colspan="6"><div class="empty-state">
+    <div>暂无商品分类</div>
+    <button type="button" class="btn-primary btn-sm" data-action="open-category-modal">新增分类</button>
+  </div></td></tr>`;
 }
 
 /* === Product Multi-Image Gallery & Upload === */
@@ -2015,14 +2202,16 @@ function renderGalleryStrip(){
       <div class="gallery-thumb">
         ${mediaHtml}
         ${idx === 0 ? '<span class="gallery-badge">封面</span>' : ''}
+        <button type="button" class="gallery-remove-btn" data-action="gallery-remove" data-idx="${idx}" title="删除图片" aria-label="删除图片">${ICONS.x}</button>
       </div>
       <div class="gallery-actions">
         ${idx > 0
-          ? `<button type="button" data-action="gallery-cover" data-idx="${idx}" title="设为封面" style="flex:1">封面</button>`
-          : `<button type="button" data-action="gallery-left" data-idx="${idx}" disabled title="左移">${ICONS.left}</button>`}
-        ${idx > 0 ? `<button type="button" data-action="gallery-left" data-idx="${idx}" title="左移">${ICONS.left}</button>` : ''}
-        <button type="button" data-action="gallery-right" data-idx="${idx}" ${idx === productGallery.length - 1 ? 'disabled' : ''} title="右移">${ICONS.right}</button>
-        <button type="button" class="del-btn" data-action="gallery-remove" data-idx="${idx}" title="删除图片">${ICONS.x}</button>
+          ? `<button type="button" class="gallery-cover-btn" data-action="gallery-cover" data-idx="${idx}" title="设为封面">设为封面</button>`
+          : '<span class="gallery-cover-text">主图</span>'}
+        <div class="gallery-move-group">
+          <button type="button" data-action="gallery-left" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="左移" aria-label="左移">${ICONS.left}</button>
+          <button type="button" data-action="gallery-right" data-idx="${idx}" ${idx === productGallery.length - 1 ? 'disabled' : ''} title="右移" aria-label="右移">${ICONS.right}</button>
+        </div>
       </div>
     </div>`;
   }).join('');
@@ -2142,7 +2331,7 @@ function openProductModal(id){
   document.getElementById('pmOrigin').value = p ? (p.origin || '') : '';
   document.getElementById('pmTag').value = p ? (p.tag || '') : '当季直发';
   document.getElementById('pmDesc').value = p ? (p.description || '') : '';
-  document.getElementById('pmSort').value = p ? (p.sortOrder || 1) : (state.products.length + 1);
+  document.getElementById('pmSort').value = p ? (p.sortOrder ?? 1) : (state.products.length + 1);
   document.getElementById('pmOnSale').checked = p ? !!p.onSale : true;
   document.getElementById('pmSelf').checked = p ? !!p.selfOperated : true;
   document.getElementById('pmFeatured').checked = p ? !!p.featured : false;
@@ -2202,7 +2391,8 @@ async function saveProduct(){
     if (existingIdx >= 0) gallery.splice(existingIdx, 1);
     gallery.unshift(cover);
   }
-  const sortOrder = Math.max(0, parseInt(document.getElementById('pmSort').value || '1', 10) || 1);
+  const parsedSort = parseInt(document.getElementById('pmSort').value, 10);
+  const sortOrder = Math.max(0, Number.isNaN(parsedSort) ? 1 : parsedSort);
 
   const body = {
     name,
@@ -2392,8 +2582,15 @@ async function deleteCategory(id){
 /* === Orders === */
 async function loadOrders(){
   try {
-    state.orders = await api('/admin/orders');
+    const [orders, stats] = await Promise.all([
+      api('/admin/orders'),
+      api('/admin/stats').catch(() => null)
+    ]);
+    state.orders = orders;
+    if (stats) state.stats = stats;
+    else recomputeStatsFromLocal();
     updateSidebarBadges();
+    renderOverview();
     renderOrders();
     toast('订单列表已刷新', 'info');
   } catch (e) { toast(e.message, 'error'); }
@@ -2409,7 +2606,12 @@ function renderOrders(){
   (state.orders || []).forEach(o => { counts[o.status] = (counts[o.status] || 0) + 1; });
   document.getElementById('orderTabs').innerHTML = tabs.map(([v, l]) => {
     const cnt = v ? (counts[v] || 0) : state.orders.length;
-    return `<button type="button" class="tab ${state.orderStatus === v ? 'active' : ''}" data-action="order-status" data-status="${esc(v)}">${esc(l)} (${cnt})</button>`;
+    const isActive = state.orderStatus === v;
+    const attentionCls = !isActive && cnt > 0
+      ? (v === 'paid' ? ' tab-warn' : (v === 'refunding' ? ' tab-danger' : ''))
+      : '';
+    const dot = attentionCls ? '<span class="tab-dot" aria-hidden="true"></span>' : '';
+    return `<button type="button" class="tab${isActive ? ' active' : ''}${attentionCls}" data-action="order-status" data-status="${esc(v)}">${dot}${esc(l)} (${cnt})</button>`;
   }).join('');
 
   const q = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
@@ -2423,6 +2625,14 @@ function renderOrders(){
     ].join(' ').toLowerCase();
     return hay.includes(q);
   });
+
+  const hasOrderFilter = !!(state.orderStatus || q);
+  const emptyOrdersHtml = `<div class="card"><div class="empty-state">
+    <div>${hasOrderFilter ? '该筛选条件下暂无订单' : '暂无订单，顾客下单后将实时同步到这里'}</div>
+    ${hasOrderFilter
+      ? '<button type="button" class="btn-ghost btn-sm" data-action="reset-order-filters">查看全部订单</button>'
+      : '<button type="button" class="btn-ghost btn-sm" data-action="load-orders">刷新订单</button>'}
+  </div></div>`;
 
   document.getElementById('orderList').innerHTML = list.map(o => {
     const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
@@ -2438,7 +2648,7 @@ function renderOrders(){
     return `<div class="card">
       <div class="row between" style="margin-bottom:10px">
         <div class="row" style="gap:8px">
-          <b>订单 #${esc((o.id || '').slice(-12).toUpperCase())}</b>
+          <b>订单 #${esc(shortOrderId(o.id))}</b>
           <span class="pill ${esc(cls)}">${esc(lbl)}</span>
         </div>
         <div style="font-size:12px;color:var(--muted)">${esc((o.createdAt || '').slice(0, 19).replace('T', ' '))}</div>
@@ -2456,7 +2666,7 @@ function renderOrders(){
         </div>
       </div>
     </div>`;
-  }).join('') || '<div class="card"><div class="empty-state">该筛选条件下暂无订单</div></div>';
+  }).join('') || emptyOrdersHtml;
 }
 
 function openShipModal(id){
@@ -2464,7 +2674,7 @@ function openShipModal(id){
   document.getElementById('shipOrderId').value = id;
   document.getElementById('shipTracking').value = '';
   const addr = o && o.address?.name ? `${o.address.name} (${o.address.phone}) · ${o.address.region} ${o.address.detail}` : '无收货地址';
-  document.getElementById('shipOrderMeta').textContent = `订单 #${(id || '').slice(-12).toUpperCase()} · 收货人：${addr}`;
+  document.getElementById('shipOrderMeta').textContent = `订单 #${shortOrderId(id)} · 收货人：${addr}`;
   openModal('shipModal');
   setTimeout(() => document.getElementById('shipTracking').focus(), 120);
 }
@@ -2490,8 +2700,8 @@ async function orderAct(id, act){
   const ok = await askConfirm({
     title: isApprove ? '确认同意退款' : '确认驳回售后',
     message: isApprove
-      ? `确定同意订单 #${(id || '').slice(-10).toUpperCase()} 的退款申请？系统将自动恢复库存与已抵扣特权卡余额。`
-      : `确定驳回订单 #${(id || '').slice(-10).toUpperCase()} 的售后申请并恢复原订单状态？`,
+      ? `确定同意订单 #${shortOrderId(id)} 的退款申请？系统将自动恢复商品库存、退回已抵扣特权卡余额及已使用的优惠券。`
+      : `确定驳回订单 #${shortOrderId(id)} 的售后申请并恢复原订单状态？`,
     okText: isApprove ? '同意退款' : '确认驳回',
     danger: !isApprove
   });
@@ -2505,12 +2715,17 @@ async function orderAct(id, act){
 
 /* === Marketing (Campaigns & Coupons) === */
 function renderMarketing(){
-  document.getElementById('campaignList').innerHTML = (state.campaigns || []).map(c => `
+  document.getElementById('campaignList').innerHTML = (state.campaigns || []).map(c => {
+    const expired = isCampaignExpired(c);
+    const statusPill = expired
+      ? '<span class="pill pill-gray">已过期</span>'
+      : (c.active ? '<span class="pill pill-green">进行中</span>' : '<span class="pill pill-gray">已停用</span>');
+    return `
     <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line);gap:10px">
       <div style="min-width:0;flex:1">
         <div class="row" style="gap:6px;margin-bottom:3px">
           <span class="pill ${c.kind === 'flash' ? 'pill-orange' : 'pill-green'}">${c.kind === 'flash' ? '限时抢购' : '超值拼团'}</span>
-          <span class="pill ${c.active ? 'pill-green' : 'pill-gray'}">${c.active ? '进行中' : '已停用'}</span>
+          ${statusPill}
           <b>${esc(c.title)}</b>
         </div>
         <div style="font-size:12px;color:var(--muted)">
@@ -2525,8 +2740,11 @@ function renderMarketing(){
         <button type="button" class="btn-ghost btn-sm" data-action="edit-campaign" data-id="${esc(c.id)}">编辑</button>
         <button type="button" class="btn-danger btn-sm" data-action="delete-campaign" data-id="${esc(c.id)}">删除</button>
       </div>
-    </div>
-  `).join('') || '<div class="empty-state">暂无营销活动</div>';
+    </div>`;
+  }).join('') || `<div class="empty-state">
+    <div>暂无营销活动</div>
+    <button type="button" class="btn-primary btn-sm" data-action="open-campaign-modal">新增活动</button>
+  </div>`;
 
   document.getElementById('couponList').innerHTML = (state.coupons || []).map(c => `
     <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line);gap:10px">
@@ -2541,7 +2759,10 @@ function renderMarketing(){
         <button type="button" class="btn-danger btn-sm" data-action="delete-coupon" data-id="${esc(c.id)}">删除</button>
       </div>
     </div>
-  `).join('') || '<div class="empty-state">暂无优惠券</div>';
+  `).join('') || `<div class="empty-state">
+    <div>暂无优惠券</div>
+    <button type="button" class="btn-green btn-sm" data-action="open-coupon-modal">新增优惠券</button>
+  </div>`;
 }
 
 function syncCampaignKindUI(){
@@ -2713,8 +2934,15 @@ async function saveStore(){
 /* === Inquiries === */
 async function loadInquiries(){
   try {
-    state.inquiries = await api('/admin/inquiries');
+    const [inquiries, stats] = await Promise.all([
+      api('/admin/inquiries'),
+      api('/admin/stats').catch(() => null)
+    ]);
+    state.inquiries = inquiries;
+    if (stats) state.stats = stats;
+    else recomputeStatsFromLocal();
     updateSidebarBadges();
+    renderOverview();
     renderInquiries();
     toast('留言列表已刷新', 'info');
   } catch (e) { toast(e.message, 'error'); }
@@ -2735,6 +2963,14 @@ function renderInquiries(){
     return true;
   });
 
+  const isFiltered = state.inquiryFilter !== 'all';
+  const emptyInqHtml = `<div class="empty-state">
+    <div>${isFiltered ? '该筛选条件下暂无客户留言' : '暂无客户留言'}</div>
+    ${isFiltered
+      ? '<button type="button" class="btn-ghost btn-sm" data-action="reset-inquiry-filters">查看全部留言</button>'
+      : '<button type="button" class="btn-ghost btn-sm" data-action="load-inquiries">刷新留言</button>'}
+  </div>`;
+
   document.getElementById('inquiryList').innerHTML = list.map(i => `
     <div class="row between" style="padding:13px 0;border-bottom:1px solid var(--line);gap:12px">
       <div style="min-width:0;flex:1">
@@ -2749,7 +2985,7 @@ function renderInquiries(){
       </div>
       <div>${i.resolved ? '<span class="pill pill-gray">已处理</span>' : `<button type="button" class="btn-green btn-sm" data-action="resolve-inquiry" data-id="${esc(i.id)}">标记已处理</button>`}</div>
     </div>
-  `).join('') || '<div class="empty-state">该筛选条件下暂无客户留言</div>';
+  `).join('') || emptyInqHtml;
 }
 
 async function resolveInq(id){
@@ -2761,6 +2997,19 @@ async function resolveInq(id){
 }
 
 /* === Account & Staff === */
+async function reloadStaff(){
+  try {
+    state.staff = await api('/admin/staff');
+    state.staffError = '';
+    renderAccount();
+    toast('员工列表已刷新', 'info');
+  } catch (e) {
+    state.staffError = e.message || '加载员工列表失败';
+    renderAccount();
+    toast(state.staffError, 'error');
+  }
+}
+
 function renderAccount(){
   const isAdminKey = currentMerchant && currentMerchant.id === 'admin-key';
   const isOwner = currentMerchant && currentMerchant.role === 'owner';
@@ -2768,7 +3017,15 @@ function renderAccount(){
   document.getElementById('adminKeyNoticeCard').classList.toggle('hidden', !isAdminKey);
   document.getElementById('staffCard').classList.toggle('hidden', !isOwner);
   if (!isOwner) return;
-  document.getElementById('staffList').innerHTML = (state.staff || []).map(a => `
+  const staffEl = document.getElementById('staffList');
+  if (state.staffError) {
+    staffEl.innerHTML = `<div class="empty-state" style="padding:20px 12px">
+      <div>员工账号列表加载失败：${esc(state.staffError)}</div>
+      <button type="button" class="btn-ghost btn-sm" data-action="reload-staff">重试加载</button>
+    </div>`;
+    return;
+  }
+  staffEl.innerHTML = (state.staff || []).map(a => `
     <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)">
       <div class="row" style="gap:7px">
         <b>${esc(a.name)}</b>
@@ -2778,7 +3035,10 @@ function renderAccount(){
       </div>
       ${a.id !== currentMerchant.id ? `<button type="button" class="btn-danger btn-sm" data-action="delete-staff" data-id="${esc(a.id)}">删除</button>` : '<span class="pill pill-gray">当前账号</span>'}
     </div>
-  `).join('');
+  `).join('') || `<div class="empty-state" style="padding:20px 12px">
+    <div>暂无店员账号</div>
+    <button type="button" class="btn-green btn-sm" data-action="focus-new-staff">立即添加店员</button>
+  </div>`;
 }
 
 async function changePassword(){
@@ -2805,12 +3065,18 @@ async function changePassword(){
 async function createStaff(){
   const btn = document.getElementById('createStaffBtn');
   if (btn.disabled) return;
+  const username = document.getElementById('newStaffUser').value.trim();
+  const name = document.getElementById('newStaffName').value.trim();
+  const password = document.getElementById('newStaffPwd').value;
+  if (!username) return toast('请输入员工登录账号', 'error');
+  if (!name) return toast('请输入员工姓名或称呼', 'error');
+  if (!password || password.length < 6 || password.length > 64) return toast('初始密码不能为空且需为 6–64 位', 'error');
   btn.disabled = true;
   try {
     await api('/admin/staff', 'POST', {
-      username: document.getElementById('newStaffUser').value.trim(),
-      name: document.getElementById('newStaffName').value.trim(),
-      password: document.getElementById('newStaffPwd').value,
+      username,
+      name,
+      password,
       role: document.getElementById('newStaffRole').value
     });
     document.getElementById('newStaffUser').value = '';
@@ -2855,7 +3121,32 @@ function bindEvents(){
       case 'logout': logout(); break;
       case 'switch-tab': switchTab(btn.dataset.tab); break;
       case 'prod-subtab': switchProdSubTab(btn.dataset.sub); break;
-      case 'refresh-all': refreshAll(); break;
+      case 'refresh-all': refreshAll(true); break;
+      case 'kpiJump': handleKpiJump(btn.dataset.kpi); break;
+      case 'reset-product-filters': {
+        document.getElementById('prodSearch').value = '';
+        document.getElementById('prodCatFilter').value = '';
+        document.getElementById('prodStatusFilter').value = '';
+        renderProducts();
+        break;
+      }
+      case 'reset-order-filters': {
+        state.orderStatus = '';
+        document.getElementById('orderSearch').value = '';
+        renderOrders();
+        break;
+      }
+      case 'reset-inquiry-filters': {
+        state.inquiryFilter = 'all';
+        renderInquiries();
+        break;
+      }
+      case 'reload-staff': reloadStaff(); break;
+      case 'focus-new-staff': {
+        const inp = document.getElementById('newStaffUser');
+        if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        break;
+      }
       case 'open-product-modal': openProductModal(); break;
       case 'edit-product': openProductModal(btn.dataset.id); break;
       case 'toggle-sale': toggleSale(btn.dataset.id); break;
@@ -2980,7 +3271,17 @@ function bindEvents(){
   // Inputs & filters
   document.getElementById('prodSearch').addEventListener('input', renderProducts);
   document.getElementById('prodCatFilter').addEventListener('change', renderProducts);
+  document.getElementById('prodStatusFilter').addEventListener('change', renderProducts);
   document.getElementById('orderSearch').addEventListener('input', renderOrders);
+
+  // Keyboard activation for clickable KPI cards
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target.closest && e.target.closest('[data-action="kpiJump"]');
+    if (!card) return;
+    e.preventDefault();
+    handleKpiJump(card.dataset.kpi);
+  });
   document.getElementById('cmKind').addEventListener('change', syncCampaignKindUI);
   document.getElementById('catImage').addEventListener('input', syncCategoryPreview);
   document.getElementById('pmImage').addEventListener('input', e => {
