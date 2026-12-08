@@ -10,7 +10,7 @@
         <button wx:for="{{categories}}" wx:key="id" class="chip {{category === item.id ? 'chosen' : ''}}" data-id="{{item.id}}" bindtap="chooseCategory">{{item.name}}</button>
       </view>
     </scroll-view>
-    <view class="row between sorts">
+    <view wx:if="{{!catalogOnly}}" class="row between sorts">
       <button wx:for="{{sorting}}" wx:key="id" class="link {{sort === item.id || (item.id === 'price' && sort === 'price-desc') ? 'sort-active' : ''}}" data-id="{{item.id}}" bindtap="changeSort">{{item.id === 'price' && sort === 'price' ? '价格升序' : item.id === 'price' && sort === 'price-desc' ? '价格降序' : item.name}}</button>
       <button class="link {{inStock ? 'sort-active' : ''}}" bindtap="toggleFilter">{{filterOpen ? '收起筛选' : '筛选'}}</button>
     </view>
@@ -21,7 +21,7 @@
   <view wx:elif="{{busy}}" class="empty">正在加载…</view>
   <block wx:else>
     <block wx:if="{{mode === 'catalog' || mode === 'favorites' || mode === 'history'}}">
-      <product-grid wx:if="{{items.length}}" items="{{items}}" />
+      <product-grid wx:if="{{items.length}}" items="{{items}}" catalog-only="{{catalogOnly}}" />
       <view wx:else class="empty">
         {{mode === 'catalog' ? '没有找到符合条件的商品' : mode === 'history' ? '暂无浏览记录' : '还没有收藏商品'}}
         <button wx:if="{{mode !== 'catalog'}}" class="link" bindtap="home">返回商城</button>
@@ -31,12 +31,12 @@
     <view wx:elif="{{mode === 'product'}}" class="stack">
       <image class="large-photo" src="{{product.photo}}" mode="aspectFill" bindtap="zoom" aria-label="查看商品大图" />
       <view class="panel product-summary stack">
-        <view class="row between">
+        <view wx:if="{{!catalogOnly}}" class="row between">
           <text class="price big">¥{{sku.shownPrice}}</text><text class="tag">{{product.tag}}</text>
         </view>
         <text class="title">{{product.name}}</text>
         <view class="row between"><text class="muted">{{product.origin}}</text><button class="link small" open-type="share">分享商品</button></view>
-        <view class="rule row between spec-selection" bindtap="openSheet" data-id="buy" aria-role="button"><text>已选 {{sku.label}}，{{qty}} 件</text><view class="chevron"></view></view>
+        <view wx:if="{{!catalogOnly}}" class="rule row between spec-selection" bindtap="openSheet" data-id="buy" aria-role="button"><text>已选 {{sku.label}}，{{qty}} 件</text><view class="chevron"></view></view>
       </view>
       <view class="panel stack">
         <view class="row tabsline">
@@ -46,10 +46,14 @@
         <view wx:if="{{detailTab === 'details'}}">{{product.description}}</view>
         <view wx:else class="stack">
           <text>产地　{{product.origin}}</text>
-          <text wx:for="{{specs}}" wx:key="id">{{item.label}}　库存 {{item.stock}}</text>
+          <text wx:for="{{specs}}" wx:key="id">{{item.label}}<text wx:if="{{!catalogOnly}}">　库存 {{item.stock}}</text></text>
         </view>
       </view>
-      <view class="fixed product-footer">
+      <view wx:if="{{catalogOnly}}" class="fixed catalog-footer">
+        <text class="grow">向门店咨询报价与库存</text>
+        <button class="primary" bindtap="productInquiry">咨询此商品</button>
+      </view>
+      <view wx:else class="fixed product-footer">
         <button class="link compact" data-mode="inquiry" bindtap="go"><image src="/assets/ui/chat.png" mode="aspectFit" /><text>客服</text></button>
         <button class="link compact {{favorite ? 'saved' : ''}}" bindtap="favorite"><image src="/assets/ui/star.png" mode="aspectFit" /><text>{{favorite ? '已收藏' : '收藏'}}</text></button>
         <button class="link compact" data-mode="cart" bindtap="go"><image src="/assets/ui/cart.png" mode="aspectFit" /><text>购物车</text></button>
@@ -288,9 +292,14 @@
       <block wx:else>
         <view class="panel">
           <view class="heading form-title">{{business ? '企业采购及团购' : '联系门店客服'}}</view>
+          <view wx:if="{{inquiryProduct}}" class="rule row inquiry-product">
+            <image class="thumb" src="/assets/{{inquiryProduct.image}}.jpg" mode="aspectFill" />
+            <view><view class="small muted">咨询商品</view><text class="strong">{{inquiryProduct.name}}</text></view>
+          </view>
           <view class="field"><text>称呼</text><input value="{{form.name}}" data-id="name" bindinput="formInput" placeholder="如何称呼您" maxlength="30" /></view>
           <view class="field"><text>联系电话</text><input value="{{form.phone}}" data-id="phone" bindinput="formInput" placeholder="11 位手机号" type="number" maxlength="11" /></view>
           <view class="field"><text>留言</text><textarea value="{{form.message}}" data-id="message" bindinput="formInput" placeholder="{{business ? '请填写品类、数量和期望交付时间' : '请描述想咨询的问题'}}" maxlength="600" /></view>
+          <text wx:if="{{catalogOnly}}" class="small muted">称呼、手机号和留言仅用于门店处理本次咨询。</text>
         </view>
         <button class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="sendInquiry">发送留言</button>
       </block>

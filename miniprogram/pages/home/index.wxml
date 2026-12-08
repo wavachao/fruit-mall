@@ -5,7 +5,7 @@
         <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
         <text>搜索水果、干货、特产</text>
       </view>
-      <button class="cart-chip" bindtap="go" data-mode="cart" aria-label="购物车">
+      <button wx:if="{{!catalogOnly}}" class="cart-chip" bindtap="go" data-mode="cart" aria-label="购物车">
         <image class="ui-icon" src="/assets/ui/cart.png" mode="aspectFit" />
         <text wx:if="{{cartCount}}" class="count">{{cartCount > 99 ? '99+' : cartCount}}</text>
       </button>
@@ -35,9 +35,9 @@
           <text class="heading">人气商品</text>
           <button class="link small with-icon" bindtap="filter">全部商品<image class="ui-icon" src="/assets/ui/arrow.png" mode="aspectFit" /></button>
         </view>
-        <product-grid items="{{products}}"/>
+        <product-grid items="{{products}}" catalog-only="{{catalogOnly}}"/>
       </view>
-      <view class="section">
+      <view wx:if="{{!catalogOnly}}" class="section">
         <view class="heading section-head">会员活动</view>
         <view class="shortcut-grid panel">
           <view wx:for="{{benefits}}" wx:key="id" class="shortcut" bindtap="go" data-mode="{{item.id}}" role="button">
@@ -79,11 +79,11 @@
       <view wx:if="{{merchant.phone}}" class="rule" bindtap="call">{{merchant.phone}}</view>
       <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map">{{merchant.address}}<view class="chevron"></view></view>
     </view>
-    <view class="row"><button class="grow primary" open-type="share" data-tab="card">分享名片</button><button class="grow" bindtap="saveContact">存入通讯录</button></view>
+    <view class="row"><button class="grow primary" open-type="share" data-tab="card">分享名片</button><button wx:if="{{merchant.phone}}" class="grow" bindtap="saveContact">存入通讯录</button></view>
     <view class="panel stack">
       <button class="outline" bindtap="call">{{merchant.phone ? '致电门店' : '在线留言'}}</button>
       <button wx:if="{{merchant.address}}" class="outline" bindtap="copyAddress">复制地址</button>
-      <button class="outline" bindtap="follow">{{profile.follow ? '已关注' : '关注门店'}}</button>
+      <button wx:if="{{!catalogOnly}}" class="outline" bindtap="follow">{{profile.follow ? '已关注' : '关注门店'}}</button>
     </view>
   </view>
 

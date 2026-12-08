@@ -26,11 +26,12 @@ const merchantFallback = { name: '鲜果集' }
 
 Page({
   data: {
-    tabs, orderLinks, benefits, apps, tab: 'shop', categories: [], products: [],
+    tabs: m.config.catalogOnly ? tabs.filter(t => t.id !== 'pass' && t.id !== 'me') : tabs,
+    orderLinks, benefits, apps, tab: 'shop', categories: [], products: [], catalogOnly: m.config.catalogOnly,
     merchant: merchantFallback, cartCount: 0, profile: {}, pass: {}, busy: true, error: ''
   },
   onLoad(options) {
-    this.setData({ tab: tabs.some(t => t.id === options.tab) ? options.tab : 'shop' })
+    this.setData({ tab: this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop' })
     this.load()
   },
   onShow() {
@@ -40,12 +41,13 @@ Page({
     this.setData({ busy: true, error: '' })
     try {
       const [categories, products, merchant, pass] = await Promise.all([
-        m.request('/categories'), m.request('/products'), m.request('/store'), m.request('/benefit')
+        m.request('/categories'), m.request('/products'), m.request('/store'),
+        m.config.catalogOnly ? null : m.request('/benefit')
       ])
       this.setData({
         categories: categories.filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) })),
         products: products.map(m.presentation), merchant,
-        pass: { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) }
+        pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {}
       })
       wx.setNavigationBarTitle({ title: merchant.name })
     } catch (error) {
@@ -55,6 +57,7 @@ Page({
     }
   },
   async refreshAccount() {
+    if (m.config.catalogOnly) return
     try {
       const profile = await m.account('/me')
       this.setData({

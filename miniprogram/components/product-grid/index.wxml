@@ -5,7 +5,8 @@
       <text class="origin">{{item.origin}}</text>
       <text class="name">{{item.name}}</text>
       <view class="bottom">
-        <text class="price">¥{{item.shownPrice}}<text class="from"> 起</text></text>
+        <text wx:if="{{catalogOnly}}" class="from">咨询报价</text>
+        <text wx:else class="price">¥{{item.shownPrice}}<text class="from"> 起</text></text>
       </view>
     </view>
   </navigator>

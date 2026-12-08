@@ -21,12 +21,13 @@ import (
 )
 
 type api struct {
-	store    *store
-	demo     bool
-	appID    string
-	secret   string
-	adminKey string
-	client   *http.Client
+	store       *store
+	demo        bool
+	catalogOnly bool
+	appID       string
+	secret      string
+	adminKey    string
+	client      *http.Client
 }
 
 type apiError struct {
@@ -66,6 +67,9 @@ func (a *api) routes() http.Handler {
 	}
 	account := func(pattern string, write bool, handler accountEndpoint) {
 		route(pattern, func(w http.ResponseWriter, r *http.Request) (any, error) {
+			if a.catalogOnly {
+				return nil, apiError{403, "当前仅开放商品展示和咨询"}
+			}
 			return a.store.run(write, func(d *data) (any, error) {
 				session, ok := d.Sessions[bearer(r)]
 				if !ok || time.Now().After(session.Expires) || d.Users[session.UserID] == nil {
@@ -77,10 +81,13 @@ func (a *api) routes() http.Handler {
 	}
 
 	route("GET /api/health", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
-		return map[string]any{"ok": true, "demo": a.demo}, nil
+		return map[string]any{"ok": true, "demo": a.demo, "catalogOnly": a.catalogOnly}, nil
 	})
 	route("POST /api/session", a.signIn)
 	route("GET /api/categories", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
+		if a.catalogOnly {
+			return slices.DeleteFunc(slices.Clone(categories), func(c category) bool { return c.Image == "" }), nil
+		}
 		return categories, nil
 	})
 	route("GET /api/products", a.products)
@@ -108,7 +115,11 @@ func (a *api) routes() http.Handler {
 	account("GET /api/orders", false, listOrders)
 	account("GET /api/orders/{id}", false, getOrder)
 	account("POST /api/orders/{id}/{action}", true, a.changeOrder)
-	account("POST /api/inquiries", true, saveInquiry)
+	if a.catalogOnly {
+		route("POST /api/inquiries", a.publicInquiry)
+	} else {
+		account("POST /api/inquiries", true, saveInquiry)
+	}
 	route("GET /api/admin/orders", a.staffOrders)
 	route("POST /api/admin/orders/{id}/{action}", a.staffChangeOrder)
 	route("GET /api/admin/inquiries", a.staffInquiries)
@@ -138,6 +149,9 @@ func id() string {
 }
 
 func (a *api) signIn(w http.ResponseWriter, r *http.Request) (any, error) {
+	if a.catalogOnly {
+		return nil, apiError{403, "浏览和咨询无需登录"}
+	}
 	var req struct{ Code string }
 	if err := input(w, r, &req); err != nil {
 		return nil, err
@@ -290,7 +304,8 @@ func main() {
 	}
 	a := &api{
 		store: s, demo: os.Getenv("MALL_DEMO") == "1", appID: os.Getenv("WECHAT_APP_ID"),
-		secret: os.Getenv("WECHAT_APP_SECRET"), adminKey: os.Getenv("MALL_ADMIN_KEY"),
+		catalogOnly: os.Getenv("MALL_CATALOG_ONLY") == "1",
+		secret:      os.Getenv("WECHAT_APP_SECRET"), adminKey: os.Getenv("MALL_ADMIN_KEY"),
 		client: &http.Client{Timeout: 6 * time.Second},
 	}
 	httpServer := &http.Server{

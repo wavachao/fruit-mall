@@ -210,16 +210,67 @@ func editCart(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, er
 }
 
 func saveInquiry(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
-	var req inquiry
-	if err := input(w, r, &req); err != nil {
+	req, err := readInquiry(w, r)
+	if err != nil {
 		return nil, err
 	}
-	trim(&req.Type, &req.Name, &req.Phone, &req.Message)
+	req.UserID = u.ID
+	return recordInquiry(d, req), nil
+}
+
+func readInquiry(w http.ResponseWriter, r *http.Request) (inquiry, error) {
+	var req inquiry
+	if err := input(w, r, &req); err != nil {
+		return req, err
+	}
+	trim(&req.Type, &req.Product, &req.Name, &req.Phone, &req.Message)
 	if (req.Type != "customer" && req.Type != "business") || !bounded(req.Name, 1, 30) ||
 		!mobile.MatchString(req.Phone) || !bounded(req.Message, 3, 600) {
-		return nil, invalid("请填写称呼、有效手机号及 3–600 字留言")
+		return req, invalid("请填写称呼、有效手机号及 3–600 字留言")
 	}
-	req.ID, req.UserID, req.Created = id(), u.ID, time.Now()
+	if req.Product != "" {
+		if _, ok := findProduct(req.Product); !ok {
+			return req, missing("咨询商品不存在")
+		}
+	}
+	req.UserID = ""
+	return req, nil
+}
+
+func (a *api) publicInquiry(w http.ResponseWriter, r *http.Request) (any, error) {
+	req, err := readInquiry(w, r)
+	if err != nil {
+		return nil, err
+	}
+	return a.store.run(true, func(d *data) (any, error) {
+		now := time.Now()
+		recent, samePhone := 0, 0
+		for i := len(d.Inquiries) - 1; i >= 0; i-- {
+			item := d.Inquiries[i]
+			age := now.Sub(item.Created)
+			if age > time.Hour {
+				break
+			}
+			if age <= time.Minute {
+				recent++
+			}
+			if item.Phone == req.Phone {
+				if age <= 2*time.Minute && item.Name == req.Name && item.Type == req.Type &&
+					item.Product == req.Product && item.Message == req.Message {
+					return map[string]string{"id": item.ID}, nil
+				}
+				samePhone++
+			}
+		}
+		if recent >= 30 || samePhone >= 5 {
+			return nil, apiError{429, "留言提交过于频繁，请稍后再试"}
+		}
+		return recordInquiry(d, req), nil
+	})
+}
+
+func recordInquiry(d *data, req inquiry) map[string]string {
+	req.ID, req.Created = id(), time.Now()
 	d.Inquiries = append(d.Inquiries, req)
-	return map[string]string{"id": req.ID}, nil
+	return map[string]string{"id": req.ID}
 }

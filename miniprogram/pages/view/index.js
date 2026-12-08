@@ -26,18 +26,21 @@ const info = {
 }
 const draftKey = 'fruitmall.checkout'
 const blankAddress = { name: '', phone: '', region: '', detail: '', default: false }
+const catalogModes = ['catalog', 'product', 'inquiry']
 
 Page({
   data: {
-    titles, sorting, states, mode: '', options: {}, busy: true, sending: false, error: '',
+    titles, sorting: m.config.catalogOnly ? [] : sorting, states, mode: '', options: {}, busy: true, sending: false, error: '',
     items: [], categories: [], query: '', category: '', sort: '', filterOpen: false, inStock: false,
     status: '', selected: {}, activityTab: 0, activityTabs: [], detailTab: 'details',
     profile: {}, address: blankAddress, addressList: [], selectedAddress: {}, qty: 1, specs: [],
-    sheet: '', form: {}, selectedTotal: '0.00', note: '', kind: 'goods', usePass: false, demo: m.config.demo
+    sheet: '', form: {}, selectedTotal: '0.00', note: '', kind: 'goods', usePass: false,
+    demo: m.config.demo, catalogOnly: m.config.catalogOnly
   },
 
   onLoad(options) {
-    const mode = titles[options.mode] ? options.mode : 'catalog'
+    const allowed = titles[options.mode] && (!m.config.catalogOnly || catalogModes.includes(options.mode))
+    const mode = allowed ? options.mode : 'catalog'
     if (mode === 'checkout') {
       const draft = options.pass ? { kind: 'pass', items: [] }
         : options.sku ? { kind: 'goods', items: [{ sku: options.sku, qty: Number(options.qty) }] }
@@ -81,6 +84,7 @@ Page({
           const sku = specs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || specs.find(s => s.stock > 0) || specs[0]
           show({ product: p, specs, sku, qty: Math.max(1, Math.min(this.data.qty, sku.stock)) })
           wx.setNavigationBarTitle({ title: p.name })
+          if (m.config.catalogOnly) break
           try {
             const profile = await m.account('/me')
             show({ favorite: (profile.favorites || []).includes(p.id) })
@@ -166,6 +170,9 @@ Page({
         }
         case 'draw':
           show({ profile: this.bindProfile(await m.account('/me')) })
+          break
+        case 'inquiry':
+          if (options.product) show({ inquiryProduct: await m.request('/products/' + encodeURIComponent(options.product)) })
           break
       }
     } catch (error) {
@@ -432,10 +439,15 @@ Page({
   },
   sendInquiry() {
     this.submit(async () => {
-      await m.account('/inquiries', 'POST', { ...this.data.form, type: this.data.business ? 'business' : 'customer' })
+      const send = m.config.catalogOnly ? m.request : m.account
+      await send('/inquiries', 'POST', {
+        ...this.data.form, type: this.data.business ? 'business' : 'customer',
+        product: this.data.inquiryProduct ? this.data.inquiryProduct.id : ''
+      })
       this.setData({ sent: true })
     })
   },
+  productInquiry() { m.open('inquiry', { product: this.data.product.id }) },
   async submit(task) {
     if (this.data.sending) return
     this.setData({ sending: true })

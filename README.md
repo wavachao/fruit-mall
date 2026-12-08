@@ -61,4 +61,10 @@ go vet ./...
 
 `deploy/fruit-mall.service` 适用于 Linux systemd。将 Linux 版 Go 程序安装至 `/opt/fruit-mall/fruit-mall`，将服务文件安装至 `/etc/systemd/system/fruit-mall.service`。服务默认只监听 `127.0.0.1:18787`，营业数据由 systemd 保存在 `/var/lib/fruit-mall`。`GET /api/health` 用于检查进程。
 
-将正式微信凭证和商家密钥填入服务器的 `/etc/fruit-mall/fruit-mall.env`，权限设为 `0600`，并重启服务。准备发布小程序时，使用目标 AppID、正式 HTTPS API 地址及 `demo: false`，并开启请求域名校验。
+服务器环境文件 `/etc/fruit-mall/fruit-mall.env` 由 root 持有，权限设为 `0600`。设置 `MALL_CATALOG_ONLY=1` 启用免登录的商品展示与咨询，禁用客户端账户和交易接口。商家通过服务器本地的 `GET /api/admin/inquiries` 查看留言。应用主机和反向代理可使用私有网络地址通信。
+
+使用以下命令生成展示与咨询发布包。发布包开启域名校验，保存在 Git 忽略的 `bin/` 下。
+
+```powershell
+./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api'
+```

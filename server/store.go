@@ -88,6 +88,7 @@ type inquiry struct {
 	ID      string    `json:"id"`
 	UserID  string    `json:"userId"`
 	Type    string    `json:"type"`
+	Product string    `json:"product,omitempty"`
 	Name    string    `json:"name"`
 	Phone   string    `json:"phone"`
 	Message string    `json:"message"`
