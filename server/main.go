@@ -264,14 +264,15 @@ func env(key, fallback string) string {
 }
 
 func (a *api) merchant(_ http.ResponseWriter, _ *http.Request) (any, error) {
+	name := env("MALL_STORE_NAME", "鲜果集")
 	return map[string]string{
-		"name":        env("MALL_STORE_NAME", "鲜果集"),
+		"name":        name,
 		"contact":     env("MALL_CONTACT_NAME", "门店客服"),
 		"address":     os.Getenv("MALL_CONTACT_ADDRESS"),
 		"phone":       os.Getenv("MALL_CONTACT_PHONE"),
 		"latitude":    os.Getenv("MALL_CONTACT_LATITUDE"),
 		"longitude":   os.Getenv("MALL_CONTACT_LONGITUDE"),
-		"description": "鲜果集提供时令水果、南北干货、湖南特产与鲜果礼盒，支持社区团购及企业采购。",
+		"description": name + "提供时令水果、南北干货、湖南特产与鲜果礼盒的商品展示和采购咨询。",
 	}, nil
 }
 

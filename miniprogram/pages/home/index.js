@@ -22,7 +22,7 @@ const apps = [
   { id: 'addresses', name: '收货地址', icon: 'location' }, { id: 'settings', name: '设置', icon: 'settings' },
   { id: 'creator', name: '创客', icon: 'me' }, { id: 'earn', name: '赚购物券', icon: 'plus' }
 ]
-const merchantFallback = { name: '鲜果集' }
+const merchantFallback = { name: m.config.appName || '鲜果集' }
 
 Page({
   data: {

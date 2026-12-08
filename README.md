@@ -66,5 +66,5 @@ go vet ./...
 使用以下命令生成展示与咨询发布包。发布包开启域名校验，保存在 Git 忽略的 `bin/` 下。
 
 ```powershell
-./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api'
+./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集'
 ```

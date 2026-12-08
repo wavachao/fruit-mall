@@ -459,6 +459,6 @@ Page({
     if (this.data.mode === 'product' && this.data.product) {
       return { title: this.data.product.name, path: m.route('product', { id: this.data.product.id }) }
     }
-    return { title: '鲜果集 · 当季鲜果', path: '/pages/home/index' }
+    return { title: (m.config.appName || '鲜果集') + ' · 当季鲜果', path: '/pages/home/index' }
   }
 })
