@@ -9,7 +9,9 @@
     [ValidateNotNullOrEmpty()]
     [string]$AppName = '鲜果集',
 
-    [switch]$FullCommerce
+    [switch]$FullCommerce,
+
+    [switch]$Demo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,7 +34,7 @@ $project | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath (Join-Path $outpu
 $clientConfig = @{
     baseURL     = $ApiBase.AbsoluteUri.TrimEnd('/')
     appName     = $AppName
-    demo        = $false
+    demo        = $Demo.IsPresent
     catalogOnly = !$FullCommerce.IsPresent
 } | ConvertTo-Json -Compress
 ('module.exports = ' + $clientConfig) | Set-Content -LiteralPath (Join-Path $output 'miniprogram/config.js') -Encoding utf8
