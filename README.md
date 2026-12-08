@@ -56,3 +56,9 @@ go vet ./...
 ## Git
 
 使用 `main` 分支和 Conventional Commits。业务提交格式为 `feat(scope): description`、`fix(scope): description` 或 `test(scope): description`。本地数据、日志和开发者工具私有配置已忽略。
+
+## 服务器部署
+
+`deploy/fruit-mall.service` 适用于 Linux systemd。将 Linux 版 Go 程序安装至 `/opt/fruit-mall/fruit-mall`，将服务文件安装至 `/etc/systemd/system/fruit-mall.service`。服务默认只监听 `127.0.0.1:18787`，营业数据由 systemd 保存在 `/var/lib/fruit-mall`。`GET /api/health` 用于检查进程。
+
+将正式微信凭证和商家密钥填入服务器的 `/etc/fruit-mall/fruit-mall.env`，权限设为 `0600`，并重启服务。准备发布小程序时，使用目标 AppID、正式 HTTPS API 地址及 `demo: false`，并开启请求域名校验。

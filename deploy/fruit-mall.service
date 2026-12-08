@@ -1,0 +1,23 @@
+[Unit]
+Description=Fruit Mall Go API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=fruit-mall
+StateDirectoryMode=0700
+Environment=MALL_LISTEN=127.0.0.1:18787
+Environment=MALL_DATA=/var/lib/fruit-mall/store.json
+EnvironmentFile=-/etc/fruit-mall/fruit-mall.env
+ExecStart=/opt/fruit-mall/fruit-mall
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
