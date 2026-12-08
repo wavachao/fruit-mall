@@ -1,8 +1,9 @@
 {
   "enablePullDownRefresh": true,
-  "navigationBarBackgroundColor": "#d3efb6",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#f5f7f3",
+  "navigationBarBackgroundColor": "@homeNavBgColor",
+  "navigationBarTextStyle": "@navTxtStyle",
+  "backgroundColor": "@bgColor",
+  "backgroundTextStyle": "@bgTxtStyle",
   "usingComponents": {
     "product-grid": "/components/product-grid/index"
   }

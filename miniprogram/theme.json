@@ -1,0 +1,18 @@
+{
+  "light": {
+    "navBgColor": "#f5f7f3",
+    "homeNavBgColor": "#d3efb6",
+    "navTxtStyle": "black",
+    "bgColor": "#f5f7f3",
+    "bgTxtStyle": "dark",
+    "cardBgColor": "#ffffff"
+  },
+  "dark": {
+    "navBgColor": "#111914",
+    "homeNavBgColor": "#14241a",
+    "navTxtStyle": "white",
+    "bgColor": "#0e1511",
+    "bgTxtStyle": "light",
+    "cardBgColor": "#18221c"
+  }
+}

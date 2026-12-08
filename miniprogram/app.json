@@ -1,10 +1,13 @@
 {
   "pages": ["pages/home/index", "pages/view/index"],
+  "darkmode": true,
+  "themeLocation": "theme.json",
   "window": {
     "navigationBarTitleText": "鲜果集",
-    "navigationBarBackgroundColor": "#faf7ef",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#faf7ef"
+    "navigationBarBackgroundColor": "@navBgColor",
+    "navigationBarTextStyle": "@navTxtStyle",
+    "backgroundColor": "@bgColor",
+    "backgroundTextStyle": "@bgTxtStyle"
   },
   "requiredPrivateInfos": ["chooseAddress"],
   "sitemapLocation": "sitemap.json",
