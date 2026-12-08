@@ -1,0 +1,12 @@
+{
+  "description": "鲜果集微信小程序",
+  "projectname": "fruit-mall",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "appid": "touristappid",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "urlCheck": false
+  }
+}

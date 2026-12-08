@@ -1,0 +1,13 @@
+<view class="grid">
+  <navigator wx:for="{{items}}" wx:key="id" class="product" url="/pages/view/index?mode=product&id={{item.id}}" aria-label="{{item.name}}">
+    <image class="photo" src="{{item.photo}}" mode="aspectFill" lazy-load />
+    <view class="details">
+      <text class="origin">{{item.origin}}</text>
+      <text class="name">{{item.name}}</text>
+      <view class="bottom">
+        <text class="price">¥{{item.shownPrice}}<text class="from"> 起</text></text>
+        <text class="plus" aria-hidden="true">＋</text>
+      </view>
+    </view>
+  </navigator>
+</view>

@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/home/index", "pages/view/index"],
+  "window": {
+    "navigationBarTitleText": "鲜果集",
+    "navigationBarBackgroundColor": "#f8f6ed",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f8f6ed"
+  },
+  "requiredPrivateInfos": ["chooseAddress"],
+  "sitemapLocation": "sitemap.json",
+  "style": "v2"
+}

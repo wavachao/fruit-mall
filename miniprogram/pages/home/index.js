@@ -1,0 +1,133 @@
+const m = require('../../lib/mall')
+
+const tabs = [
+  { id: 'shop', name: '商城', icon: '⌂' }, { id: 'pass', name: '特权卡', icon: '◇' },
+  { id: 'card', name: '名片', icon: '▤' }, { id: 'site', name: '官网', icon: '◎' },
+  { id: 'me', name: '我的', icon: '♙' }
+]
+const orderLinks = [
+  { id: 'unpaid', name: '待付款', icon: '¥' }, { id: 'paid', name: '待发货', icon: '▣' },
+  { id: 'shipped', name: '待收货', icon: '▧' }, { id: 'after-sale', name: '退换货', icon: '↶' }
+]
+const benefits = [
+  { id: 'checkin', name: '每日签到', icon: '✓' }, { id: 'points', name: '积分商城', icon: '✦' },
+  { id: 'coupons', name: '领券中心', icon: '◇' }, { id: 'draw', name: '幸运大转盘', icon: '◎' }
+]
+const apps = [
+  ...benefits,
+  { id: 'group', name: '拼团活动', icon: '◉' }, { id: 'bargain', name: '我的砍价', icon: '％' },
+  { id: 'flash', name: '限时抢购', icon: '◴' }, { id: 'contest', name: '分享大赛', icon: '♧' },
+  { id: 'wallet', name: '我的券包', icon: '◇' }, { id: 'pass', name: '特权卡', icon: '▤' },
+  { id: 'stored', name: '联盟储值卡', icon: '¥' }, { id: 'prizes', name: '中奖记录', icon: '☆' },
+  { id: 'addresses', name: '收货地址', icon: '⌖' }, { id: 'settings', name: '设置', icon: '⚙' },
+  { id: 'creator', name: '创客', icon: '♙' }, { id: 'earn', name: '赚购物券', icon: '＋' }
+]
+const merchantFallback = { name: '鲜果集' }
+
+Page({
+  data: {
+    tabs, orderLinks, benefits, apps, tab: 'shop', categories: [], products: [],
+    merchant: merchantFallback, cartCount: 0, profile: {}, pass: {}, busy: true, error: ''
+  },
+  onLoad(options) {
+    this.setData({ tab: tabs.some(t => t.id === options.tab) ? options.tab : 'shop' })
+    this.load()
+  },
+  onShow() {
+    this.refreshAccount()
+  },
+  async load() {
+    this.setData({ busy: true, error: '' })
+    try {
+      const [categories, products, merchant, pass] = await Promise.all([
+        m.request('/categories'), m.request('/products'), m.request('/store'), m.request('/benefit')
+      ])
+      this.setData({
+        categories: categories.filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) })),
+        products: products.map(m.presentation), merchant,
+        pass: { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) }
+      })
+    } catch (error) {
+      this.setData({ error: error.message })
+    } finally {
+      this.setData({ busy: false })
+    }
+  },
+  async refreshAccount() {
+    try {
+      const profile = await m.account('/me')
+      this.setData({
+        profile,
+        usableCoupons: (profile.coupons || []).filter(c => !c.used).length,
+        cartCount: (profile.cart || []).reduce((count, line) => count + line.qty, 0),
+        passBalance: profile.pass ? m.money(profile.pass.balance) : '',
+        passExpiry: profile.pass ? m.date(profile.pass.expiresAt) : '',
+        checked: profile.checkIn === m.today()
+      })
+    } catch (error) {
+      if (this.data.tab === 'me' || this.data.tab === 'pass') m.tip(error.message)
+    }
+  },
+  switchTab(event) {
+    const tab = event.currentTarget.dataset.id
+    this.setData({ tab })
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+    if (tab === 'me' || tab === 'pass') this.refreshAccount()
+  },
+  go(event) {
+    const { mode, id } = event.currentTarget.dataset
+    if (mode === 'passTab') {
+      this.setData({ tab: 'pass' })
+      wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+      this.refreshAccount()
+    } else m.open(mode, id ? { id } : {})
+  },
+  filter(event) {
+    m.open('catalog', { category: event.currentTarget.dataset.id || '' })
+  },
+  orders(event) {
+    m.open('orders', { status: event.currentTarget.dataset.id || '' })
+  },
+  async checkIn() {
+    try {
+      const previous = this.data.checked
+      await m.account('/check-in', 'POST', {})
+      await this.refreshAccount()
+      m.tip(previous ? '今天已经签到' : '签到成功，获得 10 积分')
+    } catch (error) { m.tip(error.message) }
+  },
+  call() {
+    if (this.data.merchant.phone) wx.makePhoneCall({ phoneNumber: this.data.merchant.phone })
+    else m.open('inquiry')
+  },
+  copyAddress() {
+    const { address } = this.data.merchant
+    if (address) wx.setClipboardData({ data: address })
+    else m.tip('门店地址待配置')
+  },
+  saveContact() {
+    const merchant = this.data.merchant
+    if (!merchant.phone) return m.tip('门店电话待配置')
+    wx.addPhoneContact({ firstName: merchant.contact, organization: merchant.name, mobilePhoneNumber: merchant.phone, addressStreet: merchant.address })
+  },
+  map() {
+    const { latitude, longitude, name, address } = this.data.merchant
+    if (!latitude || !longitude || !Number.isFinite(+latitude) || !Number.isFinite(+longitude)) return this.copyAddress()
+    wx.openLocation({ latitude: +latitude, longitude: +longitude, name, address })
+  },
+  async follow() {
+    try {
+      await m.account('/me', 'PUT', { follow: !this.data.profile.follow })
+      await this.refreshAccount()
+      m.tip(this.data.profile.follow ? '已关注门店' : '已取消关注')
+    } catch (error) { m.tip(error.message) }
+  },
+  onShareAppMessage(event) {
+    const tab = event.target && event.target.dataset.tab || this.data.tab
+    return { title: this.data.merchant.name + (tab === 'card' ? ' · 门店名片' : ' · 当季鲜果'), path: '/pages/home/index?tab=' + tab }
+  },
+  async onPullDownRefresh() {
+    await Promise.all([this.load(), this.refreshAccount()])
+    wx.stopPullDownRefresh()
+  }
+})

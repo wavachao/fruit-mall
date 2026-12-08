@@ -1,0 +1,10 @@
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20rpx; }
+.product { border-radius:24rpx; background:#fffdf7; overflow:hidden; min-width:0; }
+.photo { display:block; width:100%; height:300rpx; background:#e9ecdb; }
+.details { padding:18rpx 20rpx 20rpx; }
+.origin { display:block; font-size:21rpx; color:#656d55; margin-bottom:5rpx; }
+.name { display:block; font-size:29rpx; font-weight:650; color:#233b2e; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bottom { display:flex; justify-content:space-between; align-items:center; margin-top:12rpx; }
+.price { color:#9d4129; font-size:30rpx; font-weight:700; font-variant-numeric:tabular-nums; }
+.from { color:#696d62; font-size:19rpx; font-weight:400; }
+.plus { border-radius:50%; width:44rpx; height:44rpx; line-height:44rpx; text-align:center; background:#e9eedc; color:#244431; font-size:29rpx; }

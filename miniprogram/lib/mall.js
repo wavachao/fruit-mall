@@ -1,0 +1,135 @@
+const config = require('../config')
+const tokenKey = 'fruitmall.session'
+let signingIn
+
+function raw(path, method, data, token) {
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url: config.baseURL + path,
+      method,
+      data,
+      timeout: 8000,
+      header: token ? { Authorization: 'Bearer ' + token } : {},
+      success(response) {
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          resolve(response.data)
+        } else {
+          const error = new Error(response.data && response.data.error || '请求暂时失败')
+          error.status = response.statusCode
+          reject(error)
+        }
+      },
+      fail() {
+        reject(new Error('无法连接商城服务，请稍后重试'))
+      }
+    })
+  })
+}
+
+function loginCode() {
+  if (config.demo) return Promise.resolve('local-demo')
+  return new Promise((resolve, reject) => {
+    wx.login({
+      success(result) {
+        if (result.code) resolve(result.code)
+        else reject(new Error('微信登录失败'))
+      },
+      fail() { reject(new Error('微信登录失败')) }
+    })
+  })
+}
+
+function session() {
+  const token = wx.getStorageSync(tokenKey)
+  if (token) return Promise.resolve(token)
+  if (!signingIn) {
+    signingIn = loginCode().then(code => raw('/session', 'POST', { code })).then(result => {
+      wx.setStorageSync(tokenKey, result.token)
+      return result.token
+    }).finally(() => { signingIn = null })
+  }
+  return signingIn
+}
+
+async function request(path, method = 'GET', data, privateRoute = false) {
+  if (!privateRoute) return raw(path, method, data)
+  const token = await session()
+  try {
+    return await raw(path, method, data, token)
+  } catch (error) {
+    if (error.status !== 401) throw error
+    if (wx.getStorageSync(tokenKey) === token) wx.removeStorageSync(tokenKey)
+    return raw(path, method, data, await session())
+  }
+}
+
+function account(path, method, data) {
+  return request(path, method, data, true)
+}
+
+function money(cents) {
+  return (Number(cents || 0) / 100).toFixed(2)
+}
+
+function date(value) {
+  return value ? String(value).slice(0, 10) : ''
+}
+
+function today() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+}
+
+function picture(name) {
+  return '/assets/' + (name || 'gift') + '.jpg'
+}
+
+function presentation(product) {
+  return { ...product, photo: picture(product.image), shownPrice: money(product.price) }
+}
+
+function bindLine(line) {
+  return { ...line, photo: picture(line.image), shownPrice: money(line.price), lineTotal: money(line.price * line.qty) }
+}
+
+const statuses = {
+  unpaid: '待付款', paid: '待发货', shipped: '待收货', completed: '已完成',
+  cancelled: '已取消', refunding: '售后审核中', refunded: '已退款'
+}
+
+function bindOrder(order) {
+  return {
+    ...order, items: order.items.map(bindLine), label: statuses[order.status],
+    number: order.id.slice(-12).toUpperCase(), day: date(order.createdAt),
+    totalText: money(order.total), subtotalText: money(order.subtotal), discountText: money(order.discount),
+    freightText: money(order.freight), passText: money(order.passUsed)
+  }
+}
+
+function route(mode, params = {}) {
+  const query = Object.keys(params).map(key => '&' + key + '=' + encodeURIComponent(params[key])).join('')
+  return '/pages/view/index?mode=' + mode + query
+}
+
+function open(mode, params) {
+  wx.navigateTo({ url: route(mode, params) })
+}
+
+function tip(title) {
+  wx.showToast({ title, icon: 'none', duration: 2300 })
+}
+
+function confirm(title, content, editable = false) {
+  return new Promise(resolve => {
+    wx.showModal({
+      title, content, editable,
+      placeholderText: editable ? content : '',
+      success: result => resolve(result.confirm ? (editable ? result.content : true) : false),
+      fail: () => resolve(false)
+    })
+  })
+}
+
+module.exports = {
+  request, account, config, money, date, today, picture, presentation,
+  bindLine, bindOrder, route, open, tip, confirm
+}
