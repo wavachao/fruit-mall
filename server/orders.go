@@ -19,14 +19,15 @@ const (
 )
 
 type orderRequest struct {
-	RequestID string      `json:"requestId"`
-	Kind      string      `json:"kind"`
-	FromCart  bool        `json:"fromCart"`
-	Items     []cartEntry `json:"items"`
-	AddressID string      `json:"addressId"`
-	CouponID  string      `json:"couponId"`
-	UsePass   bool        `json:"usePass"`
-	Note      string      `json:"note"`
+	RequestID  string      `json:"requestId"`
+	Kind       string      `json:"kind"`
+	CampaignID string      `json:"campaignId,omitempty"`
+	FromCart   bool        `json:"fromCart"`
+	Items      []cartEntry `json:"items"`
+	AddressID  string      `json:"addressId"`
+	CouponID   string      `json:"couponId"`
+	UsePass    bool        `json:"usePass"`
+	Note       string      `json:"note"`
 }
 
 func quoteOrder(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
@@ -38,7 +39,7 @@ func quoteOrder(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, 
 }
 
 func calculate(u *user, d *data, req orderRequest) (*order, error) {
-	o := &order{Kind: req.Kind, Status: unpaid, Note: strings.TrimSpace(req.Note), Items: []orderLine{}}
+	o := &order{Kind: req.Kind, CampaignID: req.CampaignID, Status: unpaid, Note: strings.TrimSpace(req.Note), Items: []orderLine{}}
 	if !bounded(o.Note, 0, 200) {
 		return nil, invalid("订单备注最多 200 字")
 	}
@@ -58,21 +59,33 @@ func calculate(u *user, d *data, req orderRequest) (*order, error) {
 	if req.Kind != "goods" || len(req.Items) < 1 || len(req.Items) > 50 {
 		return nil, invalid("请选择有效的商品")
 	}
+	var promo *campaign
+	if req.CampaignID != "" {
+		c, ok := d.findCampaign(req.CampaignID)
+		if !ok || !c.Active {
+			return nil, conflict("活动已结束或不存在")
+		}
+		promo = &c
+	}
 	seen := map[string]bool{}
 	for _, line := range req.Items {
 		if line.Qty < 1 || line.Qty > 99 || seen[line.SKU] {
 			return nil, invalid("商品规格或数量有误")
 		}
 		seen[line.SKU] = true
-		p, sku, ok := findSKU(line.SKU)
-		if !ok || d.Stock[line.SKU] < line.Qty {
-			return nil, conflict("商品库存不足，请调整数量")
+		p, sku, ok := d.findSKU(line.SKU)
+		if !ok || !p.OnSale || d.Stock[line.SKU] < line.Qty {
+			return nil, conflict("商品库存不足或已下架，请调整数量")
 		}
 		if req.FromCart && !slices.ContainsFunc(u.Cart, func(c cartEntry) bool { return c.SKU == line.SKU && c.Qty == line.Qty }) {
 			return nil, conflict("购物车已更新，请返回后重新选择")
 		}
-		o.Items = append(o.Items, orderLine{line, p.Name, sku.Label, p.Image, sku.Price})
-		o.Subtotal += sku.Price * line.Qty
+		unitPrice := sku.Price
+		if promo != nil && promo.SKUID == sku.ID && promo.Price > 0 && promo.Price < unitPrice {
+			unitPrice = promo.Price
+		}
+		o.Items = append(o.Items, orderLine{line, p.Name, sku.Label, p.Image, unitPrice})
+		o.Subtotal += unitPrice * line.Qty
 	}
 	if req.AddressID != "" {
 		i := slices.IndexFunc(u.Addresses, func(a address) bool { return a.ID == req.AddressID })
@@ -240,6 +253,9 @@ func restore(u *user, d *data, o *order) {
 	}
 	for _, line := range o.Items {
 		d.Stock[line.SKU] += line.Qty
+	}
+	if u == nil {
+		return
 	}
 	for i := range u.Coupons {
 		if u.Coupons[i].ID == o.CouponID {

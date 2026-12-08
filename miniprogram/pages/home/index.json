@@ -1,1 +1,9 @@
-{"enablePullDownRefresh":true,"usingComponents":{"product-grid":"/components/product-grid/index"}}
+{
+  "enablePullDownRefresh": true,
+  "navigationBarBackgroundColor": "#d3efb6",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f5f7f3",
+  "usingComponents": {
+    "product-grid": "/components/product-grid/index"
+  }
+}

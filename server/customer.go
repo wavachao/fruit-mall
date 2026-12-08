@@ -30,18 +30,18 @@ func profile(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any, err
 	return u, nil
 }
 
-func history(u *user, _ *data, _ http.ResponseWriter, r *http.Request) (any, error) {
+func history(u *user, d *data, _ http.ResponseWriter, r *http.Request) (any, error) {
 	key := r.PathValue("id")
-	if _, ok := findProduct(key); !ok {
+	if _, ok := d.findProduct(key); !ok {
 		return nil, missing("商品不存在")
 	}
 	u.History = remember(u.History, key)
 	return u.History, nil
 }
 
-func favorite(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any, error) {
+func favorite(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
 	key := r.PathValue("id")
-	if _, ok := findProduct(key); !ok {
+	if _, ok := d.findProduct(key); !ok {
 		return nil, missing("商品不存在")
 	}
 	var req struct{ Selected bool }
@@ -74,13 +74,7 @@ type reward struct {
 	Points int `json:"points"`
 }
 
-var rewards = []reward{
-	{coupon{ID: "welcome", Title: "新人礼券", Amount: 500, Minimum: 5900}, 0},
-	{coupon{ID: "points", Title: "积分兑换券", Amount: 1000, Minimum: 9900}, 30},
-	{coupon{ID: "member", Title: "会员礼券", Amount: 1500, Minimum: 12900}, 50},
-}
-
-func claimCoupon(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any, error) {
+func claimCoupon(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct{ ID string }
 	if err := input(w, r, &req); err != nil {
 		return nil, err
@@ -90,7 +84,7 @@ func claimCoupon(u *user, _ *data, w http.ResponseWriter, r *http.Request) (any,
 			return u, nil
 		}
 	}
-	for _, available := range rewards {
+	for _, available := range d.Rewards {
 		if available.ID == req.ID {
 			if u.Points < available.Points {
 				return nil, conflict("当前积分不足")
@@ -159,8 +153,8 @@ func listCart(u *user, d *data, _ http.ResponseWriter, _ *http.Request) (any, er
 func cartLines(u *user, d *data) []cartLine {
 	result := make([]cartLine, 0, len(u.Cart))
 	for _, line := range u.Cart {
-		p, sku, ok := findSKU(line.SKU)
-		if ok {
+		p, sku, ok := d.findSKU(line.SKU)
+		if ok && p.OnSale {
 			result = append(result, cartLine{orderLine{line, p.Name, sku.Label, p.Image, sku.Price}, d.Stock[sku.ID]})
 		}
 	}
@@ -169,8 +163,9 @@ func cartLines(u *user, d *data) []cartLine {
 
 func editCart(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
 	key := r.PathValue("id")
-	if _, _, ok := findSKU(key); !ok {
-		return nil, missing("规格不存在")
+	p, _, ok := d.findSKU(key)
+	if !ok || !p.OnSale {
+		return nil, missing("规格不存在或商品已下架")
 	}
 	var req struct {
 		Qty   *int
@@ -210,7 +205,7 @@ func editCart(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, er
 }
 
 func saveInquiry(u *user, d *data, w http.ResponseWriter, r *http.Request) (any, error) {
-	req, err := readInquiry(w, r)
+	req, err := readInquiry(d, w, r)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +213,7 @@ func saveInquiry(u *user, d *data, w http.ResponseWriter, r *http.Request) (any,
 	return recordInquiry(d, req), nil
 }
 
-func readInquiry(w http.ResponseWriter, r *http.Request) (inquiry, error) {
+func readInquiry(d *data, w http.ResponseWriter, r *http.Request) (inquiry, error) {
 	var req inquiry
 	if err := input(w, r, &req); err != nil {
 		return req, err
@@ -229,7 +224,7 @@ func readInquiry(w http.ResponseWriter, r *http.Request) (inquiry, error) {
 		return req, invalid("请填写称呼、有效手机号及 3–600 字留言")
 	}
 	if req.Product != "" {
-		if _, ok := findProduct(req.Product); !ok {
+		if _, ok := d.findProduct(req.Product); !ok {
 			return req, missing("咨询商品不存在")
 		}
 	}
@@ -238,11 +233,11 @@ func readInquiry(w http.ResponseWriter, r *http.Request) (inquiry, error) {
 }
 
 func (a *api) publicInquiry(w http.ResponseWriter, r *http.Request) (any, error) {
-	req, err := readInquiry(w, r)
-	if err != nil {
-		return nil, err
-	}
 	return a.store.run(true, func(d *data) (any, error) {
+		req, err := readInquiry(d, w, r)
+		if err != nil {
+			return nil, err
+		}
 		now := time.Now()
 		recent, samePhone := 0, 0
 		for i := len(d.Inquiries) - 1; i >= 0; i-- {

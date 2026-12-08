@@ -1,12 +1,11 @@
 const m = require('../../lib/mall')
 
 const titles = {
-  catalog: '选购商品', product: '商品详情', cart: '购物车', checkout: '确认订单', orders: '我的订单',
+  catalog: '分类选购', product: '商品详情', cart: '购物车', checkout: '确认订单', orders: '我的订单',
   order: '订单详情', addresses: '收货地址', address: '编辑收货地址', favorites: '我的收藏',
-  history: '浏览足迹', follow: '我的关注', pass: '卡券详情', checkin: '每日签到', points: '积分商城',
+  history: '浏览足迹', follow: '我的关注', pass: '特权卡详情', checkin: '每日签到', points: '积分商城',
   coupons: '领券中心', wallet: '我的券包', settings: '设置', inquiry: '在线留言', draw: '幸运大转盘',
-  prizes: '中奖记录', group: '拼团活动', bargain: '我的砍价', flash: '限时抢购',
-  contest: '分享大赛', stored: '联盟储值卡', creator: '创客', earn: '赚购物券'
+  prizes: '中奖记录', group: '超值拼团', flash: '限时抢购', merchant: '商家工作台'
 }
 const states = [
   { id: '', name: '全部' }, { id: 'unpaid', name: '待付款' }, { id: 'paid', name: '待发货' },
@@ -15,44 +14,55 @@ const states = [
 const sorting = [
   { id: '', name: '综合' }, { id: 'sales', name: '销量' }, { id: 'price', name: '价格' }
 ]
-const modes = {
-  group: ['拼团活动', '我的拼团', '我的推广'], bargain: ['砍价活动', '我的砍价'],
-  flash: ['限时抢购', '我的推广'], contest: ['进行中', '未开始', '已结束'],
-  stored: [], draw: ['进行中', '即将开始', '已结束']
-}
-const info = {
-  group: '暂无开放的拼团商品', bargain: '暂无可参与的砍价活动', flash: '暂无限时抢购活动',
-  contest: '暂无分享大赛', stored: '暂无可用的商家储值卡', creator: '暂无开放的创客活动', earn: '暂无赚券任务'
-}
+const drawSlots = [
+  { title: '10 积分', sub: '每日幸运奖' }, { title: '满59减5', sub: '新人礼券' },
+  { title: '20 积分', sub: '果粉福利' }, { title: '满99减10', sub: '鲜果满减' },
+  { title: '30 积分', sub: '超级好运' }, { title: '特权体验', sub: '会员专享' }
+]
+const photoPresets = [
+  { id: 'strawberry', name: '草莓' }, { id: 'grape', name: '青提' }, { id: 'orange', name: '脐橙' },
+  { id: 'blueberry', name: '蓝莓' }, { id: 'apple', name: '苹果' }, { id: 'mango', name: '芒果' },
+  { id: 'mushroom', name: '香菇' }, { id: 'date', name: '红枣' }, { id: 'chili', name: '剁椒' },
+  { id: 'bacon', name: '腊肉' }, { id: 'gift', name: '礼盒' }
+]
 const draftKey = 'fruitmall.checkout'
 const blankAddress = { name: '', phone: '', region: '', detail: '', default: false }
+const blankProdForm = { name: '', category: 'fruit', origin: '', tag: '当季直发', label: '500g', price: '29.90', origPrice: '39.90', stock: '50', image: 'strawberry', description: '' }
 const catalogModes = ['catalog', 'product', 'inquiry']
 
 Page({
   data: {
-    titles, sorting: m.config.catalogOnly ? [] : sorting, states, mode: '', options: {}, busy: true, sending: false, error: '',
-    items: [], categories: [], query: '', category: '', sort: '', filterOpen: false, inStock: false,
-    status: '', selected: {}, activityTab: 0, activityTabs: [], detailTab: 'details',
+    titles, sorting: m.config.catalogOnly ? [] : sorting, states, drawSlots, photoPresets,
+    mode: '', options: {}, busy: true, sending: false, error: '',
+    items: [], categories: [], query: '', category: '', sort: '', selfOnly: false, inStock: false,
+    status: '', selected: {}, detailTab: 'details', cartCount: 0,
     profile: {}, address: blankAddress, addressList: [], selectedAddress: {}, qty: 1, specs: [],
-    sheet: '', form: {}, selectedTotal: '0.00', note: '', kind: 'goods', usePass: false,
-    demo: m.config.demo, catalogOnly: m.config.catalogOnly
+    sheet: '', form: {}, selectedTotal: '0.00', freeShipGap: '99.00', freeShipReady: false,
+    note: '', kind: 'goods', usePass: false, demo: m.config.demo, catalogOnly: m.config.catalogOnly,
+    campaigns: [], groups: [],
+    // Merchant workbench state
+    merchantAuthed: false, adminKeyInput: '', merchantTab: 'products', merchantStats: {},
+    merchantProducts: [], merchantOrders: [], merchantStore: {}, prodEditorOpen: false,
+    editingProdId: '', prodForm: { ...blankProdForm }, catIndex: 0
   },
 
   onLoad(options) {
     const allowed = titles[options.mode] && (!m.config.catalogOnly || catalogModes.includes(options.mode))
     const mode = allowed ? options.mode : 'catalog'
     if (mode === 'checkout') {
-      const draft = options.pass ? { kind: 'pass', items: [] }
-        : options.sku ? { kind: 'goods', items: [{ sku: options.sku, qty: Number(options.qty) }] }
+      const draft = options.pass
+        ? { kind: 'pass', items: [] }
+        : options.sku
+          ? { kind: 'goods', campaignId: options.campaign || '', items: [{ sku: options.sku, qty: Number(options.qty || 1) }] }
           : (wx.getStorageSync(draftKey) || { kind: 'goods', items: [] })
       this.draft = draft
       this.requestID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
     }
     this.setData({
       mode, options, category: options.category || '', status: options.status || '',
-      activityTabs: modes[mode] || [], activityText: info[mode] || '',
       editing: !!options.id, choose: options.choose === '1', business: options.id === 'business',
-      kind: this.draft ? this.draft.kind : 'goods'
+      kind: this.draft ? this.draft.kind : 'goods',
+      adminKeyInput: m.getAdminKey() || (m.config.demo ? 'admin123' : '')
     })
     wx.setNavigationBarTitle({ title: titles[mode] })
   },
@@ -63,38 +73,44 @@ Page({
     const { mode, options } = this.data
     const revision = (this.loadRevision || 0) + 1
     this.loadRevision = revision
-    const show = data => {
-      if (this.loadRevision === revision) this.setData(data)
-    }
+    const show = data => { if (this.loadRevision === revision) this.setData(data) }
     show({ busy: true, error: '' })
     try {
       switch (mode) {
         case 'catalog': {
-          const { category, query, sort, inStock } = this.data
-          const [products, categories] = await Promise.all([
-            m.request('/products?category=' + encodeURIComponent(category) + '&q=' + encodeURIComponent(query) + '&sort=' + sort + '&stock=' + (inStock ? '1' : '0')),
-            m.request('/categories')
-          ])
-          show({ items: products.map(m.presentation), categories: [{ id: '', name: '全部' }, ...categories] })
+          const { category, query, sort, inStock, selfOnly } = this.data
+          const url = '/products?category=' + encodeURIComponent(category) +
+            '&q=' + encodeURIComponent(query) + '&sort=' + sort +
+            '&stock=' + (inStock ? '1' : '0') + '&self=' + (selfOnly ? '1' : '0')
+          const [products, categories] = await Promise.all([m.request(url), m.request('/categories')])
+          show({
+            items: products.map(m.presentation),
+            categories: [{ id: '', name: '全部商品' }, ...categories]
+          })
           break
         }
         case 'product': {
           const p = m.presentation(await m.request('/products/' + options.id))
-          const specs = p.skus.map(s => ({ ...s, shownPrice: m.money(s.price) }))
+          const specs = (p.skus || []).map(s => ({
+            ...s,
+            shownPrice: m.money(s.price),
+            origText: s.originalPrice && s.originalPrice > s.price ? m.money(s.originalPrice) : ''
+          }))
           const sku = specs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || specs.find(s => s.stock > 0) || specs[0]
-          show({ product: p, specs, sku, qty: Math.max(1, Math.min(this.data.qty, sku.stock)) })
+          show({ product: p, specs, sku, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)) })
           wx.setNavigationBarTitle({ title: p.name })
           if (m.config.catalogOnly) break
           try {
             const profile = await m.account('/me')
-            show({ favorite: (profile.favorites || []).includes(p.id) })
+            show({
+              favorite: (profile.favorites || []).includes(p.id),
+              cartCount: (profile.cart || []).reduce((n, l) => n + l.qty, 0)
+            })
             if (!this.recorded) {
               this.recorded = true
               await m.account('/history/' + p.id, 'PUT', {})
             }
-          } catch (error) {
-            this.recorded = false
-          }
+          } catch { this.recorded = false }
           break
         }
         case 'cart': {
@@ -145,6 +161,7 @@ Page({
         case 'wallet':
         case 'prizes':
         case 'settings':
+        case 'draw':
           show({ profile: this.bindProfile(await m.account('/me')) })
           break
         case 'points':
@@ -168,12 +185,48 @@ Page({
           show({ profile, store })
           break
         }
-        case 'draw':
-          show({ profile: this.bindProfile(await m.account('/me')) })
+        case 'flash': {
+          const campaigns = await m.request('/campaigns?kind=flash')
+          show({
+            campaigns: (campaigns || []).map(c => ({
+              ...c, photo: m.picture(c.image), priceText: m.money(c.price), origText: m.money(c.originalPrice),
+              savedText: m.money(Math.max(0, c.originalPrice - c.price))
+            }))
+          })
           break
+        }
+        case 'group': {
+          const [campaigns, groups] = await Promise.all([m.request('/campaigns?kind=group'), m.request('/groups')])
+          show({
+            campaigns: (campaigns || []).map(c => ({
+              ...c, photo: m.picture(c.image), priceText: m.money(c.price), origText: m.money(c.originalPrice)
+            })),
+            groups: (groups || []).map(g => ({
+              ...g, photo: m.picture(g.image), priceText: m.money(g.price),
+              remaining: Math.max(0, g.targetSize - (g.members || []).length)
+            }))
+          })
+          break
+        }
         case 'inquiry':
-          if (options.product) show({ inquiryProduct: await m.request('/products/' + encodeURIComponent(options.product)) })
+          if (options.product) {
+            const p = await m.request('/products/' + encodeURIComponent(options.product))
+            show({ inquiryProduct: { ...p, photo: m.picture(p.image) } })
+          }
           break
+        case 'merchant': {
+          if (m.getAdminKey()) {
+            try {
+              await this.loadMerchantData(show)
+            } catch {
+              m.setAdminKey('')
+              show({ merchantAuthed: false })
+            }
+          } else {
+            show({ merchantAuthed: false })
+          }
+          break
+        }
       }
     } catch (error) {
       show({ error: error.message })
@@ -182,12 +235,26 @@ Page({
     }
   },
 
+  async loadMerchantData(show) {
+    const [stats, products, orders, store, categories] = await Promise.all([
+      m.admin('/stats'), m.admin('/products'), m.admin('/orders'), m.admin('/store'), m.admin('/categories')
+    ])
+    show({
+      merchantAuthed: true,
+      merchantStats: { ...stats, revenueText: m.money(stats.revenue) },
+      merchantProducts: products.map(m.presentation),
+      merchantOrders: orders.map(m.bindOrder),
+      merchantStore: store,
+      categories
+    })
+  },
+
   bindProfile(profile) {
     const pass = profile.pass
     return {
       ...profile, checked: profile.checkIn === m.today(),
       coupons: (profile.coupons || []).map(c => ({ ...c, amountText: m.money(c.amount), minimumText: m.money(c.minimum) })),
-      prizes: (profile.prizes || []).map(p => ({ ...p, day: m.date(p.date) })),
+      prizes: (profile.prizes || []).map(p => ({ ...p, day: p.day || m.date(p.date) })),
       pass: pass && { ...pass, balanceText: m.money(pass.balance), day: m.date(pass.expiresAt), active: new Date(pass.expiresAt) > new Date() }
     }
   },
@@ -201,6 +268,8 @@ Page({
   search() { this.load() },
   clear() { this.setData({ query: '' }); this.load() },
   chooseCategory(event) { this.setData({ category: event.currentTarget.dataset.id }); this.load() },
+  toggleSelf() { this.setData({ selfOnly: !this.data.selfOnly }); this.load() },
+  toggleStock() { this.setData({ inStock: !this.data.inStock }); this.load() },
   orderTab(event) { this.setData({ status: event.currentTarget.dataset.id }); this.load() },
   changeSort(event) {
     let id = event.currentTarget.dataset.id
@@ -208,10 +277,16 @@ Page({
     this.setData({ sort: id })
     this.load()
   },
-  toggleFilter() { this.setData({ filterOpen: !this.data.filterOpen }) },
-  filterStock(event) { this.setData({ inStock: event.detail.value }); this.load() },
-  activityTab(event) { this.setData({ activityTab: Number(event.currentTarget.dataset.index) }) },
   detailTab(event) { this.setData({ detailTab: event.currentTarget.dataset.id }) },
+
+  async quickAddCatalog(event) {
+    const { sku, name } = event.currentTarget.dataset
+    if (!sku) return
+    this.submit(async () => {
+      await m.account('/cart/' + sku, 'PUT', { delta: 1 })
+      m.tip('已加入购物车：' + (name || ''))
+    })
+  },
 
   zoom() {
     const photo = this.data.product.photo
@@ -240,24 +315,51 @@ Page({
   },
   confirmSKU() {
     const { sku, qty, sheet } = this.data
-    if (!sku.stock) return m.tip('当前规格已售罄')
+    if (!sku || !sku.stock) return m.tip('当前规格已售罄')
     if (sheet === 'buy') {
       this.setData({ sheet: '' })
       return m.open('checkout', { sku: sku.id, qty })
     }
     this.submit(async () => {
-      await m.account('/cart/' + sku.id, 'PUT', { delta: qty })
-      this.setData({ sheet: '' })
+      const lines = await m.account('/cart/' + sku.id, 'PUT', { delta: qty })
+      this.setData({ sheet: '', cartCount: (lines || []).reduce((n, l) => n + l.qty, 0) })
       m.tip('已加入购物车')
     })
   },
   buyPass() { m.open('checkout', { pass: '1' }) },
 
+  buyCampaign(event) {
+    const { sku, campaign } = event.currentTarget.dataset
+    m.open('checkout', { sku, qty: 1, campaign })
+  },
+  async startGroup(event) {
+    const { id, sku } = event.currentTarget.dataset
+    this.submit(async () => {
+      await m.account('/groups', 'POST', { campaignId: id })
+      m.tip('开团成功，去锁定团购价')
+      m.open('checkout', { sku, qty: 1, campaign: id })
+    })
+  },
+  async joinGroup(event) {
+    const { id, sku, campaign } = event.currentTarget.dataset
+    this.submit(async () => {
+      const g = await m.account('/groups', 'POST', { groupId: id })
+      m.tip(g.status === 'completed' ? '拼团已成团！' : '参团成功')
+      m.open('checkout', { sku, qty: 1, campaign })
+    })
+  },
+
   cartState(items, selected) {
     const active = items.filter(item => selected[item.sku])
+    const totalCents = active.reduce((sum, item) => sum + item.price * item.qty, 0)
+    const gap = Math.max(0, 9900 - totalCents)
     return {
-      items, selected, allSelected: !!items.length && active.length === items.length,
-      selectedCount: active.length, selectedTotal: m.money(active.reduce((sum, item) => sum + item.price * item.qty, 0))
+      items, selected,
+      allSelected: !!items.length && active.length === items.length,
+      selectedCount: active.length,
+      selectedTotal: m.money(totalCents),
+      freeShipReady: totalCents >= 9900,
+      freeShipGap: m.money(gap)
     }
   },
   toggleLine(event) {
@@ -290,8 +392,11 @@ Page({
 
   orderRequest() {
     return {
-      requestId: this.requestID, ...this.draft, addressId: this.data.selectedAddress.id || '',
-      couponId: this.data.couponId || '', usePass: this.data.usePass, note: this.data.note
+      requestId: this.requestID, ...this.draft,
+      addressId: this.data.selectedAddress.id || '',
+      couponId: this.data.couponId || '',
+      usePass: this.data.usePass,
+      note: this.data.note
     }
   },
   async requote() {
@@ -388,7 +493,7 @@ Page({
     }
     if (action === 'cancel' && !await m.confirm('取消订单', '确定取消这笔订单？')) return
     if (action === 'receive' && !await m.confirm('确认收货', '请确认您已收到商品。')) return
-    if (action === 'pay' && this.data.demo && !await m.confirm('模拟支付', '本次演示不会产生实际扣款。')) return
+    if (action === 'pay' && this.data.demo && !await m.confirm('模拟微信支付', '当前为演示环境，确认后立即完成模拟付款。')) return
     this.submit(async () => {
       const order = await m.account('/orders/' + this.data.order.id + '/' + action, 'POST', body)
       this.setData({ order: m.bindOrder(order) })
@@ -400,7 +505,7 @@ Page({
     this.submit(async () => {
       const profile = await m.account('/check-in', 'POST', {})
       this.setData({ profile: this.bindProfile(profile) })
-      m.tip('已签到')
+      m.tip('签到成功 +10 积分')
     })
   },
   claimCoupon(event) {
@@ -415,7 +520,7 @@ Page({
     this.submit(async () => {
       const prize = await m.account('/draw', 'POST', {})
       await this.load()
-      await m.confirm('抽奖结果', prize.title)
+      await m.confirm('恭喜中奖', prize.title)
     })
   },
   async editNickname() {
@@ -448,6 +553,123 @@ Page({
     })
   },
   productInquiry() { m.open('inquiry', { product: this.data.product.id }) },
+
+  // --- MERCHANT WORKBENCH ACTIONS ---
+  adminKeyInput(event) { this.setData({ adminKeyInput: event.detail.value }) },
+  merchantLogin() {
+    const key = String(this.data.adminKeyInput || '').trim()
+    if (!key) return m.tip('请输入商家密钥')
+    this.submit(async () => {
+      await m.request('/admin/login', 'POST', { key })
+      m.setAdminKey(key)
+      await this.load()
+      m.tip('已进入商家工作台')
+    })
+  },
+  merchantLogout() {
+    m.setAdminKey('')
+    this.setData({ merchantAuthed: false })
+  },
+  switchMerchantTab(event) { this.setData({ merchantTab: event.currentTarget.dataset.id }) },
+  openProdEditor(event) {
+    const id = event.currentTarget.dataset.id || ''
+    const existing = id ? this.data.merchantProducts.find(p => p.id === id) : null
+    const firstSku = existing && existing.skus && existing.skus[0]
+    const catIdx = existing ? Math.max(0, this.data.categories.findIndex(c => c.id === existing.category)) : 0
+    this.setData({
+      prodEditorOpen: true,
+      editingProdId: id,
+      catIndex: catIdx,
+      prodForm: existing ? {
+        name: existing.name,
+        category: existing.category,
+        origin: existing.origin || '',
+        tag: existing.tag || '',
+        label: firstSku ? firstSku.label : '500g',
+        price: firstSku ? m.money(firstSku.price) : m.money(existing.price),
+        origPrice: firstSku && firstSku.originalPrice ? m.money(firstSku.originalPrice) : '',
+        stock: String(firstSku ? firstSku.stock : 50),
+        image: existing.image || 'strawberry',
+        description: existing.description || ''
+      } : { ...blankProdForm }
+    })
+  },
+  closeProdEditor() { this.setData({ prodEditorOpen: false }) },
+  prodFormInput(event) {
+    this.setData({ prodForm: { ...this.data.prodForm, [event.currentTarget.dataset.id]: event.detail.value } })
+  },
+  pickProdCat(event) {
+    const idx = Number(event.detail.value)
+    const cat = this.data.categories[idx]
+    if (cat) this.setData({ catIndex: idx, 'prodForm.category': cat.id })
+  },
+  pickProdPhoto(event) {
+    this.setData({ 'prodForm.image': event.currentTarget.dataset.id })
+  },
+  saveMerchantProduct() {
+    const f = this.data.prodForm
+    const price = Math.round(Number(f.price || 0) * 100)
+    const origPrice = Math.round(Number(f.origPrice || 0) * 100)
+    const stock = parseInt(f.stock || '0', 10)
+    const existing = this.data.editingProdId ? this.data.merchantProducts.find(p => p.id === this.data.editingProdId) : null
+    const skus = existing && existing.skus && existing.skus.length > 1
+      ? existing.skus.map((s, idx) => idx === 0 ? { ...s, label: f.label, price, originalPrice: origPrice, stock } : s)
+      : [{ id: existing && existing.skus && existing.skus[0] ? existing.skus[0].id : '', label: f.label || '标准装', price, originalPrice: origPrice, stock }]
+    this.submit(async () => {
+      const payload = {
+        name: f.name, category: f.category || 'fruit', origin: f.origin, tag: f.tag,
+        image: f.image || 'strawberry', description: f.description,
+        onSale: existing ? existing.onSale : true, selfOperated: true, featured: true, skus
+      }
+      if (this.data.editingProdId) await m.admin('/products/' + this.data.editingProdId, 'PUT', payload)
+      else await m.admin('/products', 'POST', payload)
+      this.setData({ prodEditorOpen: false })
+      await this.load()
+      m.tip(this.data.editingProdId ? '商品价格与库存已更新' : '新商品已上架')
+    })
+  },
+  toggleMerchantSale(event) {
+    const id = event.currentTarget.dataset.id
+    const p = this.data.merchantProducts.find(x => x.id === id)
+    if (!p) return
+    this.submit(async () => {
+      await m.admin('/products/' + id, 'PUT', {
+        name: p.name, category: p.category, origin: p.origin, tag: p.tag, image: p.image,
+        description: p.description, onSale: !p.onSale, selfOperated: p.selfOperated, featured: p.featured, skus: p.skus
+      })
+      await this.load()
+      m.tip(p.onSale ? '已下架' : '已上架')
+    })
+  },
+  async merchantShip(event) {
+    const id = event.currentTarget.dataset.id
+    const tracking = await m.confirm('订单发货', '请输入物流单号（如：顺丰 SF123456）', true)
+    if (!tracking) return
+    this.submit(async () => {
+      await m.admin('/orders/' + id + '/ship', 'POST', { tracking })
+      await this.load()
+      m.tip('已发货')
+    })
+  },
+  merchantRefundAction(event) {
+    const { id, act } = event.currentTarget.dataset
+    this.submit(async () => {
+      await m.admin('/orders/' + id + '/' + act, 'POST', {})
+      await this.load()
+      m.tip('售后已处理')
+    })
+  },
+  storeFormInput(event) {
+    this.setData({ merchantStore: { ...this.data.merchantStore, [event.currentTarget.dataset.id]: event.detail.value } })
+  },
+  saveMerchantStore() {
+    this.submit(async () => {
+      await m.admin('/store', 'PUT', this.data.merchantStore)
+      await this.load()
+      m.tip('店铺配置已保存')
+    })
+  },
+
   async submit(task) {
     if (this.data.sending) return
     this.setData({ sending: true })
@@ -457,8 +679,8 @@ Page({
   },
   onShareAppMessage() {
     if (this.data.mode === 'product' && this.data.product) {
-      return { title: this.data.product.name, path: m.route('product', { id: this.data.product.id }) }
+      return { title: this.data.product.name + ' · ¥' + this.data.product.shownPrice, path: m.route('product', { id: this.data.product.id }) }
     }
-    return { title: (m.config.appName || '鲜果集') + ' · 当季鲜果', path: '/pages/home/index' }
+    return { title: (m.config.appName || '鲜果集') + ' · 当季鲜果直采', path: '/pages/home/index' }
   }
 })

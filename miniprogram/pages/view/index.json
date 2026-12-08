@@ -1,1 +1,8 @@
-{"usingComponents":{"product-grid":"/components/product-grid/index"}}
+{
+  "navigationBarBackgroundColor": "#ffffff",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f5f7f3",
+  "usingComponents": {
+    "product-grid": "/components/product-grid/index"
+  }
+}

@@ -80,23 +80,31 @@ func (a *api) routes() http.Handler {
 		})
 	}
 
+	// Embedded Web Merchant Admin Console & uploaded assets
+	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/admin/", http.StatusFound)
+	})
+	mux.Handle("GET /admin/", adminUIHandler())
+	mux.HandleFunc("GET /api/uploads/{name}", a.serveUpload)
+
+	// Public storefront APIs
 	route("GET /api/health", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
 		return map[string]any{"ok": true, "demo": a.demo, "catalogOnly": a.catalogOnly}, nil
 	})
 	route("POST /api/session", a.signIn)
-	route("GET /api/categories", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
-		if a.catalogOnly {
-			return slices.DeleteFunc(slices.Clone(categories), func(c category) bool { return c.Image == "" }), nil
-		}
-		return categories, nil
-	})
+	route("GET /api/categories", a.listCategories)
 	route("GET /api/products", a.products)
 	route("GET /api/products/{id}", a.product)
 	route("GET /api/store", a.merchant)
-	route("GET /api/coupons", rewardList)
+	route("POST /api/store/like", a.likeStore)
+	route("GET /api/coupons", a.rewardList)
+	route("GET /api/campaigns", a.listCampaigns)
+	route("GET /api/groups", a.listGroups)
 	route("GET /api/benefit", func(_ http.ResponseWriter, _ *http.Request) (any, error) {
 		return privilege, nil
 	})
+
+	// Customer authenticated APIs
 	account("GET /api/me", false, func(u *user, _ *data, _ http.ResponseWriter, _ *http.Request) (any, error) {
 		return u, nil
 	})
@@ -106,6 +114,7 @@ func (a *api) routes() http.Handler {
 	account("POST /api/check-in", true, checkIn)
 	account("POST /api/coupons", true, claimCoupon)
 	account("POST /api/draw", true, a.draw)
+	account("POST /api/groups", true, joinOrCreateGroup)
 	account("PUT /api/addresses/{id}", true, editAddress)
 	account("DELETE /api/addresses/{id}", true, deleteAddress)
 	account("GET /api/cart", false, listCart)
@@ -120,14 +129,35 @@ func (a *api) routes() http.Handler {
 	} else {
 		account("POST /api/inquiries", true, saveInquiry)
 	}
+
+	// Merchant Admin APIs
+	route("POST /api/admin/login", a.staffLogin)
+	route("GET /api/admin/stats", a.staffStats)
+	route("GET /api/admin/products", a.staffProducts)
+	route("POST /api/admin/products", a.staffCreateProduct)
+	route("PUT /api/admin/products/{id}", a.staffUpdateProduct)
+	route("DELETE /api/admin/products/{id}", a.staffDeleteProduct)
+	route("POST /api/admin/upload", a.staffUploadImage)
+	route("GET /api/admin/categories", a.staffCategories)
+	route("POST /api/admin/categories", a.staffSaveCategory)
+	route("DELETE /api/admin/categories/{id}", a.staffDeleteCategory)
+	route("GET /api/admin/store", a.staffStore)
+	route("PUT /api/admin/store", a.staffUpdateStore)
+	route("GET /api/admin/campaigns", a.staffCampaigns)
+	route("POST /api/admin/campaigns", a.staffSaveCampaign)
+	route("DELETE /api/admin/campaigns/{id}", a.staffDeleteCampaign)
+	route("GET /api/admin/coupons", a.staffCoupons)
+	route("POST /api/admin/coupons", a.staffSaveCoupon)
+	route("DELETE /api/admin/coupons/{id}", a.staffDeleteCoupon)
 	route("GET /api/admin/orders", a.staffOrders)
 	route("POST /api/admin/orders/{id}/{action}", a.staffChangeOrder)
 	route("GET /api/admin/inquiries", a.staffInquiries)
+	route("POST /api/admin/inquiries/{id}/resolve", a.staffResolveInquiry)
 	return mux
 }
 
 func input(w http.ResponseWriter, r *http.Request, dst any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil || dec.Decode(new(any)) != io.EOF {
 		return invalid("请求内容无效")
@@ -210,26 +240,50 @@ func (a *api) wechatUser(ctx context.Context, code string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+func (a *api) listCategories(_ http.ResponseWriter, _ *http.Request) (any, error) {
+	return a.store.run(false, func(d *data) (any, error) {
+		cats := sortedCategories(d.Categories)
+		if a.catalogOnly {
+			return slices.DeleteFunc(cats, func(c category) bool { return c.Image == "" }), nil
+		}
+		return cats, nil
+	})
+}
+
+func productSales(d *data) map[string]int {
+	sales := map[string]int{}
+	for _, o := range d.Orders {
+		if o.Status == paid || o.Status == shipped || o.Status == completed {
+			for _, line := range o.Items {
+				sales[line.SKU] += line.Qty
+			}
+		}
+	}
+	return sales
+}
+
 func (a *api) products(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return a.store.run(false, func(d *data) (any, error) {
 		result := make([]product, 0)
 		q := r.URL.Query()
-		sales := map[string]int{}
-		for _, o := range d.Orders {
-			if o.Status == paid || o.Status == shipped || o.Status == completed {
-				for _, line := range o.Items {
-					sales[line.SKU] += line.Qty
-				}
+		sales := productSales(d)
+		for _, p := range d.Products {
+			if !p.OnSale {
+				continue
 			}
-		}
-		for _, p := range catalog {
+			if q.Get("self") == "1" && !p.SelfOperated {
+				continue
+			}
+			if q.Get("featured") == "1" && !p.Featured {
+				continue
+			}
 			if (q.Get("category") == "" || p.Category == q.Get("category")) && matches(p, q.Get("q")) {
 				p = withStock(p, d.Stock)
 				if q.Get("stock") == "1" && !slices.ContainsFunc(p.SKUs, func(s sku) bool { return s.Stock > 0 }) {
 					continue
 				}
-				for _, sku := range p.SKUs {
-					p.Sold += sales[sku.ID]
+				for _, s := range p.SKUs {
+					p.Sold += sales[s.ID]
 				}
 				result = append(result, p)
 			}
@@ -241,18 +295,26 @@ func (a *api) products(_ http.ResponseWriter, r *http.Request) (any, error) {
 			slices.SortStableFunc(result, func(a, b product) int { return a.Price - b.Price })
 		case "price-desc":
 			slices.SortStableFunc(result, func(a, b product) int { return b.Price - a.Price })
+		default:
+			slices.SortStableFunc(result, func(a, b product) int { return a.SortOrder - b.SortOrder })
 		}
 		return result, nil
 	})
 }
 
 func (a *api) product(_ http.ResponseWriter, r *http.Request) (any, error) {
-	p, ok := findProduct(r.PathValue("id"))
-	if !ok {
-		return nil, missing("商品不存在")
-	}
+	key := r.PathValue("id")
 	return a.store.run(false, func(d *data) (any, error) {
-		return withStock(p, d.Stock), nil
+		p, ok := d.findProduct(key)
+		if !ok {
+			return nil, missing("商品不存在")
+		}
+		sales := productSales(d)
+		p = withStock(p, d.Stock)
+		for _, s := range p.SKUs {
+			p.Sold += sales[s.ID]
+		}
+		return p, nil
 	})
 }
 
@@ -264,16 +326,20 @@ func env(key, fallback string) string {
 }
 
 func (a *api) merchant(_ http.ResponseWriter, _ *http.Request) (any, error) {
-	name := env("MALL_STORE_NAME", "鲜果集")
-	return map[string]string{
-		"name":        name,
-		"contact":     env("MALL_CONTACT_NAME", "门店客服"),
-		"address":     os.Getenv("MALL_CONTACT_ADDRESS"),
-		"phone":       os.Getenv("MALL_CONTACT_PHONE"),
-		"latitude":    os.Getenv("MALL_CONTACT_LATITUDE"),
-		"longitude":   os.Getenv("MALL_CONTACT_LONGITUDE"),
-		"description": name + "提供时令水果、南北干货、湖南特产与鲜果礼盒的商品展示和采购咨询。",
-	}, nil
+	return a.store.run(false, func(d *data) (any, error) {
+		st := d.Store
+		if !st.Customized {
+			st = defaultStoreProfile()
+		}
+		return st, nil
+	})
+}
+
+func (a *api) likeStore(_ http.ResponseWriter, _ *http.Request) (any, error) {
+	return a.store.run(true, func(d *data) (any, error) {
+		d.Store.Likes++
+		return map[string]int{"likes": d.Store.Likes}, nil
+	})
 }
 
 func (a *api) staff(r *http.Request) bool {
@@ -303,18 +369,23 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	demo := os.Getenv("MALL_DEMO") == "1"
+	adminKey := strings.TrimSpace(os.Getenv("MALL_ADMIN_KEY"))
+	if adminKey == "" && demo {
+		adminKey = "admin123"
+	}
 	a := &api{
-		store: s, demo: os.Getenv("MALL_DEMO") == "1", appID: os.Getenv("WECHAT_APP_ID"),
+		store: s, demo: demo, appID: os.Getenv("WECHAT_APP_ID"),
 		catalogOnly: os.Getenv("MALL_CATALOG_ONLY") == "1",
-		secret:      os.Getenv("WECHAT_APP_SECRET"), adminKey: os.Getenv("MALL_ADMIN_KEY"),
+		secret:      os.Getenv("WECHAT_APP_SECRET"), adminKey: adminKey,
 		client: &http.Client{Timeout: 6 * time.Second},
 	}
 	httpServer := &http.Server{
 		Addr: env("MALL_LISTEN", "127.0.0.1:8787"), Handler: a.routes(),
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
+		WriteTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second,
 	}
-	log.Printf("鲜果集 API http://%s (demo=%t)", httpServer.Addr, a.demo)
+	log.Printf("鲜果集 API http://%s (demo=%t, admin=%t) | 商家后台: http://%s/admin/", httpServer.Addr, a.demo, a.adminKey != "", httpServer.Addr)
 	if err := httpServer.ListenAndServe(); err != nil {
 		log.Fatal(fmt.Errorf("serve: %w", err))
 	}

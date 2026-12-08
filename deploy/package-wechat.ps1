@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [ValidatePattern('^wx[a-f0-9]{16}$')]
     [string]$AppId,
@@ -7,7 +7,9 @@ param(
     [uri]$ApiBase,
 
     [ValidateNotNullOrEmpty()]
-    [string]$AppName = '鲜果集'
+    [string]$AppName = '鲜果集',
+
+    [switch]$FullCommerce
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,16 +30,19 @@ $project.setting.urlCheck = $true
 $project | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath (Join-Path $output 'project.config.json') -Encoding utf8
 
 $clientConfig = @{
-    baseURL = $ApiBase.AbsoluteUri.TrimEnd('/')
-    appName = $AppName
-    demo = $false
-    catalogOnly = $true
+    baseURL     = $ApiBase.AbsoluteUri.TrimEnd('/')
+    appName     = $AppName
+    demo        = $false
+    catalogOnly = !$FullCommerce.IsPresent
 } | ConvertTo-Json -Compress
 ('module.exports = ' + $clientConfig) | Set-Content -LiteralPath (Join-Path $output 'miniprogram/config.js') -Encoding utf8
+
 $appPath = Join-Path $output 'miniprogram/app.json'
 $app = Get-Content -LiteralPath $appPath -Raw | ConvertFrom-Json
 $app.window.navigationBarTitleText = $AppName
-$app.PSObject.Properties.Remove('requiredPrivateInfos')
+if (!$FullCommerce.IsPresent) {
+    $app.PSObject.Properties.Remove('requiredPrivateInfos')
+}
 $app | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $appPath -Encoding utf8
 
 $output

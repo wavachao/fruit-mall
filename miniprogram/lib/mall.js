@@ -1,6 +1,11 @@
 const config = require('../config')
 const tokenKey = 'fruitmall.session'
+const adminStorageKey = 'fruitmall.adminKey'
 let signingIn
+
+function serverOrigin() {
+  return String(config.baseURL || '').replace(/\/api\/?$/, '')
+}
 
 function raw(path, method, data, token) {
   return new Promise((resolve, reject) => {
@@ -67,8 +72,26 @@ function account(path, method, data) {
   return request(path, method, data, true)
 }
 
+function getAdminKey() {
+  return wx.getStorageSync(adminStorageKey) || ''
+}
+
+function setAdminKey(key) {
+  if (key) wx.setStorageSync(adminStorageKey, key)
+  else wx.removeStorageSync(adminStorageKey)
+}
+
+function admin(path, method = 'GET', data) {
+  return raw('/admin' + path, method, data, getAdminKey())
+}
+
 function money(cents) {
   return (Number(cents || 0) / 100).toFixed(2)
+}
+
+function splitPrice(cents) {
+  const [intPart, decPart] = money(cents).split('.')
+  return { intPart, decPart }
 }
 
 function date(value) {
@@ -80,15 +103,34 @@ function today() {
 }
 
 function picture(name) {
-  return '/assets/' + (name || 'gift') + '.jpg'
+  if (!name) return '/assets/gift.jpg'
+  if (/^https?:\/\//i.test(name)) return name
+  if (name.startsWith('/api/')) return serverOrigin() + name
+  if (name.startsWith('/assets/')) return name
+  return '/assets/' + name + '.jpg'
 }
 
 function presentation(product) {
-  return { ...product, photo: picture(product.image), shownPrice: money(product.price) }
+  const parts = splitPrice(product.price)
+  const defaultSku = (product.skus || []).find(s => s.stock > 0) || (product.skus || [])[0]
+  return {
+    ...product,
+    photo: picture(product.image),
+    shownPrice: money(product.price),
+    priceInt: parts.intPart,
+    priceDec: parts.decPart,
+    origPrice: product.originalPrice && product.originalPrice > product.price ? money(product.originalPrice) : '',
+    defaultSkuId: defaultSku ? defaultSku.id : ''
+  }
 }
 
 function bindLine(line) {
-  return { ...line, photo: picture(line.image), shownPrice: money(line.price), lineTotal: money(line.price * line.qty) }
+  return {
+    ...line,
+    photo: picture(line.image),
+    shownPrice: money(line.price),
+    lineTotal: money(line.price * line.qty)
+  }
 }
 
 const statuses = {
@@ -98,15 +140,24 @@ const statuses = {
 
 function bindOrder(order) {
   return {
-    ...order, items: order.items.map(bindLine), label: statuses[order.status],
-    number: order.id.slice(-12).toUpperCase(), day: date(order.createdAt),
-    totalText: money(order.total), subtotalText: money(order.subtotal), discountText: money(order.discount),
-    freightText: money(order.freight), passText: money(order.passUsed)
+    ...order,
+    items: (order.items || []).map(bindLine),
+    label: statuses[order.status] || order.status,
+    number: (order.id || '').slice(-12).toUpperCase(),
+    day: date(order.createdAt),
+    totalText: money(order.total),
+    subtotalText: money(order.subtotal),
+    discountText: money(order.discount),
+    freightText: money(order.freight),
+    passText: money(order.passUsed)
   }
 }
 
 function route(mode, params = {}) {
-  const query = Object.keys(params).map(key => '&' + key + '=' + encodeURIComponent(params[key])).join('')
+  const query = Object.keys(params)
+    .filter(key => params[key] !== undefined && params[key] !== '')
+    .map(key => '&' + key + '=' + encodeURIComponent(params[key]))
+    .join('')
   return '/pages/view/index?mode=' + mode + query
 }
 
@@ -115,7 +166,7 @@ function open(mode, params) {
 }
 
 function tip(title) {
-  wx.showToast({ title, icon: 'none', duration: 2300 })
+  wx.showToast({ title: String(title || ''), icon: 'none', duration: 2200 })
 }
 
 function confirm(title, content, editable = false) {
@@ -130,6 +181,7 @@ function confirm(title, content, editable = false) {
 }
 
 module.exports = {
-  request, account, config, money, date, today, picture, presentation,
+  request, account, admin, getAdminKey, setAdminKey, config,
+  money, splitPrice, date, today, picture, presentation,
   bindLine, bindOrder, route, open, tip, confirm
 }

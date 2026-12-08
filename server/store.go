@@ -68,6 +68,7 @@ type order struct {
 	RequestID     string      `json:"requestId"`
 	Status        string      `json:"status"`
 	Kind          string      `json:"kind"`
+	CampaignID    string      `json:"campaignId,omitempty"`
 	Items         []orderLine `json:"items"`
 	Address       address     `json:"address"`
 	Note          string      `json:"note"`
@@ -85,14 +86,15 @@ type order struct {
 }
 
 type inquiry struct {
-	ID      string    `json:"id"`
-	UserID  string    `json:"userId"`
-	Type    string    `json:"type"`
-	Product string    `json:"product,omitempty"`
-	Name    string    `json:"name"`
-	Phone   string    `json:"phone"`
-	Message string    `json:"message"`
-	Created time.Time `json:"created"`
+	ID       string    `json:"id"`
+	UserID   string    `json:"userId"`
+	Type     string    `json:"type"`
+	Product  string    `json:"product,omitempty"`
+	Name     string    `json:"name"`
+	Phone    string    `json:"phone"`
+	Message  string    `json:"message"`
+	Resolved bool      `json:"resolved,omitempty"`
+	Created  time.Time `json:"created"`
 }
 
 type session struct {
@@ -101,11 +103,17 @@ type session struct {
 }
 
 type data struct {
-	Users     map[string]*user
-	Sessions  map[string]session
-	Stock     map[string]int
-	Orders    map[string]*order
-	Inquiries []inquiry
+	Categories []category          `json:"Categories,omitempty"`
+	Products   []product           `json:"Products,omitempty"`
+	Campaigns  []campaign          `json:"Campaigns,omitempty"`
+	Rewards    []reward            `json:"Rewards,omitempty"`
+	Groups     []groupSession      `json:"Groups,omitempty"`
+	Store      storeProfile        `json:"Store,omitempty"`
+	Users      map[string]*user    `json:"Users"`
+	Sessions   map[string]session  `json:"Sessions"`
+	Stock      map[string]int      `json:"Stock"`
+	Orders     map[string]*order   `json:"Orders"`
+	Inquiries  []inquiry           `json:"Inquiries"`
 }
 
 type store struct {
@@ -137,14 +145,40 @@ func openStore(path string) (*store, error) {
 	if s.data.Stock == nil {
 		s.data.Stock = map[string]int{}
 	}
-	for _, p := range catalog {
-		for _, sku := range p.SKUs {
+	if len(s.data.Categories) == 0 {
+		s.data.Categories = defaultCategories()
+	}
+	if len(s.data.Products) == 0 {
+		s.data.Products = defaultCatalog()
+	}
+	if len(s.data.Campaigns) == 0 {
+		s.data.Campaigns = defaultCampaigns()
+	}
+	if len(s.data.Rewards) == 0 {
+		s.data.Rewards = defaultRewards()
+	}
+	if s.data.Store.Name == "" {
+		s.data.Store = defaultStoreProfile()
+	} else {
+		s.data.Store.Customized = true
+	}
+	for i := range s.data.Products {
+		s.data.Products[i] = normalizeProduct(s.data.Products[i])
+		for _, sku := range s.data.Products[i].SKUs {
 			if _, exists := s.data.Stock[sku.ID]; !exists {
-				s.data.Stock[sku.ID] = sku.Initial
+				initial := sku.Stock
+				if initial <= 0 && sku.Initial > 0 {
+					initial = sku.Initial
+				}
+				s.data.Stock[sku.ID] = initial
 			}
 		}
 	}
 	return s, nil
+}
+
+func (s *store) uploadsDir() string {
+	return filepath.Join(filepath.Dir(s.path), "uploads")
 }
 
 func (s *store) run(write bool, fn func(*data) (any, error)) (any, error) {
@@ -153,8 +187,6 @@ func (s *store) run(write bool, fn func(*data) (any, error)) (any, error) {
 	if !write {
 		return fn(&s.data)
 	}
-	// ponytail: a single local process and a small dataset fit in one atomic file.
-	// Use a transactional database before running multiple service processes.
 	raw, err := json.Marshal(s.data)
 	if err != nil {
 		return nil, err
@@ -163,6 +195,7 @@ func (s *store) run(write bool, fn func(*data) (any, error)) (any, error) {
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return nil, err
 	}
+	next.Store.Customized = s.data.Store.Customized
 	result, err := fn(&next)
 	if err != nil {
 		return nil, err

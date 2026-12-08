@@ -1,13 +1,38 @@
 <view class="grid">
-  <navigator wx:for="{{items}}" wx:key="id" class="product" url="/pages/view/index?mode=product&id={{item.id}}" aria-label="{{item.name}}">
-    <image class="photo" src="{{item.photo}}" mode="aspectFill" lazy-load />
-    <view class="details">
-      <text class="origin">{{item.origin}}</text>
-      <text class="name">{{item.name}}</text>
-      <view class="bottom">
-        <text wx:if="{{catalogOnly}}" class="from">咨询报价</text>
-        <text wx:else class="price">¥{{item.shownPrice}}<text class="from"> 起</text></text>
+  <view wx:for="{{items}}" wx:key="id" class="product">
+    <navigator class="card-link" url="/pages/view/index?mode=product&id={{item.id}}" hover-class="card-hover">
+      <view class="photo-wrap">
+        <image class="photo" src="{{item.photo}}" mode="aspectFill" lazy-load />
+        <view wx:if="{{item.tag}}" class="photo-tag">{{item.tag}}</view>
       </view>
+      <view class="details">
+        <view class="title-line">
+          <text wx:if="{{item.selfOperated}}" class="self-pill">自营</text>
+          <text class="name">{{item.name}}</text>
+        </view>
+        <view class="meta-line">
+          <text class="origin">{{item.origin || '产地直发'}}</text>
+          <text wx:if="{{!catalogOnly && item.sold}}" class="sold">已售 {{item.sold}}</text>
+        </view>
+      </view>
+    </navigator>
+    <view class="bottom">
+      <view wx:if="{{catalogOnly}}" class="inquiry-pill">咨询报价</view>
+      <view wx:else class="price-box">
+        <text class="sym">¥</text>
+        <text class="int">{{item.priceInt}}</text>
+        <text class="dec">.{{item.priceDec}}</text>
+        <text wx:if="{{item.origPrice}}" class="orig">¥{{item.origPrice}}</text>
+      </view>
+      <view
+        wx:if="{{!catalogOnly && item.defaultSkuId}}"
+        class="add-btn"
+        catchtap="onQuickAdd"
+        data-sku="{{item.defaultSkuId}}"
+        data-name="{{item.name}}"
+        role="button"
+        aria-label="加入购物车"
+      >+</view>
     </view>
-  </navigator>
+  </view>
 </view>

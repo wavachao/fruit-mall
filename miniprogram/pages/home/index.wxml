@@ -1,138 +1,390 @@
-<view class="surface home safe">
+<view class="home safe">
+  <!-- TAB 1: SHOP -->
   <view wx:if="{{tab === 'shop'}}">
-    <view class="row tools">
-      <view class="search row grow" bindtap="filter" aria-role="button">
-        <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
-        <text>搜索水果、干货、特产</text>
+    <view class="shop-top-wash">
+      <view class="row tools">
+        <view class="search row grow" bindtap="filter" aria-role="button">
+          <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
+          <text class="grow muted">搜索水果、干货、特产、产地</text>
+          <text class="search-cta">搜索</text>
+        </view>
+        <view wx:if="{{!catalogOnly}}" class="cart-chip" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
+          <image class="ui-icon" src="/assets/ui/cart.png" mode="aspectFit" />
+          <text wx:if="{{cartCount}}" class="count">{{cartCount > 99 ? '99+' : cartCount}}</text>
+        </view>
       </view>
-      <button wx:if="{{!catalogOnly}}" class="cart-chip" bindtap="go" data-mode="cart" aria-label="购物车">
-        <image class="ui-icon" src="/assets/ui/cart.png" mode="aspectFit" />
-        <text wx:if="{{cartCount}}" class="count">{{cartCount > 99 ? '99+' : cartCount}}</text>
+
+      <view class="hero" bindtap="filter" data-id="fruit">
+        <image class="hero-photo" src="/assets/seasonal.jpg" mode="aspectFill" />
+        <view class="hero-mask"></view>
+        <view class="hero-copy">
+          <text class="hero-pill">每日现摘 · 产地直达</text>
+          <text class="hero-title">新鲜直采<text class="block">自然好味</text></text>
+          <view class="hero-button">立即选购 →</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="shop-body">
+      <view class="notice-bar row" bindtap="go" data-mode="inquiry" data-id="business">
+        <text class="notice-tag">公告</text>
+        <text class="notice-text grow">{{merchant.notice || '承接单位团购、企业采购、批发合作 · 满 ¥99 包邮 · 坏果包赔'}}</text>
+        <view class="chevron"></view>
+      </view>
+
+      <view wx:if="{{error}}" class="empty section">{{error}}<button class="link" bindtap="load">重新加载</button></view>
+      <view wx:elif="{{busy}}" class="empty section">正在为您挑选当季鲜果…</view>
+      <block wx:else>
+        <!-- SELF-OPERATED CATEGORIES -->
+        <view class="panel cat-panel section">
+          <view class="row between section-head">
+            <view class="ornament-title">
+              <text class="spark">✦</text>
+              <text class="heading">自营分类</text>
+              <text class="spark">✦</text>
+            </view>
+            <view class="more-link row" bindtap="filter">
+              <text class="small muted">全部分类</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+          <view class="categories">
+            <view class="category" wx:for="{{categories}}" wx:key="id" bindtap="filter" data-id="{{item.id}}" role="button">
+              <image src="{{item.photo}}" mode="aspectFill" />
+              <text class="cat-name">{{item.name}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- ACTIVITY ZONE -->
+        <view wx:if="{{!catalogOnly}}" class="panel zone-panel section">
+          <view class="row between section-head">
+            <view class="ornament-title">
+              <text class="spark">✦</text>
+              <text class="heading">活动专区</text>
+              <text class="spark">✦</text>
+            </view>
+            <text class="tiny muted">领券下单更优惠</text>
+          </view>
+          <view class="zone-grid">
+            <view class="zone-left" bindtap="go" data-mode="points">
+              <text class="vip-chip">VIP</text>
+              <view class="zone-icon c-gold"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
+              <text class="strong">积分商城</text>
+              <text class="zone-cta">立即兑换 ›</text>
+            </view>
+            <view class="zone-right">
+              <view class="zone-banner">每日签到 · 领券立减</view>
+              <view class="zone-subgrid">
+                <view class="zone-mini" bindtap="go" data-mode="checkin">
+                  <view class="zone-icon c-amber"><image src="/assets/ui/calendar.png" mode="aspectFit" /></view>
+                  <text class="strong small">每日签到</text>
+                  <text class="tiny orange-txt">{{checked ? '今日已签' : '+10 积分'}}</text>
+                </view>
+                <view class="zone-mini" bindtap="go" data-mode="coupons">
+                  <view class="zone-icon c-orange"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
+                  <text class="strong small">领券中心</text>
+                  <text class="tiny orange-txt">立领满减</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- FLASH & GROUP DEALS -->
+        <view wx:if="{{!catalogOnly && campaigns.length}}" class="section">
+          <view class="row between section-head">
+            <view class="ornament-title">
+              <text class="spark">✦</text>
+              <text class="heading">限时秒杀 · 超值拼团</text>
+            </view>
+            <view class="more-link row" bindtap="go" data-mode="flash">
+              <text class="small muted">全部活动</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+          <scroll-view scroll-x class="deals-scroll">
+            <view class="deals-row">
+              <view wx:for="{{campaigns}}" wx:key="id" class="deal-card" bindtap="openCampaign" data-kind="{{item.kind}}">
+                <view class="deal-photo-wrap">
+                  <image class="deal-photo" src="{{item.photo}}" mode="aspectFill" />
+                  <text class="deal-badge {{item.kind==='flash'?'b-flash':'b-group'}}">{{item.badge || (item.kind==='flash'?'限时特惠':'超值拼团')}}</text>
+                </view>
+                <view class="deal-info">
+                  <text class="deal-title">{{item.productName}}</text>
+                  <text class="tiny muted">{{item.skuLabel}}</text>
+                  <view class="row between" style="margin-top:8rpx">
+                    <view><text class="price">¥{{item.priceText}}</text><text class="orig-price">¥{{item.origText}}</text></view>
+                    <text class="deal-go">{{item.kind==='flash'?'抢':'拼'}}</text>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- MEMBER BENEFITS -->
+        <view wx:if="{{!catalogOnly}}" class="section">
+          <view class="row between section-head">
+            <view class="ornament-title">
+              <text class="spark">✦</text>
+              <text class="heading">会员福利</text>
+            </view>
+          </view>
+          <view class="perk-grid">
+            <view class="perk-card perk-a" bindtap="go" data-mode="coupons">
+              <view class="perk-icon c-orange"><image src="/assets/ui/gift.png" mode="aspectFit" /></view>
+              <text class="strong small">新人礼包</text>
+              <text class="perk-pill">立即领取</text>
+            </view>
+            <view class="perk-card perk-b" bindtap="go" data-mode="draw">
+              <view class="perk-icon c-rose"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
+              <text class="strong small">幸运大转盘</text>
+              <text class="perk-pill">每日抽奖</text>
+            </view>
+            <view class="perk-card perk-c" bindtap="go" data-mode="passTab">
+              <view class="perk-icon c-emerald"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
+              <text class="strong small">鲜果特权卡</text>
+              <text class="perk-pill">专享抵扣</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- FEATURED PRODUCTS -->
+        <view class="section">
+          <view class="row between section-head">
+            <view class="ornament-title">
+              <text class="spark">✦</text>
+              <text class="heading">人气鲜果推荐</text>
+            </view>
+            <view class="more-link row" bindtap="filter">
+              <text class="small muted">全部商品</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" bind:quickadd="quickAdd" />
+        </view>
+
+        <!-- B2B & SERVICE -->
+        <view class="section panel trade-card row between">
+          <view class="grow">
+            <view class="strong">企业采购与社区团购</view>
+            <text class="small muted">支持鲜果礼盒定制、单位福利及批量直供</text>
+          </view>
+          <button class="primary trade-btn" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
+        </view>
+      </block>
+    </view>
+
+    <!-- FLOATING QUICK ACTIONS -->
+    <view wx:if="{{!catalogOnly}}" class="float-tools">
+      <button class="float-btn" open-type="share" data-tab="shop" aria-label="分享商城">
+        <image src="/assets/ui/globe.png" mode="aspectFit" />
       </button>
-    </view>
-
-    <view class="hero">
-      <image class="hero-photo" src="/assets/seasonal.jpg" mode="aspectFill" />
-      <view class="hero-copy">
-        <text class="hero-title">鲜果，<text class="block">正当季</text></text>
-        <button class="hero-button" bindtap="filter" data-id="fruit">选购鲜果</button>
+      <view class="float-btn" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
+        <image src="/assets/ui/cart.png" mode="aspectFit" />
+        <text wx:if="{{cartCount}}" class="float-count">{{cartCount > 99 ? '99+' : cartCount}}</text>
       </view>
     </view>
-
-    <view wx:if="{{error}}" class="empty">{{error}}<button class="link" bindtap="load">重新加载</button></view>
-    <view wx:elif="{{busy}}" class="empty">正在加载商品…</view>
-    <block wx:else>
-      <view class="section">
-        <view class="row between section-head"><text class="heading">按分类选购</text></view>
-        <view class="categories">
-          <view class="category" wx:for="{{categories}}" wx:key="id" bindtap="filter" data-id="{{item.id}}" role="button">
-            <image src="{{item.photo}}" mode="aspectFill" /><text>{{item.name}}</text>
-          </view>
-        </view>
-      </view>
-      <view class="section">
-        <view class="row between section-head">
-          <text class="heading">人气商品</text>
-          <button class="link small with-icon" bindtap="filter">全部商品<image class="ui-icon" src="/assets/ui/arrow.png" mode="aspectFit" /></button>
-        </view>
-        <product-grid items="{{products}}" catalog-only="{{catalogOnly}}"/>
-      </view>
-      <view wx:if="{{!catalogOnly}}" class="section">
-        <view class="heading section-head">会员活动</view>
-        <view class="shortcut-grid panel">
-          <view wx:for="{{benefits}}" wx:key="id" class="shortcut" bindtap="go" data-mode="{{item.id}}" role="button">
-            <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
-          </view>
-        </view>
-      </view>
-      <view class="section panel trade row between">
-        <view class="grow"><view class="strong">企业采购与社区团购</view><text class="small muted">支持礼盒及批量订购</text></view>
-        <button class="outline small" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
-      </view>
-      <view class="section"><button class="outline" data-mode="inquiry" bindtap="go">联系客服</button></view>
-    </block>
   </view>
 
-  <view wx:elif="{{tab === 'pass'}}" class="stack">
-    <view class="pass-cover row between">
-      <view class="grow">
-        <view class="title">{{pass.title || '鲜果特权卡'}}</view>
-        <view wx:if="{{profile.pass}}" class="pass-value">¥{{passBalance}}<text class="small"> 可用余额</text></view>
-        <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="small"> 消费抵扣额度</text></view>
+  <!-- TAB 2: PRIVILEGE PASS -->
+  <view wx:elif="{{tab === 'pass'}}" class="surface stack">
+    <view class="pass-cover">
+      <view class="row between">
+        <text class="pass-badge">尊享特权卡 · 365天有效</text>
+        <view class="pass-icon"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
       </view>
-      <view class="pass-icon"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
+      <view class="pass-name">{{pass.title || '鲜果特权卡'}}</view>
+      <view wx:if="{{profile.pass}}" class="pass-value">¥{{passBalance}}<text class="pass-unit"> 可用余额</text></view>
+      <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="pass-unit"> 全场抵扣额度</text></view>
+      <view class="pass-foot row between">
+        <text class="tiny">{{profile.pass ? ('有效期至 ' + passExpiry) : '下单自动抵扣，余额用完为止'}}</text>
+        <text class="tiny">可叠加优惠券</text>
+      </view>
     </view>
+
     <view class="panel stack">
-      <view class="heading">卡券规则</view>
-      <text>{{pass.rules}}</text>
-      <text class="small muted">{{profile.pass ? ('有效期至 ' + passExpiry) : '购买成功后 365 天内有效'}}</text>
-      <button wx:if="{{pass.id}}" class="primary" bindtap="go" data-mode="pass">{{profile.pass ? '余额和使用记录' : '查看特权卡详情'}}</button>
+      <view class="heading">专属权益</view>
+      <view class="pass-perks">
+        <view class="pass-perk-item"><text class="strong">全场通用</text><text class="tiny muted">鲜果礼盒皆可抵扣</text></view>
+        <view class="pass-perk-item"><text class="strong">叠加满减</text><text class="tiny muted">可与门店券同时使用</text></view>
+        <view class="pass-perk-item"><text class="strong">退单返还</text><text class="tiny muted">取消退款自动退回</text></view>
+      </view>
+      <view class="rule"><text class="muted small">{{pass.rules}}</text></view>
+      <button wx:if="{{pass.id}}" class="primary" bindtap="go" data-mode="pass">{{profile.pass ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
     </view>
     <button wx:if="{{!pass.id && error}}" class="outline" bindtap="load">重新加载</button>
   </view>
 
-  <view wx:elif="{{tab === 'card'}}" class="stack">
-    <view class="contact-card">
-      <view class="avatar">{{merchantInitial}}</view>
-      <view class="title">{{merchant.name}}</view>
-      <view class="muted">{{merchant.contact}}</view>
-      <view wx:if="{{merchant.phone}}" class="rule" bindtap="call">{{merchant.phone}}</view>
-      <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map">{{merchant.address}}<view class="chevron"></view></view>
+  <!-- TAB 3: BUSINESS CARD -->
+  <view wx:elif="{{tab === 'card'}}" class="surface stack">
+    <view class="exec-card">
+      <view class="exec-left">
+        <view class="exec-avatar">{{merchantInitial}}</view>
+        <text class="exec-tag">{{merchant.bossTitle || '店长'}}</text>
+      </view>
+      <view class="exec-right grow">
+        <view class="tiny muted">{{merchant.name}}</view>
+        <view class="row" style="margin:6rpx 0 4rpx">
+          <text class="title">{{merchant.bossName || merchant.contact}}</text>
+          <text class="verified-dot">V</text>
+        </view>
+        <view wx:if="{{merchant.phone}}" class="small muted" bindtap="call">📞 {{merchant.phone}}</view>
+        <view wx:if="{{merchant.address}}" class="small muted" bindtap="map" style="margin-top:4rpx">📍 {{merchant.address}}</view>
+        <view wx:if="{{merchant.hours}}" class="tiny muted" style="margin-top:6rpx">营业时间：{{merchant.hours}}</view>
+      </view>
     </view>
-    <view class="row"><button class="grow primary" open-type="share" data-tab="card">分享名片</button><button wx:if="{{merchant.phone}}" class="grow" bindtap="saveContact">存入通讯录</button></view>
+
+    <view class="row">
+      <button class="grow outline" open-type="share" data-tab="card">我要分享</button>
+      <button class="grow primary" bindtap="saveContact">存入手机通讯录</button>
+    </view>
+
+    <view class="card-tiles">
+      <view class="card-tile" bindtap="call">
+        <text class="strong small">拨打电话</text>
+        <text class="tiny muted">{{merchant.phone || '在线联系'}}</text>
+      </view>
+      <view class="card-tile" bindtap="copyAddress">
+        <text class="strong small">复制地址</text>
+        <text class="tiny muted">{{merchant.address ? '一键复制' : '门店直发'}}</text>
+      </view>
+      <view class="card-tile" bindtap="go" data-mode="inquiry">
+        <text class="strong small">在线留言</text>
+        <text class="tiny muted">客服快速响应</text>
+      </view>
+    </view>
+
+    <view class="panel row between">
+      <text class="small muted">浏览人数 {{merchant.views || 411}}</text>
+      <view class="like-btn {{liked ? 'liked' : ''}}" bindtap="likeCard">
+        <text>👍 {{liked ? '已赞' : '点赞'}} {{merchant.likes || 86}}</text>
+      </view>
+    </view>
+
+    <view class="panel row between" bindtap="go" data-mode="shopTab">
+      <view class="row">
+        <view class="zone-icon c-orange"><image src="/assets/ui/shop.png" mode="aspectFit" /></view>
+        <view>
+          <view class="strong">进入购物商城</view>
+          <text class="tiny muted">查看全部当季鲜果与礼盒</text>
+        </view>
+      </view>
+      <view class="chevron"></view>
+    </view>
+
     <view class="panel stack">
-      <button class="outline" bindtap="call">{{merchant.phone ? '致电门店' : '在线留言'}}</button>
-      <button wx:if="{{merchant.address}}" class="outline" bindtap="copyAddress">复制地址</button>
-      <button wx:if="{{!catalogOnly}}" class="outline" bindtap="follow">{{profile.follow ? '已关注' : '关注门店'}}</button>
+      <view class="heading">门店介绍</view>
+      <text class="muted">{{merchant.description}}</text>
+      <button wx:if="{{!catalogOnly}}" class="outline-muted" bindtap="follow">{{profile.follow ? '已关注门店' : '关注门店'}}</button>
     </view>
   </view>
 
-  <view wx:elif="{{tab === 'site'}}" class="stack">
-    <image class="site-image" src="/assets/basket.jpg" mode="aspectFill" />
-    <view class="panel stack">
-      <text class="title">{{merchant.name}}</text><text>{{merchant.description}}</text>
-      <view class="rule"><text class="strong">主营</text>　时令水果、南北干货、湖南特产、鲜果礼盒</view>
-      <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map">{{merchant.address}}<view class="chevron"></view></view>
-      <button class="primary" bindtap="go" data-mode="inquiry" data-id="business">企业采购咨询</button>
-      <button class="outline" bindtap="call">{{merchant.phone ? '联系门店' : '在线留言'}}</button>
+  <!-- TAB 4: OFFICIAL SITE -->
+  <view wx:elif="{{tab === 'site'}}" class="site-wrap">
+    <view class="site-hero">
+      <image class="site-image" src="/assets/basket.jpg" mode="aspectFill" />
+    </view>
+    <view class="surface stack site-content">
+      <view class="panel site-brand stack">
+        <text class="title">{{merchant.name}}</text>
+        <text class="small muted">深耕社区 · 链接产地 · 严选当季精品鲜果与地道特产</text>
+      </view>
+
+      <view class="panel stack intro-box">
+        <view class="intro-head">「品牌介绍」</view>
+        <text class="intro-copy">{{merchant.description}}</text>
+        <view class="rule"><text class="strong">主营品类</text>　时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒</view>
+        <view wx:if="{{merchant.hours}}" class="rule"><text class="strong">营业时间</text>　{{merchant.hours}}</view>
+        <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map"><text class="grow">📍 {{merchant.address}}</text><view class="chevron"></view></view>
+      </view>
+
+      <view class="promise-grid">
+        <view wx:for="{{promises}}" wx:key="title" class="promise-card">
+          <view class="zone-icon c-green"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view>
+          <text class="strong small">{{item.title}}</text>
+          <text class="tiny muted">{{item.desc}}</text>
+        </view>
+      </view>
+
+      <view class="panel stack">
+        <button class="primary" bindtap="go" data-mode="inquiry" data-id="business">企业采购与社区团购咨询</button>
+        <button class="outline-muted" bindtap="call">{{merchant.phone ? '致电门店：' + merchant.phone : '联系门店客服'}}</button>
+      </view>
     </view>
   </view>
 
-  <view wx:elif="{{tab === 'me'}}" class="stack">
-    <view class="profile">
-      <view class="row between"><view class="row"><view class="avatar"><image src="/assets/ui/me.png" mode="aspectFit" /></view><view class="heading">{{profile.name || '微信用户'}}</view></view><button class="check" bindtap="checkIn">{{checked ? '已签到' : '每日签到'}}</button></view>
-      <view class="stats row">
-        <view class="grow" bindtap="go" data-mode="points"><text class="stat-value">{{profile.points || 0}}</text>积分</view>
-        <view class="grow" bindtap="go" data-mode="wallet"><text class="stat-value">{{usableCoupons || 0}}</text>可用券</view>
-        <view class="grow" bindtap="go" data-mode="cart"><text class="stat-value">{{cartCount}}</text>购物车</view>
+  <!-- TAB 5: ME -->
+  <view wx:elif="{{tab === 'me'}}">
+    <view class="me-header">
+      <view class="row between">
+        <view class="row" bindtap="go" data-mode="settings">
+          <view class="me-avatar"><image src="/assets/ui/me.png" mode="aspectFit" /></view>
+          <view>
+            <view class="me-name">{{profile.name || '微信用户'}}</view>
+            <text class="me-id">会员 ID: {{memberCode}}</text>
+          </view>
+        </view>
+        <button class="checkin-pill" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
       </view>
     </view>
-    <view class="panel">
-      <view class="row between"><text class="heading">我的订单</text><button class="link small with-icon" bindtap="orders">全部订单<image class="ui-icon" src="/assets/ui/arrow.png" mode="aspectFit" /></button></view>
-      <view class="shortcut-grid order-links">
-        <view wx:for="{{orderLinks}}" wx:key="id" class="shortcut" bindtap="orders" data-id="{{item.id}}" role="button">
-          <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
+
+    <view class="surface stack me-body">
+      <view class="panel stats-card row">
+        <view class="grow stat-col" bindtap="go" data-mode="points"><text class="stat-num">{{profile.points || 0}}</text><text class="tiny muted">积分</text></view>
+        <view class="grow stat-col" bindtap="go" data-mode="wallet"><text class="stat-num">{{usableCoupons || 0}}</text><text class="tiny muted">可用券</text></view>
+        <view class="grow stat-col" bindtap="go" data-mode="pass"><text class="stat-num">{{passBalance ? '¥'+passBalance : '未开通'}}</text><text class="tiny muted">特权卡</text></view>
+        <view class="grow stat-col" bindtap="go" data-mode="cart"><text class="stat-num">{{cartCount}}</text><text class="tiny muted">购物车</text></view>
+      </view>
+
+      <view class="promo-strip row between">
+        <view>
+          <view class="promo-title">鲜果推荐官</view>
+          <text class="tiny promo-sub">分享给好友，共享当季产地好果</text>
+        </view>
+        <button class="promo-btn" open-type="share" data-tab="shop">马上分享</button>
+      </view>
+
+      <view class="panel">
+        <view class="row between collection-bar">
+          <view class="grow col-item" data-mode="history" bindtap="go">足迹</view>
+          <view class="divider"></view>
+          <view class="grow col-item" data-mode="favorites" bindtap="go">收藏</view>
+          <view class="divider"></view>
+          <view class="grow col-item" data-mode="follow" bindtap="go">我的关注</view>
+        </view>
+        <view class="row between order-head">
+          <text class="heading">我的订单</text>
+          <view class="row" bindtap="orders"><text class="small muted">全部订单</text><view class="chevron"></view></view>
+        </view>
+        <view class="order-grid">
+          <view wx:for="{{orderLinks}}" wx:key="id" class="order-item" bindtap="orders" data-id="{{item.id}}" role="button">
+            <image class="order-icon" src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
+            <text class="small">{{item.name}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="panel stack">
+        <text class="heading">我的服务</text>
+        <view class="service-grid">
+          <view wx:for="{{apps}}" wx:key="id" class="service-item" bindtap="go" data-mode="{{item.id}}" role="button">
+            <view class="service-circle {{item.bg}}">
+              <image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
+            </view>
+            <text class="service-label">{{item.name}}</text>
+          </view>
         </view>
       </view>
     </view>
-    <view class="panel collection row between">
-      <button class="link grow" data-mode="history" bindtap="go">足迹</button>
-      <button class="link grow" data-mode="favorites" bindtap="go">收藏</button>
-      <button class="link grow" data-mode="follow" bindtap="go">我的关注</button>
-    </view>
-    <view class="panel stack">
-      <text class="heading">我的服务</text>
-      <view class="shortcut-grid">
-        <view wx:for="{{apps}}" wx:key="id" class="shortcut" bindtap="go" data-mode="{{item.id}}" role="button">
-          <view class="shortcut-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
-        </view>
-      </view>
-    </view>
-    <button class="outline" open-type="share" data-tab="shop">分享商城</button>
   </view>
 </view>
+
+<!-- BOTTOM TABBAR -->
 <view class="tabbar">
   <view wx:for="{{tabs}}" wx:key="id" class="tab {{item.id === tab ? 'active' : ''}}" bindtap="switchTab" data-id="{{item.id}}" aria-label="{{item.name}}" role="button">
-    <view class="tab-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view><text>{{item.name}}</text>
+    <view class="tab-icon"><image src="/assets/ui/{{item.icon}}.png" mode="aspectFit" /></view>
+    <text>{{item.name}}</text>
   </view>
 </view>

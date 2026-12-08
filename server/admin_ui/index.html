@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鲜果集 · 商家管理后台</title>
+<style>
+  :root{
+    --bg:#f4f7f2; --card:#ffffff; --sidebar:#172a20; --sidebar-hover:#223c2e;
+    --ink:#1b2a21; --muted:#637067; --line:#e4ebe2;
+    --brand:#ff6b2b; --brand-hover:#e8581c; --green:#2d7a46; --green-soft:#e8f5ec;
+    --orange-soft:#fff1e8; --danger:#d93829; --radius:14px;
+    --shadow:0 4px 20px rgba(20,42,28,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+  button,input,select,textarea{font:inherit}
+  button{cursor:pointer;border:0;border-radius:10px;padding:9px 16px;font-weight:600;transition:.15s}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:linear-gradient(135deg,#ff7b33,#ff5722);color:#fff;box-shadow:0 4px 12px rgba(255,95,34,.25)}
+  .btn-primary:hover{filter:brightness(1.04)}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-ghost{background:#eef3ec;color:var(--ink)}
+  .btn-ghost:hover{background:#e1eae0}
+  .btn-danger{background:#fdeceb;color:var(--danger)}
+  .btn-sm{padding:6px 11px;font-size:12px;border-radius:8px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid #d7e0d6;border-radius:10px;background:#fff;color:var(--ink);outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(255,107,43,.12)}
+  textarea{min-height:86px;resize:vertical}
+
+  /* Login */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at top right,#daf0c2,transparent 45%),radial-gradient(circle at bottom left,#ffe4d1,transparent 45%),var(--bg)}
+  .login-card{width:100%;max-width:410px;background:#fff;border-radius:20px;padding:34px 30px;box-shadow:0 18px 48px rgba(20,42,28,.1);border:1px solid var(--line)}
+  .login-logo{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .logo-badge{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#43a047,#2d7a46);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}
+  .login-card h1{margin:0;font-size:21px}
+  .login-card p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .field{margin-bottom:15px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;background:#f7faf5;padding:10px 12px;border-radius:10px;border:1px dashed #d2dfd0}
+
+  /* Layout */
+  .shell{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+  .sidebar{background:var(--sidebar);color:#e4efe7;padding:22px 14px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh}
+  .brand-row{display:flex;align-items:center;gap:11px;padding:6px 10px 18px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+  .brand-row .logo-badge{width:38px;height:38px;font-size:18px;border-radius:11px}
+  .brand-title{font-weight:700;font-size:16px;color:#fff}
+  .brand-sub{font-size:11px;color:#93b09d}
+  .nav-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;color:#bdd0c3;padding:11px 14px;border-radius:11px;font-weight:500}
+  .nav-btn:hover{background:var(--sidebar-hover);color:#fff}
+  .nav-btn.active{background:linear-gradient(135deg,#ff7b33,#ff5722);color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(255,95,34,.25)}
+  .nav-badge{margin-left:auto;background:rgba(255,255,255,.18);padding:1px 8px;border-radius:99px;font-size:11px}
+  .sidebar-foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+
+  .main{padding:26px 30px 60px;max-width:1360px;width:100%}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .topbar h2{margin:0;font-size:22px}
+  .topbar .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .between{justify-content:space-between}
+
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+  .stat .label{font-size:12px;color:var(--muted);font-weight:600}
+  .stat .val{font-size:28px;font-weight:800;margin-top:6px;letter-spacing:-.5px}
+  .stat .val.orange{color:var(--brand)}
+  .stat .val.green{color:var(--green)}
+  .stat .meta{font-size:12px;color:var(--muted);margin-top:4px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
+  .card-title{font-size:16px;font-weight:700;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#fafcf9;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  .pill{white-space:nowrap}
+  .thumb{width:48px;height:48px;border-radius:10px;object-fit:cover;background:#eef3ec;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+  .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600}
+  .pill-green{background:var(--green-soft);color:var(--green)}
+  .pill-orange{background:var(--orange-soft);color:var(--brand)}
+  .pill-gray{background:#edf1ed;color:#5a665d}
+  .pill-red{background:#fdeceb;color:var(--danger)}
+  .price{color:var(--brand);font-weight:700;font-variant-numeric:tabular-nums}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .tab{background:#fff;border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:99px;font-size:13px}
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+  /* Modal */
+  .modal-mask{position:fixed;inset:0;background:rgba(15,28,20,.52);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;backdrop-filter:blur(2px)}
+  .modal-mask.open{display:flex}
+  .modal{background:#fff;border-radius:18px;width:100%;max-width:720px;max-height:90vh;overflow:auto;padding:24px 26px;box-shadow:0 24px 60px rgba(0,0,0,.22)}
+  .sku-row{display:grid;grid-template-columns:1.5fr 1fr 1fr 0.9fr auto;gap:8px;align-items:center;margin-bottom:8px}
+  .preset-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .preset-chip{padding:4px 9px;border-radius:8px;font-size:12px;background:#f0f5ee;color:var(--ink);border:1px solid transparent}
+  .preset-chip.chosen{border-color:var(--brand);background:var(--orange-soft);color:var(--brand)}
+  .toast{position:fixed;top:22px;right:24px;background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.2);z-index:100;display:none}
+  .hidden{display:none!important}
+  @media(max-width:900px){
+    .shell{grid-template-columns:1fr}
+    .sidebar{height:auto;position:static;flex-direction:row;overflow-x:auto;padding:10px}
+    .brand-row,.sidebar-foot{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid-2{grid-template-columns:1fr}
+    .main{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<section id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-badge">果</div>
+      <div>
+        <h1>水果铺 · 商家管理后台</h1>
+        <p>商品上架定价 · 订单发货 · 店铺名片配置</p>
+      </div>
+    </div>
+    <div class="field">
+      <label>商家管理密钥 (MALL_ADMIN_KEY)</label>
+      <input id="keyInput" type="password" placeholder="请输入商家密钥" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn-primary" style="width:100%;padding:12px" onclick="doLogin()">进入商家工作台</button>
+    <div class="hint" id="loginHint">正在检测服务状态…</div>
+  </div>
+</section>
+
+<div id="appView" class="shell hidden">
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="logo-badge" id="sideInitial">果</div>
+      <div>
+        <div class="brand-title" id="sideStoreName">鲜果集</div>
+        <div class="brand-sub">商家管理后台</div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">📊 经营概览</button>
+    <button class="nav-btn" data-tab="products" onclick="switchTab('products')">🍓 商品管理 <span class="nav-badge" id="badgeProducts">0</span></button>
+    <button class="nav-btn" data-tab="orders" onclick="switchTab('orders')">📦 订单管理 <span class="nav-badge" id="badgeOrders">0</span></button>
+    <button class="nav-btn" data-tab="marketing" onclick="switchTab('marketing')">🎯 营销与优惠券</button>
+    <button class="nav-btn" data-tab="store" onclick="switchTab('store')">🏪 店铺与名片</button>
+    <button class="nav-btn" data-tab="inquiries" onclick="switchTab('inquiries')">💬 客户留言 <span class="nav-badge" id="badgeInquiries">0</span></button>
+    <div class="sidebar-foot">
+      <button class="nav-btn" onclick="logout()">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <div class="topbar">
+        <div><h2>经营概览</h2><div class="sub">实时掌握鲜果店铺营收、待发货订单与库存预警</div></div>
+        <div class="row">
+          <button class="btn-ghost" onclick="refreshAll()">刷新数据</button>
+          <button class="btn-primary" onclick="openProductModal()">+ 上架新商品</button>
+        </div>
+      </div>
+      <div class="stats" id="kpiCards"></div>
+      <div class="card">
+        <div class="card-title"><span>最近订单</span><button class="btn-ghost btn-sm" onclick="switchTab('orders')">查看全部 →</button></div>
+        <div id="recentOrders"></div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section id="tab-products" class="hidden">
+      <div class="topbar">
+        <div><h2>商品管理</h2><div class="sub">自由添加商品、配置多规格价格与库存、控制上下架</div></div>
+        <div class="row">
+          <input id="prodSearch" placeholder="搜索商品名/产地..." style="width:210px" oninput="renderProducts()">
+          <select id="prodCatFilter" style="width:150px" onchange="renderProducts()"></select>
+          <button class="btn-primary" onclick="openProductModal()">+ 新增商品</button>
+        </div>
+      </div>
+      <div class="card" style="padding:8px 16px;overflow-x:auto">
+        <table>
+          <thead><tr><th>商品</th><th>分类</th><th>规格与价格</th><th>总库存</th><th>销量</th><th>状态</th><th style="width:210px">操作</th></tr></thead>
+          <tbody id="productTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="tab-orders" class="hidden">
+      <div class="topbar">
+        <div><h2>订单管理</h2><div class="sub">处理待发货订单、录入物流单号、审核售后退款</div></div>
+        <button class="btn-ghost" onclick="loadOrders()">刷新订单</button>
+      </div>
+      <div class="tabs" id="orderTabs"></div>
+      <div id="orderList"></div>
+    </section>
+
+    <!-- MARKETING -->
+    <section id="tab-marketing" class="hidden">
+      <div class="topbar">
+        <div><h2>营销活动与优惠券</h2><div class="sub">配置首页限时抢购、超值拼团与门店满减券</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>限时抢购 / 拼团活动</span><button class="btn-primary btn-sm" onclick="openCampaignModal()">+ 新建活动</button></div>
+          <div id="campaignList"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>门店优惠券</span><button class="btn-green btn-sm" onclick="openCouponModal()">+ 新建优惠券</button></div>
+          <div id="couponList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORE -->
+    <section id="tab-store" class="hidden">
+      <div class="topbar">
+        <div><h2>店铺与名片配置</h2><div class="sub">保存后实时同步到小程序首页公告、名片与官网页面</div></div>
+        <button class="btn-primary" onclick="saveStore()">保存店铺配置</button>
+      </div>
+      <div class="card">
+        <div class="grid-2">
+          <div class="field"><label>店铺名称</label><input id="stName"></div>
+          <div class="field"><label>店主 / 主理人姓名</label><input id="stBossName"></div>
+          <div class="field"><label>头衔（如：店长 / 老板）</label><input id="stBossTitle"></div>
+          <div class="field"><label>联系电话</label><input id="stPhone" placeholder="138xxxxxxxx"></div>
+          <div class="field"><label>微信号</label><input id="stWeChat" placeholder="选填"></div>
+          <div class="field"><label>营业时间</label><input id="stHours" placeholder="每日 08:30 – 21:30"></div>
+        </div>
+        <div class="field"><label>门店地址</label><input id="stAddress" placeholder="省市区街道门牌号"></div>
+        <div class="field"><label>首页顶部公告条文案</label><input id="stNotice" placeholder="承接单位团购、企业采购..."></div>
+        <div class="field"><label>品牌 / 官网介绍</label><textarea id="stDesc"></textarea></div>
+      </div>
+    </section>
+
+    <!-- INQUIRIES -->
+    <section id="tab-inquiries" class="hidden">
+      <div class="topbar">
+        <div><h2>客户留言与采购咨询</h2><div class="sub">查看顾客咨询与企业团购留言并标记跟进状态</div></div>
+        <button class="btn-ghost" onclick="loadInquiries()">刷新留言</button>
+      </div>
+      <div class="card" id="inquiryList"></div>
+    </section>
+  </main>
+</div>
+
+<!-- PRODUCT MODAL -->
+<div id="productModal" class="modal-mask">
+  <div class="modal">
+    <div class="card-title"><span id="pmTitle">新增商品</span><button class="btn-ghost btn-sm" onclick="closeModal('productModal')">关闭</button></div>
+    <input type="hidden" id="pmId">
+    <div class="grid-2">
+      <div class="field"><label>商品名称 *</label><input id="pmName" placeholder="如：丹东红颜草莓"></div>
+      <div class="field"><label>所属分类 *</label><select id="pmCategory"></select></div>
+      <div class="field"><label>产地</label><input id="pmOrigin" placeholder="如：辽宁丹东"></div>
+      <div class="field"><label>卖点标签</label><input id="pmTag" placeholder="如：当季热卖 / 产地直发"></div>
+    </div>
+    <div class="field">
+      <label>商品图片（可上传本地图片，或直接选用内置高清果蔬图）</label>
+      <div class="row">
+        <input id="pmImage" placeholder="内置图代号（如 strawberry）或上传后的图片地址" style="flex:1">
+        <label class="btn-ghost btn-sm" style="margin:0;cursor:pointer;display:inline-flex;align-items:center">
+          📤 上传图片 <input type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="uploadPhoto(this)">
+        </label>
+      </div>
+      <div class="preset-bar" id="presetPhotos"></div>
+    </div>
+    <div class="field">
+      <div class="row between" style="margin-bottom:6px">
+        <label style="margin:0">多规格定价与库存 *</label>
+        <button class="btn-ghost btn-sm" onclick="addSkuRow()">+ 添加规格</button>
+      </div>
+      <div class="sku-row" style="font-size:11px;color:var(--muted);font-weight:600">
+        <div>规格名（如 500g / 1箱）</div><div>售价 (元)</div><div>原价/划线价 (元)</div><div>库存 (件)</div><div></div>
+      </div>
+      <div id="skuRows"></div>
+    </div>
+    <div class="row" style="margin:12px 0 16px;gap:22px">
+      <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="pmOnSale" style="width:auto" checked> 立即上架销售</label>
+      <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="pmSelf" style="width:auto" checked> 店铺自营标签</label>
+      <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="pmFeatured" style="width:auto"> 首页精选推荐</label>
+    </div>
+    <div class="field"><label>商品详情描述</label><textarea id="pmDesc" placeholder="描述口感、甜度、规格重量及保存建议..."></textarea></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn-ghost" onclick="closeModal('productModal')">取消</button>
+      <button class="btn-primary" onclick="saveProduct()">保存商品</button>
+    </div>
+  </div>
+</div>
+
+<!-- CAMPAIGN MODAL -->
+<div id="campaignModal" class="modal-mask">
+  <div class="modal" style="max-width:520px">
+    <div class="card-title"><span>新建营销活动</span><button class="btn-ghost btn-sm" onclick="closeModal('campaignModal')">关闭</button></div>
+    <div class="grid-2">
+      <div class="field"><label>活动类型</label><select id="cmKind"><option value="flash">限时抢购</option><option value="group">超值拼团</option></select></div>
+      <div class="field"><label>成团人数（拼团用）</label><input id="cmTarget" type="number" value="2" min="2" max="10"></div>
+    </div>
+    <div class="field"><label>绑定商品规格</label><select id="cmSku"></select></div>
+    <div class="field"><label>活动标题</label><input id="cmTitle" placeholder="如：丹东红颜草莓 500g 限时秒杀"></div>
+    <div class="grid-2">
+      <div class="field"><label>活动价 (元)</label><input id="cmPrice" type="number" step="0.01" placeholder="29.90"></div>
+      <div class="field"><label>角标文案</label><input id="cmBadge" placeholder="如：直降 ¥10 / 2人团"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn-ghost" onclick="closeModal('campaignModal')">取消</button>
+      <button class="btn-primary" onclick="saveCampaign()">保存活动</button>
+    </div>
+  </div>
+</div>
+
+<!-- COUPON MODAL -->
+<div id="couponModal" class="modal-mask">
+  <div class="modal" style="max-width:460px">
+    <div class="card-title"><span>新建优惠券</span><button class="btn-ghost btn-sm" onclick="closeModal('couponModal')">关闭</button></div>
+    <div class="field"><label>优惠券名称</label><input id="cpTitle" placeholder="如：周末鲜果专享券"></div>
+    <div class="grid-2">
+      <div class="field"><label>面额 (元)</label><input id="cpAmount" type="number" step="0.01" value="10"></div>
+      <div class="field"><label>满多少可用 (元)</label><input id="cpMin" type="number" step="0.01" value="88"></div>
+    </div>
+    <div class="field"><label>所需积分（0 为免费领取）</label><input id="cpPoints" type="number" value="0" min="0"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn-ghost" onclick="closeModal('couponModal')">取消</button>
+      <button class="btn-green" onclick="saveCoupon()">创建优惠券</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = location.pathname.replace(/\/admin\/?.*$/, '') + '/api';
+const PRESETS = [
+  ['strawberry','草莓'],['grape','青提'],['orange','脐橙'],['blueberry','蓝莓'],
+  ['apple','苹果'],['mango','芒果'],['mushroom','香菇'],['date','红枣'],
+  ['chili','剁椒'],['bacon','腊肉'],['gift','礼盒'],['basket','果篮']
+];
+const STATUS_MAP = {
+  unpaid:['待付款','pill-orange'], paid:['待发货','pill-red'], shipped:['待收货','pill-green'],
+  completed:['已完成','pill-gray'], cancelled:['已取消','pill-gray'],
+  refunding:['售后待审','pill-red'], refunded:['已退款','pill-gray']
+};
+let adminKey = sessionStorage.getItem('mall.adminKey') || '';
+let state = { stats:{}, products:[], categories:[], orders:[], orderStatus:'', campaigns:[], coupons:[], store:{}, inquiries:[] };
+
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600);
+}
+function yuan(cents){ return (Number(cents || 0) / 100).toFixed(2); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function imgPreview(img){
+  if(!img) return '<div class="thumb">无图</div>';
+  if(img.startsWith('/api/uploads/') || img.startsWith('http')){
+    const src = img.startsWith('http') ? img : (location.pathname.replace(/\/admin\/?.*$/, '') + img);
+    return `<img class="thumb" src="${esc(src)}" alt="">`;
+  }
+  const found = PRESETS.find(p => p[0] === img);
+  return `<div class="thumb">${esc(found ? found[1] : img)}</div>`;
+}
+
+async function api(path, method='GET', body){
+  const opts = { method, headers: {} };
+  if(adminKey) opts.headers['Authorization'] = 'Bearer ' + adminKey;
+  if(body !== undefined){
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(API_BASE + path, opts);
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error(data.error || ('请求失败 ' + res.status));
+  return data;
+}
+
+async function init(){
+  try {
+    const health = await api('/health');
+    document.getElementById('loginHint').innerHTML = health.demo
+      ? '当前为 <b>演示模式 (MALL_DEMO=1)</b>，默认商家密钥为 <code>admin123</code>（可通过 MALL_ADMIN_KEY 自定义）。'
+      : '请输入服务端环境变量 <code>MALL_ADMIN_KEY</code> 配置的商家密钥。';
+  } catch {
+    document.getElementById('loginHint').textContent = '无法连接后端 API，请确认 Go 服务已启动。';
+  }
+  if(adminKey){
+    try { await api('/admin/stats'); enterApp(); } catch { sessionStorage.removeItem('mall.adminKey'); adminKey = ''; }
+  }
+}
+
+async function doLogin(){
+  const key = document.getElementById('keyInput').value.trim();
+  if(!key) return toast('请输入商家密钥');
+  try {
+    await api('/admin/login', 'POST', { key });
+    adminKey = key;
+    sessionStorage.setItem('mall.adminKey', key);
+    enterApp();
+  } catch(e){ toast(e.message); }
+}
+
+function logout(){
+  sessionStorage.removeItem('mall.adminKey'); adminKey = '';
+  document.getElementById('appView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+}
+
+function enterApp(){
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  refreshAll();
+}
+
+function switchTab(name){
+  document.querySelectorAll('.nav-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  ['overview','products','orders','marketing','store','inquiries'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+}
+
+async function refreshAll(){
+  try {
+    const [stats, categories, products, orders, campaigns, coupons, store, inquiries] = await Promise.all([
+      api('/admin/stats'), api('/admin/categories'), api('/admin/products'),
+      api('/admin/orders'), api('/admin/campaigns'), api('/admin/coupons'),
+      api('/admin/store'), api('/admin/inquiries')
+    ]);
+    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries });
+    renderAll();
+  } catch(e){ toast(e.message); }
+}
+
+function renderAll(){
+  const st = state.store || {};
+  document.getElementById('sideStoreName').textContent = st.name || '鲜果集';
+  document.getElementById('sideInitial').textContent = Array.from(st.name || '果')[0] || '果';
+  document.getElementById('badgeProducts').textContent = state.products.length;
+  document.getElementById('badgeOrders').textContent = state.stats.pendingShip || 0;
+  document.getElementById('badgeInquiries').textContent = state.stats.unreadInquiries || 0;
+  renderOverview(); renderCategorySelects(); renderProducts(); renderOrders(); renderMarketing(); renderStore(); renderInquiries();
+}
+
+function renderOverview(){
+  const s = state.stats;
+  document.getElementById('kpiCards').innerHTML = `
+    <div class="stat"><div class="label">累计有效营收</div><div class="val orange">¥${yuan(s.revenue)}</div><div class="meta">总订单 ${s.orderCount||0} 笔 · 顾客 ${s.userCount||0} 位</div></div>
+    <div class="stat"><div class="label">待发货订单</div><div class="val">${s.pendingShip||0}</div><div class="meta">售后待审核 ${s.refundCount||0} 笔</div></div>
+    <div class="stat"><div class="label">在售商品</div><div class="val green">${s.onSaleCount||0} / ${s.productCount||0}</div><div class="meta">低库存规格预警 ${s.lowStockCount||0} 个</div></div>
+    <div class="stat"><div class="label">待跟进留言</div><div class="val">${s.unreadInquiries||0}</div><div class="meta">累计咨询 ${s.inquiryCount||0} 条</div></div>
+  `;
+  const recent = (state.orders || []).slice(0, 6);
+  document.getElementById('recentOrders').innerHTML = recent.length ? `<table><thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>时间</th></tr></thead><tbody>` +
+    recent.map(o => {
+      const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
+      const items = (o.items||[]).map(i => `${esc(i.name)}(${esc(i.label)})×${i.qty}`).join('、');
+      return `<tr><td><code>${esc(o.id.slice(-10).toUpperCase())}</code></td><td>${items}</td><td class="price">¥${yuan(o.total)}</td><td><span class="pill ${cls}">${lbl}</span></td><td>${esc((o.createdAt||'').slice(0,16).replace('T',' '))}</td></tr>`;
+    }).join('') + `</tbody></table>` : '<div style="color:var(--muted);padding:14px 0">暂无订单，顾客在小程序下单后将实时显示在这里。</div>';
+}
+
+function renderCategorySelects(){
+  const filter = document.getElementById('prodCatFilter');
+  const prev = filter.value;
+  filter.innerHTML = '<option value="">全部分类</option>' + state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  filter.value = prev;
+  document.getElementById('pmCategory').innerHTML = state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+}
+
+function renderProducts(){
+  const q = (document.getElementById('prodSearch').value || '').trim().toLowerCase();
+  const cat = document.getElementById('prodCatFilter').value;
+  const catName = id => (state.categories.find(c => c.id === id) || {}).name || id;
+  const list = state.products.filter(p => (!cat || p.category === cat) && (!q || (p.name + p.origin + p.tag).toLowerCase().includes(q)));
+  document.getElementById('productTable').innerHTML = list.map(p => {
+    const skus = (p.skus || []).map(s => `${esc(s.label)} <b class="price">¥${yuan(s.price)}</b> (${s.stock}件)`).join('<br>');
+    const totalStock = (p.skus || []).reduce((n, s) => n + (s.stock || 0), 0);
+    return `<tr>
+      <td><div class="row" style="flex-wrap:nowrap">${imgPreview(p.image)}<div><b>${esc(p.name)}</b> ${p.selfOperated?'<span class="pill pill-orange">自营</span>':''} ${p.featured?'<span class="pill pill-green">精选</span>':''}<div style="font-size:12px;color:var(--muted)">${esc(p.origin||'')} ${esc(p.tag||'')}</div></div></div></td>
+      <td>${esc(catName(p.category))}</td>
+      <td style="font-size:12px;line-height:1.6">${skus}</td>
+      <td>${totalStock <= 10 ? `<span class="pill pill-red">${totalStock}</span>` : totalStock}</td>
+      <td>${p.sold || 0}</td>
+      <td><span class="pill ${p.onSale?'pill-green':'pill-gray'}">${p.onSale?'在售':'已下架'}</span></td>
+      <td><div class="row">
+        <button class="btn-ghost btn-sm" onclick="openProductModal('${esc(p.id)}')">编辑</button>
+        <button class="btn-ghost btn-sm" onclick="toggleSale('${esc(p.id)}')">${p.onSale?'下架':'上架'}</button>
+        <button class="btn-danger btn-sm" onclick="deleteProduct('${esc(p.id)}')">删除</button>
+      </div></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:32px">没有符合条件的商品</td></tr>';
+}
+
+function addSkuRow(s={label:'', price:2990, originalPrice:3990, stock:50, id:''}){
+  const div = document.createElement('div');
+  div.className = 'sku-row';
+  div.dataset.id = s.id || '';
+  div.innerHTML = `
+    <input class="sku-label" placeholder="如 500g" value="${esc(s.label)}">
+    <input class="sku-price" type="number" step="0.01" min="0.01" value="${(Number(s.price||0)/100).toFixed(2)}">
+    <input class="sku-orig" type="number" step="0.01" min="0" value="${s.originalPrice?(Number(s.originalPrice)/100).toFixed(2):''}" placeholder="选填">
+    <input class="sku-stock" type="number" min="0" value="${s.stock ?? 50}">
+    <button class="btn-danger btn-sm" onclick="this.parentElement.remove()">删</button>
+  `;
+  document.getElementById('skuRows').appendChild(div);
+}
+
+function openProductModal(id){
+  const p = id ? state.products.find(x => x.id === id) : null;
+  document.getElementById('pmTitle').textContent = p ? '编辑商品' : '新增商品';
+  document.getElementById('pmId').value = p ? p.id : '';
+  document.getElementById('pmName').value = p ? p.name : '';
+  document.getElementById('pmCategory').value = p ? p.category : (state.categories[0]?.id || 'fruit');
+  document.getElementById('pmOrigin').value = p ? (p.origin || '') : '';
+  document.getElementById('pmTag').value = p ? (p.tag || '') : '当季直发';
+  document.getElementById('pmImage').value = p ? (p.image || '') : 'strawberry';
+  document.getElementById('pmDesc').value = p ? (p.description || '') : '';
+  document.getElementById('pmOnSale').checked = p ? !!p.onSale : true;
+  document.getElementById('pmSelf').checked = p ? !!p.selfOperated : true;
+  document.getElementById('pmFeatured').checked = p ? !!p.featured : false;
+  document.getElementById('skuRows').innerHTML = '';
+  (p && p.skus?.length ? p.skus : [{label:'500g',price:2990,originalPrice:3990,stock:50},{label:'1kg',price:5590,originalPrice:6990,stock:30}]).forEach(addSkuRow);
+  renderPresetChips();
+  document.getElementById('productModal').classList.add('open');
+}
+
+function renderPresetChips(){
+  const cur = document.getElementById('pmImage').value;
+  document.getElementById('presetPhotos').innerHTML = PRESETS.map(([k,n]) =>
+    `<button type="button" class="preset-chip ${cur===k?'chosen':''}" onclick="document.getElementById('pmImage').value='${k}';renderPresetChips()">${n}</button>`
+  ).join('');
+}
+
+async function uploadPhoto(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const res = await fetch(API_BASE + '/admin/upload', { method:'POST', headers:{ Authorization:'Bearer ' + adminKey }, body: fd });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || '上传失败');
+    document.getElementById('pmImage').value = data.url;
+    renderPresetChips();
+    toast('图片上传成功');
+  } catch(e){ toast(e.message); }
+  input.value = '';
+}
+
+async function saveProduct(){
+  const skus = [...document.querySelectorAll('#skuRows .sku-row')].map(r => ({
+    id: r.dataset.id || '',
+    label: r.querySelector('.sku-label').value.trim(),
+    price: Math.round(Number(r.querySelector('.sku-price').value || 0) * 100),
+    originalPrice: Math.round(Number(r.querySelector('.sku-orig').value || 0) * 100),
+    stock: parseInt(r.querySelector('.sku-stock').value || '0', 10)
+  }));
+  const body = {
+    name: document.getElementById('pmName').value.trim(),
+    category: document.getElementById('pmCategory').value,
+    origin: document.getElementById('pmOrigin').value.trim(),
+    tag: document.getElementById('pmTag').value.trim(),
+    image: document.getElementById('pmImage').value.trim(),
+    description: document.getElementById('pmDesc').value.trim(),
+    onSale: document.getElementById('pmOnSale').checked,
+    selfOperated: document.getElementById('pmSelf').checked,
+    featured: document.getElementById('pmFeatured').checked,
+    skus
+  };
+  const pid = document.getElementById('pmId').value;
+  try {
+    await api(pid ? '/admin/products/' + pid : '/admin/products', pid ? 'PUT' : 'POST', body);
+    closeModal('productModal');
+    toast(pid ? '商品已更新' : '新商品已上架');
+    refreshAll();
+  } catch(e){ toast(e.message); }
+}
+
+async function toggleSale(id){
+  const p = state.products.find(x => x.id === id);
+  if(!p) return;
+  try {
+    await api('/admin/products/' + id, 'PUT', {
+      name:p.name, category:p.category, origin:p.origin, tag:p.tag, image:p.image,
+      description:p.description, onSale:!p.onSale, selfOperated:p.selfOperated, featured:p.featured, skus:p.skus
+    });
+    toast(p.onSale ? '已下架' : '已重新上架');
+    refreshAll();
+  } catch(e){ toast(e.message); }
+}
+
+async function deleteProduct(id){
+  if(!confirm('确认永久删除该商品？')) return;
+  try { await api('/admin/products/' + id, 'DELETE'); toast('商品已删除'); refreshAll(); } catch(e){ toast(e.message); }
+}
+
+async function loadOrders(){
+  try { state.orders = await api('/admin/orders'); renderOrders(); } catch(e){ toast(e.message); }
+}
+
+function renderOrders(){
+  const tabs = [['','全部'],['paid','待发货'],['refunding','售后待审'],['unpaid','待付款'],['shipped','待收货'],['completed','已完成'],['cancelled','已取消']];
+  document.getElementById('orderTabs').innerHTML = tabs.map(([v,l]) =>
+    `<button class="tab ${state.orderStatus===v?'active':''}" onclick="state.orderStatus='${v}';renderOrders()">${l}</button>`
+  ).join('');
+  const list = state.orders.filter(o => !state.orderStatus || o.status === state.orderStatus);
+  document.getElementById('orderList').innerHTML = list.map(o => {
+    const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
+    const items = (o.items||[]).map(i => `<div class="row between" style="padding:5px 0;border-bottom:1px dashed var(--line)"><span>${esc(i.name)} <span style="color:var(--muted)">(${esc(i.label)} × ${i.qty})</span></span><span class="price">¥${yuan(i.price*i.qty)}</span></div>`).join('');
+    const addr = o.address && o.address.name ? `${esc(o.address.name)} ${esc(o.address.phone)} · ${esc(o.address.region)} ${esc(o.address.detail)}` : '虚拟卡券/无收货地址';
+    return `<div class="card">
+      <div class="row between" style="margin-bottom:10px">
+        <div><b>订单 #${esc(o.id.slice(-12).toUpperCase())}</b> <span class="pill ${cls}">${lbl}</span></div>
+        <div style="font-size:12px;color:var(--muted)">${esc((o.createdAt||'').slice(0,19).replace('T',' '))}</div>
+      </div>
+      ${items}
+      <div style="margin-top:10px;font-size:13px;color:var(--muted)">收货：${addr}</div>
+      ${o.note?`<div style="font-size:13px;color:var(--muted)">备注：${esc(o.note)}</div>`:''}
+      ${o.tracking?`<div style="font-size:13px;color:var(--green)">物流单号：${esc(o.tracking)}</div>`:''}
+      ${o.refundReason?`<div style="font-size:13px;color:var(--danger)">售后原因：${esc(o.refundReason)}</div>`:''}
+      <div class="row between" style="margin-top:12px">
+        <div>实付 <b class="price" style="font-size:18px">¥${yuan(o.total)}</b> <span style="font-size:12px;color:var(--muted)">(含运费 ¥${yuan(o.freight)}${o.discount?`，券减 ¥${yuan(o.discount)}`:''}${o.passUsed?`，卡抵 ¥${yuan(o.passUsed)}`:''})</span></div>
+        <div class="row">
+          ${o.status==='paid'?`<button class="btn-primary btn-sm" onclick="shipOrder('${esc(o.id)}')">填写单号发货</button>`:''}
+          ${o.status==='refunding'?`<button class="btn-green btn-sm" onclick="orderAct('${esc(o.id)}','approve-refund')">同意退款</button><button class="btn-danger btn-sm" onclick="orderAct('${esc(o.id)}','reject-refund')">驳回售后</button>`:''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') || '<div class="card" style="text-align:center;color:var(--muted)">该状态下暂无订单</div>';
+}
+
+async function shipOrder(id){
+  const tracking = prompt('请输入快递公司及物流单号（如：顺丰 SF1234567890）');
+  if(!tracking) return;
+  try { await api(`/admin/orders/${id}/ship`, 'POST', { tracking }); toast('订单已发货'); refreshAll(); } catch(e){ toast(e.message); }
+}
+async function orderAct(id, act){
+  try { await api(`/admin/orders/${id}/${act}`, 'POST', {}); toast('处理成功'); refreshAll(); } catch(e){ toast(e.message); }
+}
+
+function renderMarketing(){
+  document.getElementById('campaignList').innerHTML = (state.campaigns||[]).map(c => `
+    <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div>
+        <span class="pill ${c.kind==='flash'?'pill-orange':'pill-green'}">${c.kind==='flash'?'限时抢购':'超值拼团'}</span>
+        <b>${esc(c.title)}</b>
+        <div style="font-size:12px;color:var(--muted)">活动价 <span class="price">¥${yuan(c.price)}</span> / 原价 ¥${yuan(c.originalPrice)} ${c.badge?'· '+esc(c.badge):''}</div>
+      </div>
+      <button class="btn-danger btn-sm" onclick="delCampaign('${esc(c.id)}')">删除</button>
+    </div>
+  `).join('') || '<div style="color:var(--muted)">暂无活动</div>';
+
+  document.getElementById('couponList').innerHTML = (state.coupons||[]).map(c => `
+    <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(c.title)}</b><div style="font-size:12px;color:var(--muted)">减 <span class="price">¥${yuan(c.amount)}</span>（满 ¥${yuan(c.minimum)} 可用）· ${c.points?c.points+' 积分兑换':'免费领'}</div></div>
+      <button class="btn-danger btn-sm" onclick="delCoupon('${esc(c.id)}')">删除</button>
+    </div>
+  `).join('') || '<div style="color:var(--muted)">暂无优惠券</div>';
+}
+
+function openCampaignModal(){
+  const sel = document.getElementById('cmSku');
+  sel.innerHTML = state.products.flatMap(p => (p.skus||[]).map(s => `<option value="${esc(s.id)}">${esc(p.name)} - ${esc(s.label)} (¥${yuan(s.price)})</option>`)).join('');
+  document.getElementById('campaignModal').classList.add('open');
+}
+async function saveCampaign(){
+  try {
+    await api('/admin/campaigns', 'POST', {
+      kind: document.getElementById('cmKind').value,
+      skuId: document.getElementById('cmSku').value,
+      title: document.getElementById('cmTitle').value.trim(),
+      price: Math.round(Number(document.getElementById('cmPrice').value||0)*100),
+      badge: document.getElementById('cmBadge').value.trim(),
+      targetSize: parseInt(document.getElementById('cmTarget').value||'2',10),
+      active: true
+    });
+    closeModal('campaignModal'); toast('活动已创建'); refreshAll();
+  } catch(e){ toast(e.message); }
+}
+async function delCampaign(id){ try { await api('/admin/campaigns/' + id, 'DELETE'); toast('已删除'); refreshAll(); } catch(e){ toast(e.message); } }
+
+function openCouponModal(){ document.getElementById('couponModal').classList.add('open'); }
+async function saveCoupon(){
+  try {
+    await api('/admin/coupons', 'POST', {
+      title: document.getElementById('cpTitle').value.trim(),
+      amount: Math.round(Number(document.getElementById('cpAmount').value||0)*100),
+      minimum: Math.round(Number(document.getElementById('cpMin').value||0)*100),
+      points: parseInt(document.getElementById('cpPoints').value||'0', 10)
+    });
+    closeModal('couponModal'); toast('优惠券已创建'); refreshAll();
+  } catch(e){ toast(e.message); }
+}
+async function delCoupon(id){ try { await api('/admin/coupons/' + id, 'DELETE'); toast('已删除'); refreshAll(); } catch(e){ toast(e.message); } }
+
+function renderStore(){
+  const s = state.store || {};
+  document.getElementById('stName').value = s.name || '';
+  document.getElementById('stBossName').value = s.bossName || '';
+  document.getElementById('stBossTitle').value = s.bossTitle || '';
+  document.getElementById('stPhone').value = s.phone || '';
+  document.getElementById('stWeChat').value = s.wechat || '';
+  document.getElementById('stHours').value = s.hours || '';
+  document.getElementById('stAddress').value = s.address || '';
+  document.getElementById('stNotice').value = s.notice || '';
+  document.getElementById('stDesc').value = s.description || '';
+}
+async function saveStore(){
+  try {
+    await api('/admin/store', 'PUT', {
+      name: document.getElementById('stName').value.trim(),
+      bossName: document.getElementById('stBossName').value.trim(),
+      bossTitle: document.getElementById('stBossTitle').value.trim(),
+      contact: document.getElementById('stBossName').value.trim() || '门店客服',
+      phone: document.getElementById('stPhone').value.trim(),
+      wechat: document.getElementById('stWeChat').value.trim(),
+      hours: document.getElementById('stHours').value.trim(),
+      address: document.getElementById('stAddress').value.trim(),
+      notice: document.getElementById('stNotice').value.trim(),
+      description: document.getElementById('stDesc').value.trim()
+    });
+    toast('店铺配置已保存'); refreshAll();
+  } catch(e){ toast(e.message); }
+}
+
+async function loadInquiries(){ try { state.inquiries = await api('/admin/inquiries'); renderInquiries(); } catch(e){ toast(e.message); } }
+function renderInquiries(){
+  const list = [...(state.inquiries||[])].reverse();
+  document.getElementById('inquiryList').innerHTML = list.map(i => `
+    <div class="row between" style="padding:12px 0;border-bottom:1px solid var(--line)">
+      <div>
+        <span class="pill ${i.type==='business'?'pill-orange':'pill-green'}">${i.type==='business'?'企业采购':'顾客咨询'}</span>
+        <b>${esc(i.name)}</b> · ${esc(i.phone)} ${i.product?`· 咨询商品：<code>${esc(i.product)}</code>`:''}
+        <div style="margin-top:4px">${esc(i.message)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${esc((i.created||'').slice(0,19).replace('T',' '))}</div>
+      </div>
+      <div>${i.resolved?'<span class="pill pill-gray">已处理</span>':`<button class="btn-green btn-sm" onclick="resolveInq('${esc(i.id)}')">标记已处理</button>`}</div>
+    </div>
+  `).join('') || '<div style="color:var(--muted);text-align:center;padding:24px">暂无客户留言</div>';
+}
+async function resolveInq(id){ try { await api(`/admin/inquiries/${id}/resolve`, 'POST', {}); toast('已标记处理'); refreshAll(); } catch(e){ toast(e.message); } }
+
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+init();
+</script>
+</body>
+</html>
