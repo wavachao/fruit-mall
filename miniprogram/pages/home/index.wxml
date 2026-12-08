@@ -4,7 +4,7 @@
   <view wx:if="{{tab === 'shop'}}">
     <view class="shop-top-wash">
       <view class="row tools">
-        <view class="search row grow" bindtap="filter" aria-role="button">
+        <view class="search row grow" bindtap="filter" data-focus="1" aria-role="button">
           <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
           <text class="grow muted">搜索水果、干货、特产、产地</text>
           <text class="search-cta">搜索</text>
@@ -186,7 +186,7 @@
               <view class="chevron"></view>
             </view>
           </view>
-          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" bind:quickadd="quickAdd" />
+          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" bind:quickadd="quickAdd" bind:quicksub="quickSub" />
         </view>
 
         <!-- B2B & SERVICE -->
@@ -201,7 +201,7 @@
     </view>
 
     <!-- FLOATING QUICK ACTIONS -->
-    <view wx:if="{{!catalogOnly}}" class="float-tools">
+    <view wx:if="{{!catalogOnly}}" class="float-tools {{showFloatTools ? 'visible' : 'hidden'}}">
       <button class="float-btn" hover-class="spring-btn" hover-stay-time="60" open-type="share" data-tab="shop" aria-label="分享商城">
         <image src="/assets/ui/globe.png" mode="aspectFit" />
       </button>
@@ -266,7 +266,7 @@
       <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="saveContact">存入手机通讯录</button>
     </view>
 
-    <view class="card-tiles">
+    <view class="card-tiles {{merchant.wechat ? 'cols-2' : 'cols-3'}}">
       <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="call">
         <text class="strong small">拨打电话</text>
         <text class="tiny muted">{{merchant.phone || '在线联系'}}</text>
@@ -327,7 +327,7 @@
       <view class="panel stack intro-box">
         <view class="intro-head">「品牌介绍」</view>
         <text class="intro-copy">{{merchant.description}}</text>
-        <view class="rule"><text class="strong">主营品类</text>　时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒</view>
+        <view class="rule"><text class="strong">主营品类</text>　{{siteCategoriesText}}</view>
         <view wx:if="{{merchant.hours}}" class="rule"><text class="strong">营业时间</text>　{{merchant.hours}}</view>
         <view wx:if="{{merchant.address}}" class="rule row between" bindtap="map"><text class="grow">📍 {{merchant.address}}</text><view class="chevron"></view></view>
       </view>
@@ -398,11 +398,19 @@
 
       <view class="panel">
         <view class="row between collection-bar">
-          <view class="grow col-item" data-mode="history" bindtap="go">足迹</view>
+          <view class="grow col-item" data-mode="history" bindtap="go">
+            <text>足迹</text>
+            <text wx:if="{{loggedIn && historyCount > 0}}" class="col-count">{{historyCount}}</text>
+          </view>
           <view class="divider"></view>
-          <view class="grow col-item" data-mode="favorites" bindtap="go">收藏</view>
+          <view class="grow col-item" data-mode="favorites" bindtap="go">
+            <text>收藏</text>
+            <text wx:if="{{loggedIn && favoritesCount > 0}}" class="col-count">{{favoritesCount}}</text>
+          </view>
           <view class="divider"></view>
-          <view class="grow col-item" data-mode="follow" bindtap="go">我的关注</view>
+          <view class="grow col-item" data-mode="follow" bindtap="go">
+            <text>我的关注</text>
+          </view>
         </view>
         <view class="row between order-head">
           <text class="heading">我的订单</text>
@@ -410,7 +418,10 @@
         </view>
         <view class="order-grid">
           <view wx:for="{{orderLinks}}" wx:key="id" class="order-item" hover-class="spring-press" hover-stay-time="60" bindtap="orders" data-id="{{item.id}}" role="button">
-            <image class="order-icon" src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
+            <view class="order-icon-wrap">
+              <image class="order-icon" src="/assets/ui/{{item.icon}}.png" mode="aspectFit" />
+              <text wx:if="{{item.count > 0}}" class="order-badge">{{item.count > 99 ? '99+' : item.count}}</text>
+            </view>
             <text class="small">{{item.name}}</text>
           </view>
         </view>

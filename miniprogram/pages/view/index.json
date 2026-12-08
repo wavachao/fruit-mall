@@ -1,4 +1,5 @@
 {
+  "enablePullDownRefresh": true,
   "navigationBarBackgroundColor": "@navBgColor",
   "navigationBarTextStyle": "@navTxtStyle",
   "backgroundColor": "@bgColor",

@@ -271,6 +271,73 @@ function decorateProduct(product) {
 
 const presentation = decorateProduct
 
+function attachCartState(products, cartLines) {
+  const skuQtyMap = {}
+  for (const line of (cartLines || [])) {
+    if (!line) continue
+    const skuId = line.sku || line.skuId || ''
+    const qty = Number(line.qty || 0)
+    if (skuId && qty > 0) {
+      skuQtyMap[skuId] = (skuQtyMap[skuId] || 0) + qty
+    }
+  }
+  return (products || []).map(product => {
+    const skus = product.skus || []
+    const cartBySku = {}
+    const inCartSkuIds = []
+    let cartQty = 0
+    for (const s of skus) {
+      const q = skuQtyMap[s.id] || 0
+      if (q > 0) {
+        cartBySku[s.id] = q
+        inCartSkuIds.push(s.id)
+        cartQty += q
+      }
+    }
+    const cartSkuCount = inCartSkuIds.length
+    const activeCartSkuId = cartSkuCount === 1
+      ? inCartSkuIds[0]
+      : (product.defaultSkuId || (skus[0] ? skus[0].id : ''))
+    const activeSkuObj = skus.find(s => s.id === activeCartSkuId) || null
+    const activeCartSkuStock = activeSkuObj ? Number(activeSkuObj.stock || 0) : 0
+    const multiSku = skus.length > 1
+    const firstPrice = skus[0] ? skus[0].price : 0
+    const priceVaries = skus.length > 1 && skus.some(s => s.price !== firstPrice)
+    return {
+      ...product,
+      cartQty,
+      cartSkuCount,
+      activeCartSkuId,
+      activeCartSkuStock,
+      multiSku,
+      priceVaries,
+      cartBySku
+    }
+  })
+}
+
+function cartCountByCategory(cartLines, allProducts) {
+  const skuToCat = {}
+  const prodToCat = {}
+  for (const p of (allProducts || [])) {
+    if (!p || !p.category) continue
+    if (p.id) prodToCat[p.id] = p.category
+    for (const s of (p.skus || [])) {
+      if (s && s.id) skuToCat[s.id] = p.category
+    }
+  }
+  const counts = {}
+  for (const line of (cartLines || [])) {
+    if (!line) continue
+    const qty = Number(line.qty || 0)
+    if (qty <= 0) continue
+    const skuId = line.sku || line.skuId || ''
+    const cat = line.category || (line.productId && prodToCat[line.productId]) || (skuId && skuToCat[skuId]) || ''
+    if (cat) counts[cat] = (counts[cat] || 0) + qty
+  }
+  return counts
+}
+
 function bindLine(line) {
   return {
     ...line,
@@ -342,5 +409,6 @@ module.exports = {
   getAdminToken, setAdminToken, merchantLogin, merchantLogout,
   merchantSSO, merchantBindCurrentWechat, merchantUnbindCurrentWechat,
   maskPhone, config, money, splitPrice, date, today, picture, presentation, decorateProduct,
+  attachCartState, cartCountByCategory,
   bindLine, bindOrder, route, open, tip, confirm
 }

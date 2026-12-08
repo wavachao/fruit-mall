@@ -8,10 +8,10 @@ const tabs = [
   { id: 'me', name: '我的', icon: 'me' }
 ]
 const orderLinks = [
-  { id: 'unpaid', name: '待付款', icon: 'wallet' },
-  { id: 'paid', name: '待发货', icon: 'box' },
-  { id: 'shipped', name: '待收货', icon: 'truck' },
-  { id: 'after-sale', name: '退换货', icon: 'undo' }
+  { id: 'unpaid', name: '待付款', icon: 'wallet', count: 0 },
+  { id: 'paid', name: '待发货', icon: 'box', count: 0 },
+  { id: 'shipped', name: '待收货', icon: 'truck', count: 0 },
+  { id: 'after-sale', name: '退换货', icon: 'undo', count: 0 }
 ]
 const apps = [
   { id: 'flash', name: '限时抢购', icon: 'clock', bg: 'c-orange' },
@@ -65,9 +65,11 @@ Page({
     categories: [], products: [], campaigns: [],
     catalogOnly: m.config.catalogOnly, merchant: merchantFallback,
     merchantInitial: initialOf(merchantFallback.name), loggedIn: m.isLoggedIn(),
-    cartCount: 0, usableCoupons: 0, profile: {}, maskedPhone: '',
+    cartCount: 0, usableCoupons: 0, historyCount: 0, favoritesCount: 0, profile: {}, maskedPhone: '',
     memberCode: '800001', pass: {}, passBalance: '', passExpiry: '', passActive: false,
     checked: false, busy: true, error: '', liked: false,
+    siteCategoriesText: '时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒',
+    showFloatTools: false,
     themeClass: 'theme-light', glassClass: 'glass-on',
     // Motion & micro-interaction state
     flyOrbs: [], cartBump: false, likePop: false,
@@ -101,6 +103,8 @@ Page({
     this._unloaded = false
     this._timers = new Set()
     this._orbSeq = 0
+    this._cartLines = []
+    this._rawProducts = []
     const tab = this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop'
     this.setData({ tab, activeTabIndex: this.tabIndexOf(tab) })
     const app = getApp()
@@ -212,6 +216,24 @@ Page({
       show()
     }
   },
+  onPageScroll(e) {
+    if (this.data.tab !== 'shop') return
+    const shouldShow = !!(e && e.scrollTop > 180)
+    if (shouldShow !== this.data.showFloatTools) {
+      this.setData({ showFloatTools: shouldShow })
+    }
+  },
+  buildOrderLinks(counts) {
+    const c = counts || {}
+    return orderLinks.map(link => {
+      let count = 0
+      if (link.id === 'unpaid') count = Number(c.unpaid || 0)
+      else if (link.id === 'paid') count = Number(c.paid || 0)
+      else if (link.id === 'shipped') count = Number(c.shipped || 0)
+      else if (link.id === 'after-sale') count = Number(c.refunding || c.afterSale || 0)
+      return { ...link, count }
+    })
+  },
   reload() {
     this.load(false)
   },
@@ -231,12 +253,16 @@ Page({
         priceText: m.money(c.price),
         origText: m.money(c.originalPrice)
       }))
+      this._rawProducts = products.map(m.presentation)
+      const catNames = (categories || []).map(c => c.name).filter(Boolean)
+      const siteCategoriesText = catNames.length ? catNames.join(' · ') : '时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒'
       this.setData({
         categories: categories.filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) })),
-        products: products.map(m.presentation),
+        products: m.attachCartState(this._rawProducts, this._cartLines || []),
         campaigns: formattedCampaigns,
         merchant: { ...merchantFallback, ...merchant },
         merchantInitial: initialOf(merchant.name || merchantFallback.name),
+        siteCategoriesText,
         pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {},
         error: ''
       })
@@ -251,30 +277,47 @@ Page({
     if (m.config.catalogOnly) return
     const cleared = {
       loggedIn: false, profile: {}, maskedPhone: '', usableCoupons: 0,
+      historyCount: 0, favoritesCount: 0, orderLinks: this.buildOrderLinks({}),
       cartCount: 0, passBalance: '', passExpiry: '', passActive: false, checked: false
     }
     if (!m.isLoggedIn()) {
-      this.setData(cleared)
+      this._cartLines = []
+      const patch = this._rawProducts && this._rawProducts.length
+        ? { ...cleared, products: m.attachCartState(this._rawProducts, []) }
+        : cleared
+      this.setData(patch)
       return
     }
     try {
       const profile = await m.account('/me')
       const passActive = !!(profile.pass && (!profile.pass.expiresAt || new Date(profile.pass.expiresAt).getTime() > Date.now()))
-      this.setData({
+      this._cartLines = Array.isArray(profile.cartItems) ? profile.cartItems : (profile.cart || [])
+      const patch = {
         loggedIn: true,
         profile,
         maskedPhone: m.maskPhone(profile.phone),
         memberCode: (profile.id || '800001').replace(/[^0-9a-f]/gi, '').slice(-6).toUpperCase() || '800001',
         usableCoupons: (profile.coupons || []).filter(c => !c.used).length,
-        cartCount: (profile.cart || []).reduce((count, line) => count + line.qty, 0),
+        historyCount: (profile.history || []).length,
+        favoritesCount: (profile.favorites || []).length,
+        orderLinks: this.buildOrderLinks(profile.orderCounts),
+        cartCount: this._cartLines.reduce((count, line) => count + Number(line.qty || 0), 0),
         passActive,
         passBalance: passActive ? m.money(profile.pass.balance) : '',
         passExpiry: passActive ? m.date(profile.pass.expiresAt) : '',
         checked: profile.checkIn === m.today()
-      })
+      }
+      if (this._rawProducts && this._rawProducts.length) {
+        patch.products = m.attachCartState(this._rawProducts, this._cartLines)
+      }
+      this.setData(patch)
     } catch (error) {
       if (error.authRequired) {
-        this.setData(cleared)
+        this._cartLines = []
+        const patch = this._rawProducts && this._rawProducts.length
+          ? { ...cleared, products: m.attachCartState(this._rawProducts, []) }
+          : cleared
+        this.setData(patch)
       } else if (this.data.tab === 'me' || this.data.tab === 'pass') {
         m.tip(error.message)
       }
@@ -283,7 +326,7 @@ Page({
   switchTab(event) {
     const tab = event.currentTarget.dataset.id
     if (tab !== this.data.tab) haptic('light')
-    this.setData({ tab, activeTabIndex: this.tabIndexOf(tab) })
+    this.setData({ tab, activeTabIndex: this.tabIndexOf(tab), showFloatTools: false })
     const app = getApp()
     if (app && app.syncNavBar) app.syncNavBar('home', tab)
     wx.pageScrollTo({ scrollTop: 0, duration: 0 })
@@ -294,13 +337,13 @@ Page({
     const app = getApp()
     if (mode === 'passTab') {
       haptic('light')
-      this.setData({ tab: 'pass', activeTabIndex: this.tabIndexOf('pass') })
+      this.setData({ tab: 'pass', activeTabIndex: this.tabIndexOf('pass'), showFloatTools: false })
       if (app && app.syncNavBar) app.syncNavBar('home', 'pass')
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
       this.refreshAccount()
     } else if (mode === 'shopTab') {
       haptic('light')
-      this.setData({ tab: 'shop', activeTabIndex: this.tabIndexOf('shop') })
+      this.setData({ tab: 'shop', activeTabIndex: this.tabIndexOf('shop'), showFloatTools: false })
       if (app && app.syncNavBar) app.syncNavBar('home', 'shop')
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     } else m.open(mode, id ? { id } : {})
@@ -316,7 +359,11 @@ Page({
     try {
       const lines = await m.account('/cart/' + sku, 'PUT', { delta: 1 })
       if (Array.isArray(lines)) {
-        this.setData({ cartCount: lines.reduce((count, line) => count + line.qty, 0) })
+        this._cartLines = lines
+        this.setData({
+          cartCount: lines.reduce((count, line) => count + Number(line.qty || 0), 0),
+          products: m.attachCartState(this._rawProducts && this._rawProducts.length ? this._rawProducts : this.data.products, this._cartLines)
+        })
       } else {
         await this.refreshAccount()
       }
@@ -327,8 +374,37 @@ Page({
       m.tip(error.message)
     }
   },
+  async quickSub(event) {
+    const { sku, multiSkuInCart } = event.detail || {}
+    if (!sku) return
+    if (!m.requireLogin()) return
+    if (multiSkuInCart) {
+      const goCart = await m.confirm('多规格商品', '该商品有多个规格在购物车中，前往购物车调整？')
+      if (goCart) m.open('cart')
+      return
+    }
+    try {
+      const lines = await m.account('/cart/' + sku, 'PUT', { delta: -1 })
+      haptic('light')
+      if (Array.isArray(lines)) {
+        this._cartLines = lines
+        this.setData({
+          cartCount: lines.reduce((count, line) => count + Number(line.qty || 0), 0),
+          products: m.attachCartState(this._rawProducts && this._rawProducts.length ? this._rawProducts : this.data.products, this._cartLines)
+        })
+      } else {
+        await this.refreshAccount()
+      }
+    } catch (error) {
+      if (error.authRequired) return m.open('login')
+      m.tip(error.message)
+    }
+  },
   filter(event) {
-    m.open('catalog', { category: event.currentTarget.dataset.id || '' })
+    const { id, focus } = (event && event.currentTarget && event.currentTarget.dataset) || {}
+    const params = { category: id || '' }
+    if (focus === '1') params.focus = '1'
+    m.open('catalog', params)
   },
   orders(event) {
     const status = event.currentTarget.dataset.id || ''

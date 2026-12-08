@@ -94,12 +94,15 @@ const catalogModes = ['catalog', 'product', 'inquiry']
 Page({
   data: {
     titles, sorting: m.config.catalogOnly ? [] : sorting, states, merchantOrderTabs, drawSlots, photoPresets,
+    hotKeywords: ['草莓', '芒果', '礼盒', '脐橙'],
     mode: '', options: {}, busy: true, sending: false, error: '',
     items: [], categories: [], query: '', category: '', sort: '', selfOnly: false, inStock: false,
-    status: '', selected: {}, detailTab: 'details', cartCount: 0, favorite: false,
+    searchFocus: false, catScrollTop: 0, catCartCounts: {},
+    status: '', selected: {}, detailTab: 'details', cartCount: 0, productCartQty: 0, favorite: false,
     profile: {}, address: blankAddress, addrRegion: [], addressList: [], selectedAddress: {}, qty: 1, specs: [],
     sheet: '', couponSheet: false, couponId: '', couponTitle: '', eligibleCoupons: [],
-    form: {}, selectedTotal: '0.00', freeShipGap: '99.00', freeShipReady: false, freeShipPercent: 0, freeShipJustReady: false,
+    form: {}, selectedTotal: '0.00', selectedPieceCount: 0, checkoutPieceCount: 0,
+    freeShipGap: '99.00', freeShipReady: false, freeShipPercent: 0, freeShipJustReady: false,
     note: '', kind: 'goods', usePass: false, demo: m.config.demo, catalogOnly: m.config.catalogOnly,
     campaigns: [], groups: [],
     // Customer auth state
@@ -238,6 +241,11 @@ Page({
     this._orbSeq = 0
     this._skipNextShow = false
     this._loadedOnce = false
+    this._cartLines = []
+    this._rawCatalogItems = []
+    this._rawGridItems = []
+    this._allProducts = null
+    this._seenCartSkus = {}
     const app = getApp()
     if (app && app.getAppearance) {
       this.applyAppearance(app.getAppearance())
@@ -256,10 +264,24 @@ Page({
     }
     this.setData({
       mode, options, category: options.category || '', status: options.status || '',
+      searchFocus: options.focus === '1',
       editing: !!options.id, choose: options.choose === '1', business: options.id === 'business',
       kind: this.draft ? this.draft.kind : 'goods'
     })
     wx.setNavigationBarTitle({ title: titles[mode] })
+  },
+
+  async onPullDownRefresh() {
+    const { mode, prodEditorOpen } = this.data
+    if (mode === 'address' || mode === 'inquiry' || mode === 'login' || (mode === 'merchant' && prodEditorOpen)) {
+      wx.stopPullDownRefresh()
+      return
+    }
+    try {
+      await this.load()
+    } finally {
+      wx.stopPullDownRefresh()
+    }
   },
 
   onShow() {
@@ -316,6 +338,46 @@ Page({
     return false
   },
 
+  syncCatalogCart(lines, setter) {
+    const apply = setter || (data => this.setData(data))
+    this._cartLines = Array.isArray(lines) ? lines : []
+    const cartCount = this._cartLines.reduce((n, l) => n + Number(l.qty || 0), 0)
+    const rawItems = this._rawCatalogItems && this._rawCatalogItems.length ? this._rawCatalogItems : this.data.items
+    const items = m.attachCartState(rawItems || [], this._cartLines)
+    const catCartCounts = m.cartCountByCategory(this._cartLines, this._allProducts || rawItems || [])
+    apply({ cartCount, items, catCartCounts })
+  },
+
+  applyProductCartState(specs, cartLines) {
+    const skuQtyMap = {}
+    for (const line of (cartLines || [])) {
+      if (!line) continue
+      const skuId = line.sku || line.skuId || ''
+      const qty = Number(line.qty || 0)
+      if (skuId && qty > 0) skuQtyMap[skuId] = (skuQtyMap[skuId] || 0) + qty
+    }
+    const annotated = (specs || []).map(s => ({ ...s, inCartQty: skuQtyMap[s.id] || 0 }))
+    const productCartQty = annotated.reduce((sum, s) => sum + s.inCartQty, 0)
+    return { specs: annotated, productCartQty }
+  },
+
+  formatRewards(rewards, profile, mode) {
+    const myCoupons = (profile && profile.coupons) || []
+    const claimedIds = myCoupons.map(c => c.id)
+    const usedIds = myCoupons.filter(c => c.used).map(c => c.id)
+    const points = Number((profile && profile.points) || 0)
+    return (rewards || [])
+      .filter(c => mode !== 'points' || c.points > 0)
+      .map(c => ({
+        ...c,
+        amountText: m.money(c.amount),
+        minimumText: m.money(c.minimum),
+        claimed: claimedIds.includes(c.id),
+        used: usedIds.includes(c.id),
+        insufficientPoints: mode === 'points' && Number(c.points || 0) > points
+      }))
+  },
+
   async load() {
     const { mode, options } = this.data
     if (authModes.includes(mode) && !m.isLoggedIn()) {
@@ -334,37 +396,59 @@ Page({
           const url = '/products?category=' + encodeURIComponent(category) +
             '&q=' + encodeURIComponent(query) + '&sort=' + sort +
             '&stock=' + (inStock ? '1' : '0') + '&self=' + (selfOnly ? '1' : '0')
-          const [products, categories] = await Promise.all([m.request(url), m.request('/categories')])
+          const isFiltered = !!(category || query || selfOnly || inStock)
+          const needAllProducts = !this._allProducts && isFiltered && !m.config.catalogOnly && m.isLoggedIn()
+          const [products, categories, allProducts] = await Promise.all([
+            m.request(url),
+            m.request('/categories'),
+            needAllProducts ? m.request('/products').catch(() => null) : Promise.resolve(null)
+          ])
+          if (!isFiltered) this._allProducts = products
+          else if (Array.isArray(allProducts)) this._allProducts = allProducts
+          this._rawCatalogItems = products.map(m.presentation)
           show({
-            items: products.map(m.presentation),
-            categories: [{ id: '', name: '全部商品' }, ...categories]
+            items: m.attachCartState(this._rawCatalogItems, this._cartLines || []),
+            categories: [{ id: '', name: '全部商品' }, ...categories],
+            catCartCounts: m.cartCountByCategory(this._cartLines || [], this._allProducts || this._rawCatalogItems)
           })
           if (!m.config.catalogOnly && m.isLoggedIn()) {
             m.account('/cart').then(lines => {
-              if (Array.isArray(lines)) show({ cartCount: lines.reduce((n, l) => n + l.qty, 0) })
+              if (Array.isArray(lines)) this.syncCatalogCart(lines, show)
             }).catch(() => {})
+          } else {
+            this._cartLines = []
+            show({ cartCount: 0, catCartCounts: {}, items: m.attachCartState(this._rawCatalogItems, []) })
           }
           break
         }
         case 'product': {
           const p = m.presentation(await m.request('/products/' + options.id))
-          const specs = (p.skus || []).map(s => ({
+          const baseSpecs = (p.skus || []).map(s => ({
             ...s,
+            inCartQty: 0,
             shownPrice: m.money(s.price),
             origText: s.originalPrice && s.originalPrice > s.price ? m.money(s.originalPrice) : ''
           }))
-          const sku = specs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || specs.find(s => s.stock > 0) || specs[0]
-          show({ product: p, specs, sku, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)) })
+          const sku = baseSpecs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || baseSpecs.find(s => s.stock > 0) || baseSpecs[0]
+          show({ product: p, specs: baseSpecs, sku, productCartQty: 0, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)) })
           wx.setNavigationBarTitle({ title: p.name })
           if (m.config.catalogOnly || !m.isLoggedIn()) {
-            show({ favorite: false, cartCount: 0 })
+            this._cartLines = []
+            show({ favorite: false, cartCount: 0, productCartQty: 0 })
             break
           }
           try {
             const profile = await m.account('/me')
+            this._cartLines = Array.isArray(profile.cartItems) ? profile.cartItems : (profile.cart || [])
+            const { specs, productCartQty } = this.applyProductCartState(baseSpecs, this._cartLines)
+            const currentSkuId = (this.data.sku && this.data.sku.id) || (sku && sku.id)
+            const updatedSku = specs.find(s => s.id === currentSkuId) || sku
             show({
+              specs,
+              sku: updatedSku,
+              productCartQty,
               favorite: (profile.favorites || []).includes(p.id),
-              cartCount: (profile.cart || []).reduce((n, l) => n + l.qty, 0)
+              cartCount: this._cartLines.reduce((n, l) => n + Number(l.qty || 0), 0)
             })
             if (!this.recorded) {
               this.recorded = true
@@ -372,16 +456,22 @@ Page({
             }
           } catch {
             this.recorded = false
-            show({ favorite: false, cartCount: 0 })
+            this._cartLines = []
+            show({ favorite: false, cartCount: 0, productCartQty: 0 })
           }
           break
         }
         case 'cart': {
           const items = (await m.account('/cart')).map(m.bindLine)
+          const seen = this._seenCartSkus || {}
           const selected = this.cartLoaded ? { ...this.data.selected } : {}
           for (const item of items) {
-            if (!this.cartLoaded) selected[item.sku] = true
+            if (!this.cartLoaded || !seen[item.sku]) {
+              selected[item.sku] = true
+            }
+            seen[item.sku] = true
           }
+          this._seenCartSkus = seen
           this.cartLoaded = true
           show(this.cartState(items, selected))
           break
@@ -420,9 +510,11 @@ Page({
         case 'history': {
           const [profile, products] = await Promise.all([m.account('/me'), m.request('/products')])
           const list = mode === 'history' ? profile.history : profile.favorites
+          this._cartLines = Array.isArray(profile.cartItems) ? profile.cartItems : (profile.cart || [])
+          this._rawGridItems = (list || []).map(id => products.find(p => p.id === id)).filter(Boolean).map(m.presentation)
           show({
-            items: (list || []).map(id => products.find(p => p.id === id)).filter(Boolean).map(m.presentation),
-            cartCount: (profile.cart || []).reduce((n, l) => n + l.qty, 0)
+            items: m.attachCartState(this._rawGridItems, this._cartLines),
+            cartCount: this._cartLines.reduce((n, l) => n + Number(l.qty || 0), 0)
           })
           break
         }
@@ -436,11 +528,9 @@ Page({
         case 'points':
         case 'coupons': {
           const [profile, rewards] = await Promise.all([m.account('/me'), m.request('/coupons')])
-          const claimed = (profile.coupons || []).map(c => c.id)
           show({
             profile: this.bindProfile(profile),
-            rewards: rewards.filter(c => mode !== 'points' || c.points > 0)
-              .map(c => ({ ...c, amountText: m.money(c.amount), minimumText: m.money(c.minimum), claimed: claimed.includes(c.id) }))
+            rewards: this.formatRewards(rewards, profile, mode)
           })
           break
         }
@@ -457,22 +547,37 @@ Page({
         case 'flash': {
           const campaigns = await m.request('/campaigns?kind=flash')
           show({
-            campaigns: (campaigns || []).map(c => ({
-              ...c, photo: m.picture(c.image), priceText: m.money(c.price), origText: m.money(c.originalPrice),
-              savedText: m.money(Math.max(0, c.originalPrice - c.price))
-            }))
+            campaigns: (campaigns || []).map(c => {
+              const savedCents = Math.max(0, Number(c.originalPrice || 0) - Number(c.price || 0))
+              return {
+                ...c,
+                photo: m.picture(c.image),
+                priceText: m.money(c.price),
+                origText: m.money(c.originalPrice),
+                savedCents,
+                savedText: m.money(savedCents),
+                endsText: c.endsAt ? String(c.endsAt).slice(0, 16).replace('T', ' ') : ''
+              }
+            })
           })
           break
         }
         case 'group': {
-          const [campaigns, groups] = await Promise.all([m.request('/campaigns?kind=group'), m.request('/groups')])
+          const [campaigns, groups, me] = await Promise.all([
+            m.request('/campaigns?kind=group'),
+            m.request('/groups'),
+            m.isLoggedIn() ? m.account('/me').catch(() => null) : Promise.resolve(null)
+          ])
+          const myId = (me && me.id) || ''
           show({
+            profile: me ? this.bindProfile(me) : {},
             campaigns: (campaigns || []).map(c => ({
               ...c, photo: m.picture(c.image), priceText: m.money(c.price), origText: m.money(c.originalPrice)
             })),
             groups: (groups || []).map(g => ({
               ...g, photo: m.picture(g.image), priceText: m.money(g.price),
-              remaining: Math.max(0, g.targetSize - (g.members || []).length)
+              remaining: Math.max(0, g.targetSize - (g.members || []).length),
+              joinedByMe: !!(myId && Array.isArray(g.memberIds) && g.memberIds.includes(myId))
             }))
           })
           break
@@ -577,35 +682,92 @@ Page({
 
   go(event) {
     const { mode, id } = event.currentTarget.dataset
+    if (!mode) return
     m.open(mode, id ? { id } : {})
+  },
+  goShop() { m.open('catalog') },
+  goCard() { wx.reLaunch({ url: '/pages/home/index?tab=card' }) },
+  openCartProduct(event) {
+    const id = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.id
+    if (id) m.open('product', { id })
+  },
+  copyText(event) {
+    const text = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.text
+    if (!text) return
+    wx.setClipboardData({ data: String(text) })
   },
   home() { wx.reLaunch({ url: '/pages/home/index' }) },
   queryInput(event) { this.setData({ query: event.detail.value }) },
-  search() { this.load() },
-  clear() { this.setData({ query: '' }); this.load() },
-  chooseCategory(event) { this.setData({ category: event.currentTarget.dataset.id }); this.load() },
-  toggleSelf() { this.setData({ selfOnly: !this.data.selfOnly }); this.load() },
-  toggleStock() { this.setData({ inStock: !this.data.inStock }); this.load() },
+  search() { this.setData({ searchFocus: false, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 }); this.load() },
+  clear() { this.setData({ query: '', searchFocus: false, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 }); this.load() },
+  pickHotKeyword(event) {
+    const kw = (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kw) || ''
+    this.setData({ query: kw, searchFocus: false, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 })
+    this.load()
+  },
+  resetCatalogFilters() {
+    this.setData({
+      query: '', category: '', selfOnly: false, inStock: false, sort: '', searchFocus: false,
+      catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0
+    })
+    this.load()
+  },
+  resetOrdersFilter() {
+    this.setData({ status: '' })
+    this.load()
+  },
+  resetMerchantOrdersFilter() {
+    this.setData({
+      merchantOrderStatus: 'all',
+      filteredMerchantOrders: this.filterMerchantOrders(this.data.merchantOrders, 'all')
+    })
+  },
+  chooseCategory(event) {
+    this.setData({
+      category: event.currentTarget.dataset.id,
+      catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0
+    })
+    this.load()
+  },
+  toggleSelf() { this.setData({ selfOnly: !this.data.selfOnly, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 }); this.load() },
+  toggleStock() { this.setData({ inStock: !this.data.inStock, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 }); this.load() },
   orderTab(event) { this.setData({ status: event.currentTarget.dataset.id }); this.load() },
   changeSort(event) {
     let id = event.currentTarget.dataset.id
     if (id === 'price' && this.data.sort === 'price') id = 'price-desc'
-    this.setData({ sort: id })
+    this.setData({ sort: id, catScrollTop: this.data.catScrollTop === 0 ? 0.01 : 0 })
     this.load()
   },
   detailTab(event) { this.setData({ detailTab: event.currentTarget.dataset.id }) },
 
   async quickAddCatalog(event) {
-    const { sku, name } = event.currentTarget.dataset
+    const { sku, name, maxed } = event.currentTarget.dataset
+    if (maxed === 1 || maxed === '1' || maxed === true) return m.tip('已达当前规格库存上限')
     const { x, y } = extractTapPoint(event)
     if (!sku || !this.requireLogin()) return
     this.submit(async () => {
       const lines = await m.account('/cart/' + sku, 'PUT', { delta: 1 })
       if (Array.isArray(lines)) {
-        this.setData({ cartCount: lines.reduce((n, l) => n + l.qty, 0) })
+        this.syncCatalogCart(lines)
       }
       this.launchFlyOrb(x, y, '.view-cart-target')
       m.tip('已加入购物车：' + (name || ''))
+    })
+  },
+  async quickSubCatalog(event) {
+    const { sku, multi } = event.currentTarget.dataset
+    if (!sku || !this.requireLogin()) return
+    if (multi === 1 || multi === '1' || multi === true) {
+      const goCart = await m.confirm('多规格商品', '该商品有多个规格在购物车中，前往购物车调整？')
+      if (goCart) m.open('cart')
+      return
+    }
+    this.submit(async () => {
+      const lines = await m.account('/cart/' + sku, 'PUT', { delta: -1 })
+      haptic('light')
+      if (Array.isArray(lines)) {
+        this.syncCatalogCart(lines)
+      }
     })
   },
   quickAddFromGrid(event) {
@@ -614,10 +776,36 @@ Page({
     this.submit(async () => {
       const lines = await m.account('/cart/' + sku, 'PUT', { delta: 1 })
       if (Array.isArray(lines)) {
-        this.setData({ cartCount: lines.reduce((n, l) => n + l.qty, 0) })
+        this._cartLines = lines
+        const raw = this._rawGridItems && this._rawGridItems.length ? this._rawGridItems : this.data.items
+        this.setData({
+          cartCount: lines.reduce((n, l) => n + Number(l.qty || 0), 0),
+          items: m.attachCartState(raw, this._cartLines)
+        })
       }
       this.launchFlyOrb(x, y, '.view-cart-target')
       m.tip('已加入购物车：' + (name || '商品'))
+    })
+  },
+  async quickSubFromGrid(event) {
+    const { sku, multiSkuInCart } = event.detail || {}
+    if (!sku || !this.requireLogin()) return
+    if (multiSkuInCart) {
+      const goCart = await m.confirm('多规格商品', '该商品有多个规格在购物车中，前往购物车调整？')
+      if (goCart) m.open('cart')
+      return
+    }
+    this.submit(async () => {
+      const lines = await m.account('/cart/' + sku, 'PUT', { delta: -1 })
+      haptic('light')
+      if (Array.isArray(lines)) {
+        this._cartLines = lines
+        const raw = this._rawGridItems && this._rawGridItems.length ? this._rawGridItems : this.data.items
+        this.setData({
+          cartCount: lines.reduce((n, l) => n + Number(l.qty || 0), 0),
+          items: m.attachCartState(raw, this._cartLines)
+        })
+      }
     })
   },
 
@@ -674,19 +862,29 @@ Page({
   },
   confirmSKU(event) {
     const { sku, qty, sheet } = this.data
+    const action = (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.action) || sheet
     const { x, y } = extractTapPoint(event)
     if (!sku || !sku.stock) return m.tip('当前规格已售罄')
     if (!m.requireLogin()) {
       this.setData({ sheet: '' })
       return
     }
-    if (sheet === 'buy') {
+    if (action === 'buy') {
       this.setData({ sheet: '' })
       return m.open('checkout', { sku: sku.id, qty })
     }
     this.submit(async () => {
       const lines = await m.account('/cart/' + sku.id, 'PUT', { delta: qty })
-      this.setData({ sheet: '', cartCount: (lines || []).reduce((n, l) => n + l.qty, 0) })
+      this._cartLines = Array.isArray(lines) ? lines : []
+      const { specs, productCartQty } = this.applyProductCartState(this.data.specs, this._cartLines)
+      const updatedSku = specs.find(s => s.id === sku.id) || sku
+      this.setData({
+        sheet: '',
+        specs,
+        sku: updatedSku,
+        productCartQty,
+        cartCount: this._cartLines.reduce((n, l) => n + Number(l.qty || 0), 0)
+      })
       this.launchFlyOrb(x, y, '.cart-compact')
       m.tip('已加入购物车')
     })
@@ -719,6 +917,7 @@ Page({
 
   cartState(items, selected) {
     const active = items.filter(item => selected[item.sku])
+    const selectedPieceCount = active.reduce((sum, item) => sum + Number(item.qty || 0), 0)
     const totalCents = active.reduce((sum, item) => sum + item.price * item.qty, 0)
     const gap = Math.max(0, 9900 - totalCents)
     const freeShipPercent = Math.min(100, Math.round((totalCents / 9900) * 100))
@@ -726,6 +925,7 @@ Page({
       items, selected,
       allSelected: !!items.length && active.length === items.length,
       selectedCount: active.length,
+      selectedPieceCount,
       selectedTotal: m.money(totalCents),
       freeShipReady: totalCents >= 9900,
       freeShipGap: m.money(gap),
@@ -766,7 +966,12 @@ Page({
     if (qty <= 0 && !await m.confirm('移除商品', '从购物车移除此规格？')) return
     this.submit(async () => {
       const items = (await m.account('/cart/' + id, 'PUT', { qty })).map(m.bindLine)
-      this.applyCartState(items, this.data.selected)
+      const selected = { ...this.data.selected }
+      if (qty <= 0) {
+        delete selected[id]
+        if (this._seenCartSkus) delete this._seenCartSkus[id]
+      }
+      this.applyCartState(items, selected)
     })
   },
   checkoutCart() {
@@ -799,8 +1004,14 @@ Page({
     try {
       const quote = await m.account('/quote', 'POST', this.orderRequest())
       if (revision !== this.quoteRevision) return
+      const boundQuote = m.bindOrder({ ...quote, id: '' })
+      const savedTotal = Number(quote.discount || 0) + Number(quote.passUsed || 0)
+      boundQuote.savedTotal = savedTotal
+      boundQuote.savedTotalText = m.money(savedTotal)
+      const checkoutPieceCount = (boundQuote.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0)
       this.setData({
-        quote: m.bindOrder({ ...quote, id: '' }),
+        quote: boundQuote,
+        checkoutPieceCount,
         eligibleCoupons: (this.data.profile.coupons || []).filter(c => !c.used && c.minimum <= quote.subtotal)
       })
     } catch (error) {
@@ -933,11 +1144,9 @@ Page({
     this.submit(async () => {
       await m.account('/coupons', 'POST', { id })
       const [profile, rewards] = await Promise.all([m.account('/me'), m.request('/coupons')])
-      const claimed = (profile.coupons || []).map(c => c.id)
       this.setData({
         profile: this.bindProfile(profile),
-        rewards: rewards.filter(c => this.data.mode !== 'points' || c.points > 0)
-          .map(c => ({ ...c, amountText: m.money(c.amount), minimumText: m.money(c.minimum), claimed: claimed.includes(c.id) }))
+        rewards: this.formatRewards(rewards, profile, this.data.mode)
       })
       this.showFxToast('领券成功 🎉')
     })

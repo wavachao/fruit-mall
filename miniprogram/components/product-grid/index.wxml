@@ -12,6 +12,7 @@
         </view>
         <view class="meta-line">
           <text class="origin">{{item.origin || '产地直发'}}</text>
+          <text wx:if="{{item.multiSku && !item.soldOut}}" class="multi-sku-chip">多规格</text>
           <text wx:if="{{!catalogOnly && item.sold}}" class="sold">已售 {{item.sold}}</text>
         </view>
       </view>
@@ -22,10 +23,38 @@
         <text class="sym">¥</text>
         <text class="int">{{item.priceInt}}</text>
         <text class="dec">.{{item.priceDec}}</text>
-        <text wx:if="{{item.origPrice}}" class="orig">¥{{item.origPrice}}</text>
+        <text wx:if="{{item.priceVaries}}" class="price-from">起</text>
+        <text wx:if="{{item.origPrice && !item.cartQty}}" class="orig">¥{{item.origPrice}}</text>
+      </view>
+      <view wx:if="{{!catalogOnly && !item.soldOut && item.cartQty > 0}}" class="card-stepper" catchtap="noop">
+        <view
+          class="card-stepper-btn card-stepper-sub"
+          hover-class="spring-btn"
+          hover-stay-time="60"
+          catchtap="onQuickSub"
+          data-id="{{item.id}}"
+          data-sku="{{item.activeCartSkuId || item.defaultSkuId}}"
+          data-multi="{{item.cartSkuCount > 1 ? 1 : 0}}"
+          data-name="{{item.name}}"
+          role="button"
+          aria-label="减少数量"
+        >−</view>
+        <text class="card-stepper-qty">{{item.cartQty}}</text>
+        <view
+          class="card-stepper-btn card-stepper-add {{item.cartSkuCount === 1 && item.activeCartSkuStock > 0 && item.cartQty >= item.activeCartSkuStock ? 'disabled' : ''}}"
+          hover-class="spring-btn"
+          hover-stay-time="60"
+          catchtap="onQuickAdd"
+          data-id="{{item.id}}"
+          data-sku="{{item.activeCartSkuId || item.defaultSkuId}}"
+          data-maxed="{{item.cartSkuCount === 1 && item.activeCartSkuStock > 0 && item.cartQty >= item.activeCartSkuStock ? 1 : 0}}"
+          data-name="{{item.name}}"
+          role="button"
+          aria-label="增加数量"
+        >+</view>
       </view>
       <view
-        wx:if="{{!catalogOnly && !item.soldOut && item.defaultSkuId}}"
+        wx:elif="{{!catalogOnly && !item.soldOut && item.defaultSkuId}}"
         class="add-btn"
         hover-class="spring-btn"
         hover-stay-time="60"
