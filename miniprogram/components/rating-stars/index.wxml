@@ -1,0 +1,13 @@
+<view class="rs-wrap {{readonly ? '' : 'rs-interactive'}}">
+  <view class="rs-stars">
+    <view
+      wx:for="{{stars}}"
+      wx:key="*this"
+      class="rs-star {{item <= filledCount ? 'rs-filled' : 'rs-empty'}}"
+      style="font-size: {{size}}rpx; line-height: 1;"
+      data-star="{{item}}"
+      bindtap="onTapStar"
+    >★</view>
+  </view>
+  <text wx:if="{{showText && labelText}}" class="rs-label">{{labelText}}</text>
+</view>
