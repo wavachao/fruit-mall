@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -98,10 +100,26 @@ func (h *CustomerHandler) EditAddress(c *gin.Context) {
 		Respond(c, nil, err)
 		return
 	}
+	key := c.Param("id")
 	if h.delivery != nil {
+		if key != "new" && req.Latitude != 0 && req.Longitude != 0 {
+			uid := c.GetString(middleware.ContextCustomerID)
+			_, _ = h.store.Run(false, func(d *repository.StoreData) (any, error) {
+				if u := d.Users[uid]; u != nil {
+					if idx := slices.IndexFunc(u.Addresses, func(a domain.Address) bool { return a.ID == key }); idx >= 0 {
+						prev := u.Addresses[idx]
+						textChanged := strings.TrimSpace(prev.Region) != strings.TrimSpace(req.Region) ||
+							strings.TrimSpace(prev.Detail) != strings.TrimSpace(req.Detail)
+						if textChanged && prev.Latitude == req.Latitude && prev.Longitude == req.Longitude {
+							req.Latitude, req.Longitude = 0, 0
+						}
+					}
+				}
+				return nil, nil
+			})
+		}
 		req = h.delivery.EnrichAddressCoordinates(c.Request.Context(), req)
 	}
-	key := c.Param("id")
 	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, _ *repository.StoreData) (any, error) {
 		return h.customer.EditAddress(u, key, req)
 	})

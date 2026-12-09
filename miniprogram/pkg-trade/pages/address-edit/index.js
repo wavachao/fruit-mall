@@ -79,16 +79,20 @@ Page({
   },
 
   addressInput(event) {
-    this.setData({
-      address: { ...this.data.address, [event.currentTarget.dataset.id]: event.detail.value }
-    })
+    const field = event.currentTarget.dataset.id
+    const next = { ...this.data.address, [field]: event.detail.value }
+    if (field === 'detail') {
+      next.latitude = 0
+      next.longitude = 0
+    }
+    this.setData({ address: next })
   },
 
   regionInput(event) {
     const regionArr = event.detail.value || []
     this.setData({
       addrRegion: regionArr,
-      address: { ...this.data.address, region: regionArr.join(' ') }
+      address: { ...this.data.address, region: regionArr.join(' '), latitude: 0, longitude: 0 }
     })
   },
 
@@ -104,38 +108,13 @@ Page({
             name: a.userName,
             phone: a.telNumber,
             region: regionArr.join(' '),
-            detail: a.detailInfo
+            detail: a.detailInfo,
+            latitude: 0,
+            longitude: 0
           }
         })
       },
       fail: () => m.tip('也可以手动填写地址'),
-      complete: () => { setTimeout(() => { this._skipNextShow = false }, 1000) }
-    })
-  },
-
-  pickLocation() {
-    if (typeof wx.chooseLocation !== 'function') {
-      return m.tip('当前环境不支持地图选点，请直接填写详细地址')
-    }
-    this._skipNextShow = true
-    wx.chooseLocation({
-      success: loc => {
-        const cur = this.data.address || {}
-        const detail = [loc.name, loc.address].filter(Boolean).join(' ')
-        this.setData({
-          address: {
-            ...cur,
-            detail: cur.detail ? cur.detail : detail.slice(0, 150),
-            latitude: Number(loc.latitude || 0),
-            longitude: Number(loc.longitude || 0)
-          }
-        })
-        m.tip('已获取精准坐标')
-      },
-      fail: err => {
-        if (err && err.errMsg && err.errMsg.includes('cancel')) return
-        m.tip('地图选点未开通或被取消，可直接填地址保存')
-      },
       complete: () => { setTimeout(() => { this._skipNextShow = false }, 1000) }
     })
   },

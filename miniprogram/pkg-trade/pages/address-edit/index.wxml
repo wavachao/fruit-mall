@@ -18,9 +18,8 @@
       <view class="row between" style="padding:12rpx 0">
         <view class="grow">
           <view class="strong small">同城定位坐标</view>
-          <text class="tiny muted">{{address.latitude && address.longitude ? '已定位（用于同城配送精准算距）' : '选填 · 用于同城配送自动算距，未选时保存后由服务端自动解析'}}</text>
+          <text class="tiny muted">{{address.latitude && address.longitude ? '已自动定位（修改地址并保存后将自动更新）' : '保存地址时自动解析精准坐标，用于同城配送算距'}}</text>
         </view>
-        <button class="chip" style="width:max-content !important;flex:none" bindtap="pickLocation">{{address.latitude ? '重新选点' : '地图选点'}}</button>
       </view>
       <view class="row between"><text>设为默认地址</text><switch data-id="default" checked="{{address.default}}" color="#ff5d22" bindchange="addressInput" /></view>
     </view>
