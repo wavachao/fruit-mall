@@ -488,6 +488,10 @@ Page({
       m.tip(error.message)
     }
   },
+  openMyReviews() {
+    if (!m.requireLogin()) return
+    wx.navigateTo({ url: '/pages/reviews/index?mode=mine' })
+  },
   onShareAppMessage(event) {
     const tab = event.target && event.target.dataset.tab || this.data.tab
     return {

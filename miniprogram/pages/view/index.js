@@ -430,8 +430,21 @@ Page({
             origText: s.originalPrice && s.originalPrice > s.price ? m.money(s.originalPrice) : ''
           }))
           const sku = baseSpecs.find(s => this.data.sku && s.id === this.data.sku.id && s.stock > 0) || baseSpecs.find(s => s.stock > 0) || baseSpecs[0]
-          show({ product: p, specs: baseSpecs, sku, productCartQty: 0, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)) })
+          show({ product: p, specs: baseSpecs, sku, productCartQty: 0, qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)), productReviews: [], reviewSummary: { totalCount: 0, positiveRate: 0, topTags: [] } })
           wx.setNavigationBarTitle({ title: p.name })
+          if (!m.config.catalogOnly) {
+            m.reviewService.listProductReviews(p.id, { limit: 2 }).then(revData => {
+              const items = (revData && revData.items || []).map(r => ({
+                ...r,
+                images: (r.images || []).map(m.picture),
+                append: r.append ? { ...r.append, images: (r.append.images || []).map(m.picture) } : null
+              }))
+              show({
+                productReviews: items,
+                reviewSummary: (revData && revData.summary) || { totalCount: 0, positiveRate: 0, topTags: [] }
+              })
+            }).catch(() => {})
+          }
           if (m.config.catalogOnly || !m.isLoggedIn()) {
             this._cartLines = []
             show({ favorite: false, cartCount: 0, productCartQty: 0 })
@@ -489,9 +502,24 @@ Page({
           show({ items: items.map(m.bindOrder) })
           break
         }
-        case 'order':
-          show({ order: m.bindOrder(await m.account('/orders/' + options.id)) })
+        case 'order': {
+          const ord = m.bindOrder(await m.account('/orders/' + options.id))
+          if (ord.status === 'completed' && ord.kind === 'goods') {
+            try {
+              const statuses = await m.reviewService.getOrderReviewStatuses(ord.id)
+              const map = {}
+              for (const st of (statuses || [])) map[st.skuId] = st
+              ord.items = (ord.items || []).map(it => ({
+                ...it,
+                canReview: !!(map[it.sku] && map[it.sku].canReview),
+                canAppend: !!(map[it.sku] && map[it.sku].canAppend),
+                reviewId: (map[it.sku] && map[it.sku].reviewId) || ''
+              }))
+            } catch {}
+          }
+          show({ order: ord })
           break
+        }
         case 'addresses': {
           const profile = await m.account('/me')
           show({ addressList: profile.addresses || [] })
@@ -1743,6 +1771,50 @@ Page({
       await m.admin('/store', 'PUT', payload)
       await this.load()
       m.tip('店铺配置已保存')
+    })
+  },
+
+  openProductReviews() {
+    const p = this.data.product
+    if (!p || !p.id) return
+    wx.navigateTo({
+      url: `/pages/reviews/index?mode=list&productId=${encodeURIComponent(p.id)}&productName=${encodeURIComponent(p.name || '')}`
+    })
+  },
+  async onProductReviewHelpful(e) {
+    const id = e && e.detail && e.detail.id
+    if (!id) return
+    if (!m.requireLogin(this.currentRoute())) return
+    try {
+      const res = await m.reviewService.toggleHelpful(id)
+      const list = (this.data.productReviews || []).map(item =>
+        item.id === id ? { ...item, helpfulCount: res.helpfulCount, likedByMe: res.likedByMe } : item
+      )
+      this.setData({ productReviews: list })
+    } catch (err) {
+      if (err && err.authRequired) return this.requireLogin()
+      m.tip((err && err.message) || '点赞失败')
+    }
+  },
+  openOrderReview(e) {
+    const { sku, name, label, image } = e.currentTarget.dataset
+    const ord = this.data.order
+    if (!ord || !ord.id || !sku) return
+    wx.navigateTo({
+      url: `/pages/reviews/index?mode=compose&orderId=${encodeURIComponent(ord.id)}&skuId=${encodeURIComponent(sku)}&productName=${encodeURIComponent(name || '')}&skuLabel=${encodeURIComponent(label || '')}&image=${encodeURIComponent(image || '')}`
+    })
+  },
+  openOrderAppendReview(e) {
+    const { reviewId, name, label } = e.currentTarget.dataset
+    if (!reviewId) return
+    wx.navigateTo({
+      url: `/pages/reviews/index?mode=append&reviewId=${encodeURIComponent(reviewId)}&productName=${encodeURIComponent(name || '')}&skuLabel=${encodeURIComponent(label || '')}`
+    })
+  },
+  openMerchantAnalytics(e) {
+    const tab = (e.currentTarget && e.currentTarget.dataset.tab) || 'overview'
+    wx.navigateTo({
+      url: `/pages/merchant-analytics/index?tab=${encodeURIComponent(tab)}`
     })
   },
 

@@ -1,5 +1,10 @@
 {
-  "pages": ["pages/home/index", "pages/view/index"],
+  "pages": [
+    "pages/home/index",
+    "pages/view/index",
+    "pages/reviews/index",
+    "pages/merchant-analytics/index"
+  ],
   "darkmode": true,
   "themeLocation": "theme.json",
   "window": {

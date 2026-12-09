@@ -1,35 +1,52 @@
 # AGENTS.md — Fruit Mall (鲜果集 / 鲜果集)
 
-Custom WeChat Mini Program + zero-dependency Go API + embedded Web Merchant Admin console for a fresh fruit shop.
+Custom WeChat Mini Program + Go/Gin Clean Architecture API + embedded modular Web Merchant Admin console for a fresh fruit shop.
 
 ## Product Positioning & Core Boundaries
-- **Customer side (WeChat Mini Program)**: Browsing (guest-friendly, no forced login on launch), split-pane category search, multi-SKU ordering, cart with ¥99 free-shipping progress, coupons, points check-in, lucky draw, flash sales, group buys, privilege pass, business card, official site.
-- **Merchant side (Web `/admin/` + Mini Program Workbench)**: Dynamic product CRUD, multi-SKU pricing & inventory, real image uploads, on/off-shelf toggles, order shipping & refund approval, campaign/coupon management, store profile editing, and multi-staff account management.
-- **Visibility rule**: Never show the in-app Merchant Workbench in public customer grids. Only surface it in the `我的` tab when `GET /api/me` returns `isMerchant: true` (bound WeChat account). Keep only discreet text links at the bottom of `login`/`settings` for initial staff binding.
+- **Customer side (WeChat Mini Program)**: Browsing (guest-friendly, no forced login on launch), split-pane category search, multi-SKU ordering, cart with ¥99 free-shipping progress, coupons, points check-in, lucky draw, flash sales, group buys, privilege pass, business card, official site, and verified-purchase product reviews (multi-dimension ratings, photo uploads, append reviews, helpful votes).
+- **Merchant side (Web `/admin/` + Mini Program Workbench & Analytics)**: Retail BI ledger dashboard (monthly revenue, category share, estimated & actual net profit, today KPIs, week-over-week delta, 4-week weekday trough bar chart, 8-week trend), smart inventory replenishment list (stockout countdown, out/urgent/low alerts, restock budget, one-click quick restock), dynamic product CRUD (with multi-SKU pricing, costPrice & inventory), real image uploads, on/off-shelf toggles, order shipping & refund approval, review moderation (reply/feature/hide), campaign/coupon management, store profile editing, and multi-staff account management.
+- **Visibility rule**: Never show the in-app Merchant Workbench or Merchant Analytics in public customer grids. Only surface them in the `我的` tab when `GET /api/me` returns `isMerchant: true` (bound WeChat account). Keep only discreet text links at the bottom of `login`/`settings` for initial staff binding.
+
+## Project Directory Layout (Mainstream Clean Architecture)
+```text
+├── cmd/server/                # Canonical Go entrypoint
+├── internal/
+│   ├── app/                   # Composition root & dependency injection
+│   ├── config/                # Typed environment config loader
+│   ├── domain/                # Pure entities, DTOs, validation & AppError (zero framework deps)
+│   ├── pkg/security/          # PBKDF2-HMAC-SHA256 & sliding-window rate limiter
+│   ├── repository/            # Persistence port (Store interface) + jsonstore atomic impl
+│   ├── service/               # Application services & design patterns (Strategy, State, Policy)
+│   └── transport/http/        # Gin router, middleware chain, handlers
+├── web/admin/                 # Embedded modular Web Admin (zero CDN, ES Modules, //go:embed)
+├── server/                    # Thin compatibility entrypoint + HTTP integration test suite
+├── miniprogram/               # Native WeChat Mini Program (services/, components/, pages/)
+└── deploy/                    # Systemd, env template & WeChat packaging scripts
+```
 
 ## Commands (Run Before Commit / Deploy)
 - Go tests (race-checked): `go test -race -v ./...`
 - Go static check: `go vet ./...`
-- Mini Program JS syntax check:
-  `node --check miniprogram/lib/mall.js miniprogram/components/product-grid/index.js miniprogram/pages/home/index.js miniprogram/pages/view/index.js`
+- Mini Program & Web Admin JS syntax check:
+  `node --check miniprogram/lib/mall.js miniprogram/services/http.js miniprogram/services/review.js miniprogram/services/admin.js miniprogram/components/product-grid/index.js miniprogram/components/rating-stars/index.js miniprogram/components/review-card/index.js miniprogram/pages/home/index.js miniprogram/pages/view/index.js miniprogram/pages/reviews/index.js miniprogram/pages/merchant-analytics/index.js web/admin/js/main.js web/admin/js/api.js web/admin/js/store.js web/admin/js/utils.js web/admin/js/components/charts.js web/admin/js/views/overview.js web/admin/js/views/replenishment.js web/admin/js/views/reviews.js web/admin/js/views/operations.js`
 - Local full-commerce dev server + Web Admin (`http://127.0.0.1:8787/admin/`):
-  `$env:MALL_DEMO='1'; go run ./server`
-- Cross-compile Linux binary:
-  `$env:GOOS='linux'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'; go build -ldflags="-s -w" -o bin/fruit-mall-linux-amd64 ./server`
+  `$env:MALL_DEMO='1'; go run ./cmd/server` (or `go run ./server`)
+- Cross-compile Linux binary (static, zero CGO):
+  `$env:GOOS='linux'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'; go build -ldflags="-s -w" -o bin/fruit-mall-linux-amd64 ./cmd/server`
 - Build WeChat release package:
   `./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集' -FullCommerce` (add `-Demo` only while WeChat Pay V3 is not yet wired).
 
 ## Architecture Invariants
-1. **Zero external dependencies**: Keep `go.mod` dependency-free (Go 1.23+ stdlib only) and `miniprogram/` native WeChat Mini Program (no npm runtime build required). Web Admin (`server/admin_ui/index.html`) must remain zero-CDN and embedded via `//go:embed`.
+1. **Clean layering & single-binary deployability**: Keep `internal/domain` framework-free, route HTTP concerns through `internal/transport/http` (Gin) and business rules through `internal/service`, keep `CGO_ENABLED=0` static Linux builds working, keep `miniprogram/` native WeChat Mini Program (no npm runtime build), and keep `web/admin/` zero-CDN modular ES Modules embedded via `//go:embed`.
 2. **Dual-track authentication**:
    - Customers use `Sessions` (WeChat `wx.login()` openid exchange via `POST /api/session` + phone/password via `/api/auth/*`).
    - Merchants use isolated `MerchantSessions` (`POST /api/admin/auth/login`, PBKDF2-HMAC-SHA256 100k iterations, rate-limited). Customer tokens must NEVER pass `/api/admin/*`.
    - Merchant-to-WeChat binding uses `POST /api/admin/auth/bind-user` and `POST /api/auth/merchant-sso`.
-3. **Server-authoritative commerce**: All totals, freight (¥8, free ≥ ¥99), campaign prices, coupon discounts, pass deductions, stock mutations, and refund restorations are computed and persisted atomically inside `store.run(true, ...)` on the server.
+3. **Server-authoritative commerce & verified reviews**: All totals, freight (¥8, free ≥ ¥99), campaign prices, coupon discounts, pass deductions, stock mutations, refund restorations, BI aggregations, and verified-purchase review guards are computed and persisted atomically inside `store.Run(true, ...)` on the server.
 4. **Subpath readiness**: Production runs behind Caddy under `/fruit-mall/` (`https://example.com/fruit-mall/api` & `/fruit-mall/admin/`). Never hardcode root `/` asset/API paths in Web Admin or image URL resolvers.
 
 ## Git & Security Rules
-- Branch: `main`, Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs: ...`).
+- Branch: `main`, Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `docs: ...`).
 - **NEVER** commit secrets (`WECHAT_APP_SECRET`, `MALL_ADMIN_KEY`, passwords), `data/`, `bin/`, or `project.private.config.json`.
 - Always visually verify UI changes (WeChat DevTools simulator or browser) before shipping.
 

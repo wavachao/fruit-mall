@@ -280,8 +280,8 @@ function addSkuRow(s = { label: '', price: 2990, originalPrice: 3990, costPrice:
   div.innerHTML = `
     <input class="sku-label" placeholder="规格名（如 500g）" value="${esc(s.label)}">
     <input class="sku-price" type="number" step="0.01" min="0.01" placeholder="售价" value="${s.price ? (Number(s.price) / 100).toFixed(2) : ''}">
-    <input class="sku-orig" type="number" step="0.01" min="0" placeholder="原价(选填)" value="${s.originalPrice ? (Number(s.originalPrice) / 100).toFixed(2) : ''}">
-    <input class="sku-cost" type="number" step="0.01" min="0" placeholder="进货价(选填)" value="${s.costPrice ? (Number(s.costPrice) / 100).toFixed(2) : ''}">
+    <input class="sku-orig" type="number" step="0.01" min="0" placeholder="原价" value="${s.originalPrice ? (Number(s.originalPrice) / 100).toFixed(2) : ''}">
+    <input class="sku-cost" type="number" step="0.01" min="0" placeholder="成本(选填)" value="${s.costPrice ? (Number(s.costPrice) / 100).toFixed(2) : ''}">
     <input class="sku-stock" type="number" min="0" placeholder="库存" value="${s.stock ?? 50}">
     <button type="button" class="btn-danger btn-sm sku-del" data-action="remove-sku">删除</button>
   `;
@@ -1003,7 +1003,7 @@ function renderAccount(){
         <span class="pill ${a.role === 'owner' ? 'pill-orange' : 'pill-green'}">${a.role === 'owner' ? '店主' : '店员'}</span>
         ${a.bound ? '<span class="pill pill-green">已绑微信</span>' : ''}
       </div>
-      ${a.id !== currentMerchant.id ? `<button type="button" class="btn-danger btn-sm" data-action="delete-staff" data-id="${esc(a.id)}">删除</button>` : '<span class="pill pill-gray">当前账号</span>'}
+      ${a.id !== state.currentMerchant?.id ? `<button type="button" class="btn-danger btn-sm" data-action="delete-staff" data-id="${esc(a.id)}">删除</button>` : '<span class="pill pill-gray">当前账号</span>'}
     </div>
   `).join('') || `<div class="empty-state" style="padding:20px 12px">
     <div>暂无店员账号</div>

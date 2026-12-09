@@ -5,6 +5,8 @@
   "backgroundColor": "@bgColor",
   "backgroundTextStyle": "@bgTxtStyle",
   "usingComponents": {
-    "product-grid": "/components/product-grid/index"
+    "product-grid": "/components/product-grid/index",
+    "rating-stars": "/components/rating-stars/index",
+    "review-card": "/components/review-card/index"
   }
 }

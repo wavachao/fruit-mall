@@ -187,6 +187,29 @@
           </view>
         </view>
 
+        <!-- PRODUCT REVIEWS PREVIEW -->
+        <view class="panel stack" wx:if="{{!catalogOnly}}">
+          <view class="row between" bindtap="openProductReviews" role="button">
+            <view class="row" style="gap:10rpx">
+              <text class="heading">商品评价</text>
+              <text wx:if="{{reviewSummary.totalCount > 0}}" class="tiny muted">({{reviewSummary.totalCount}})</text>
+            </view>
+            <view class="row" style="gap:8rpx">
+              <text wx:if="{{reviewSummary.totalCount > 0}}" class="small" style="color:var(--orange);font-weight:700">好评率 {{reviewSummary.positiveRate}}%</text>
+              <text wx:else class="small muted">暂无评价</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+          <view wx:if="{{reviewSummary.topTags && reviewSummary.topTags.length}}" class="row wrap" style="gap:10rpx">
+            <text wx:for="{{reviewSummary.topTags}}" wx:key="tag" class="tag tag-green">{{item.tag}} {{item.count}}</text>
+          </view>
+          <block wx:if="{{productReviews.length}}">
+            <review-card wx:for="{{productReviews}}" wx:key="id" review="{{item}}" bind:helpful="onProductReviewHelpful" />
+            <button class="outline-muted" bindtap="openProductReviews">查看全部 {{reviewSummary.totalCount}} 条评价</button>
+          </block>
+          <view wx:else class="small muted">购后确认收货即可发表真实晒图评价</view>
+        </view>
+
         <view class="panel stack">
           <view class="row tabsline">
             <button class="link {{detailTab === 'details' ? 'sort-active' : ''}}" data-id="details" bindtap="detailTab">商品详情</button>
@@ -459,9 +482,15 @@
           <view wx:if="{{order.refundReason}}" class="danger">售后原因：{{order.refundReason}}</view>
         </view>
         <view class="panel">
-          <view wx:for="{{order.items}}" wx:key="sku" class="rule row">
-            <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
-            <text class="price">¥{{item.lineTotal}}</text>
+          <view wx:for="{{order.items}}" wx:key="sku" class="rule stack" style="gap:12rpx">
+            <view class="row">
+              <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
+              <text class="price">¥{{item.lineTotal}}</text>
+            </view>
+            <view wx:if="{{order.status === 'completed' && order.kind === 'goods' && (item.canReview || item.canAppend)}}" class="row" style="justify-content:flex-end">
+              <button wx:if="{{item.canReview}}" class="outline mini" style="width:max-content !important;flex:none" catchtap="openOrderReview" data-sku="{{item.sku}}" data-name="{{item.name}}" data-label="{{item.label}}" data-image="{{item.image}}">去评价晒图</button>
+              <button wx:elif="{{item.canAppend}}" class="outline-muted mini" style="width:max-content !important;flex:none" catchtap="openOrderAppendReview" data-review-id="{{item.reviewId}}" data-name="{{item.name}}" data-label="{{item.label}}">追加评价</button>
+            </view>
           </view>
           <view wx:if="{{order.freight}}" class="rule row between"><text>运费</text><text>¥{{order.freightText}}</text></view>
           <view wx:if="{{order.discount}}" class="rule row between"><text>优惠券</text><text class="price">−¥{{order.discountText}}</text></view>
@@ -795,6 +824,11 @@
               <text wx:if="{{merchantInfo.bound}}" class="tiny" style="color:#fae39c" bindtap="merchantUnbindWechat">解绑</text>
               <text wx:else class="tiny" style="color:#fae39c;font-weight:700" bindtap="merchantBindWechat">立即绑定 ›</text>
             </view>
+          </view>
+
+          <view class="row" style="gap:12rpx">
+            <button class="grow primary" style="background:linear-gradient(135deg,#0d8a72,#0f766e)" data-tab="overview" bindtap="openMerchantAnalytics">📊 经营记账报表</button>
+            <button class="grow outline" style="border-color:#0d8a72;color:#0d8a72" data-tab="replenishment" bindtap="openMerchantAnalytics">📦 智能补货清单</button>
           </view>
 
           <view class="row" style="gap:10rpx">
