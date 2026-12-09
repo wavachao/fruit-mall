@@ -34,7 +34,7 @@
           </view>
           <text class="small muted">{{store.address || '请联系门店确认具体取货地址'}}</text>
           <text wx:if="{{store.hours}}" class="tiny muted">营业时间：{{store.hours}}</text>
-          <text wx:if="{{deliveryConfig.pickupNote}}" class="tiny free-ship-tag" style="align-self:flex-start">{{deliveryConfig.pickupNote}}</text>
+          <text class="tiny free-ship-tag" style="align-self:flex-start">{{deliveryConfig.pickupNote || '到店后请向店员出示订单中的 6 位自提核销码'}}</text>
         </view>
         <view class="rule row between">
           <text class="small strong">自提联系电话</text>
@@ -76,8 +76,9 @@
 
     <view wx:if="{{quoteError}}" class="empty stack" style="gap:12rpx">
       <text>{{quoteError}}</text>
-      <view class="row" style="justify-content:center;gap:16rpx">
+      <view class="row" style="justify-content:center;flex-wrap:wrap;gap:16rpx">
         <button class="link" bindtap="requote">重新试算</button>
+        <button wx:if="{{deliveryMethod === 'local'}}" class="link" bindtap="chooseAddress">修改/更换地址</button>
         <button wx:if="{{deliveryMethod === 'local' && deliveryConfig.expressEnabled}}" class="link" data-id="express" bindtap="selectDeliveryMethod">改用全国快递</button>
         <button wx:if="{{deliveryMethod !== 'pickup' && deliveryConfig.pickupEnabled}}" class="link" data-id="pickup" bindtap="selectDeliveryMethod">改用到店自提</button>
       </view>

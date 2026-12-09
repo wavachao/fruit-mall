@@ -13,17 +13,16 @@
     <!-- FLASH SALE -->
     <view wx:if="{{mode === 'flash'}}" class="stack">
       <view class="flash-hero panel">
-        <view class="title" style="color:#fff">⚡ 今日限时抢购</view>
-        <text class="small" style="color:rgba(255,255,255,.88)">产地直发特惠价，下单自动享受秒杀折扣</text>
+        <view class="title" style="color:#fff">⚡ 限时抢购</view>
+        <text class="small" style="color:rgba(255,255,255,.88)">点击「立即抢购」，结算时享秒杀价</text>
       </view>
       <view wx:for="{{campaigns}}" wx:key="id" class="panel row">
-        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" />
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" data-campaign="{{item.id}}" />
         <view class="grow stack" style="gap:6rpx">
           <view class="row campaign-badges">
-            <text class="tag tag-orange">{{item.badge || '限时秒杀'}}</text>
-            <text wx:if="{{item.savedCents > 0}}" class="saved-pill">立省 ¥{{item.savedText}}</text>
+            <text class="tag tag-orange">{{item.promoTag}}</text>
           </view>
-          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}">{{item.title}}</view>
+          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" data-campaign="{{item.id}}">{{item.title}}</view>
           <text class="tiny muted">{{item.skuLabel}} · 剩余库存 {{item.stock}} 件{{item.endsText ? ' · 截止 ' + item.endsText : ''}}</text>
           <view class="row between">
             <view><text class="price" style="font-size:34rpx">¥{{item.priceText}}</text><text class="orig-price">¥{{item.origText}}</text></view>
@@ -58,10 +57,10 @@
         </view>
       </view>
       <view wx:for="{{campaigns}}" wx:key="id" class="panel row">
-        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" />
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" data-campaign="{{item.id}}" />
         <view class="grow stack" style="gap:6rpx">
           <view><text class="tag">{{item.badge || (item.targetSize + '人团')}}</text></view>
-          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}">{{item.title}}</view>
+          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" data-campaign="{{item.id}}">{{item.title}}</view>
           <text class="tiny muted">{{item.skuLabel}} · 剩余库存 {{item.stock}} 件</text>
           <view class="row between">
             <view><text class="price" style="font-size:34rpx">¥{{item.priceText}}</text><text class="orig-price">¥{{item.origText}}</text></view>

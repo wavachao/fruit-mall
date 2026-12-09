@@ -16,8 +16,20 @@
 }
 .guarantee-bar {
   background: var(--green-soft); color: var(--green); border-radius: 14rpx;
-  padding: 12rpx 18rpx; font-weight: 600;
+  padding: 12rpx 18rpx; font-weight: 600; flex-wrap: wrap; gap: 8rpx 16rpx;
 }
+.campaign-banner {
+  background: var(--orange-soft); border: 1rpx solid var(--orange-border);
+  border-radius: 16rpx; padding: 16rpx 18rpx; gap: 8rpx;
+}
+.campaign-banner-head { align-items: center; gap: 12rpx; }
+.campaign-banner-price { align-items: baseline; gap: 10rpx; flex-wrap: wrap; min-width: 0; }
+.campaign-price { font-size: 36rpx; line-height: 1.1; }
+.campaign-cta-btn {
+  width: max-content !important; flex: none; margin: 0 !important;
+  padding: 0 24rpx; line-height: 58rpx; font-size: 24rpx;
+}
+.campaign-banner-note { color: var(--orange); line-height: 1.45; }
 .spec-selection { border-top: 1rpx solid var(--line); margin-top: 4rpx; padding-bottom: 0; }
 .catalog-footer .grow { font-size: 25rpx; }
 

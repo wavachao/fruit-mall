@@ -25,7 +25,7 @@
     <view wx:if="{{!items.length}}" class="empty empty-state">
       <view class="empty-icon">📦</view>
       <text class="empty-title">{{status ? '此状态下暂无订单' : '还没有下单记录'}}</text>
-      <text class="empty-desc">当季鲜果产地直发，满 ¥99 即享包邮</text>
+      <text class="empty-desc">{{emptyShippingTip}}</text>
       <button wx:if="{{status}}" class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="resetOrdersFilter">查看全部订单</button>
       <button wx:else class="primary empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
     </view>

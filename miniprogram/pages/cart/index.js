@@ -1,5 +1,7 @@
 const m = require('../../lib/mall')
 const pb = require('../../lib/page-base')
+const deliveryHelper = require('../../lib/delivery')
+const catalogService = require('../../services/catalog')
 const tradeService = require('../../services/trade')
 
 Page({
@@ -13,10 +15,14 @@ Page({
     selectedCount: 0,
     selectedPieceCount: 0,
     selectedTotal: '0.00',
-    freeShipGap: '99.00',
+    deliveryConfig: {},
+    showShipBar: false,
+    freeShipBarText: '',
     freeShipReady: false,
     freeShipPercent: 0,
     freeShipJustReady: false,
+    cartShipSub: '请选择结算商品',
+    emptyShippingTip: deliveryHelper.buildEmptyShippingTip(null),
     themeClass: 'theme-light',
     glassClass: 'glass-on'
   },
@@ -46,12 +52,12 @@ Page({
     }
   },
 
-  cartState(items, selected) {
+  cartState(items, selected, deliveryConfig) {
+    const cfg = deliveryConfig !== undefined ? deliveryConfig : this.data.deliveryConfig
     const active = items.filter(item => selected[item.sku])
     const selectedPieceCount = active.reduce((sum, item) => sum + Number(item.qty || 0), 0)
     const totalCents = active.reduce((sum, item) => sum + item.price * item.qty, 0)
-    const gap = Math.max(0, 9900 - totalCents)
-    const freeShipPercent = Math.min(100, Math.round((totalCents / 9900) * 100))
+    const ship = deliveryHelper.buildCartShippingState(cfg, totalCents, selectedPieceCount)
     return {
       items,
       selected,
@@ -59,9 +65,11 @@ Page({
       selectedCount: active.length,
       selectedPieceCount,
       selectedTotal: m.money(totalCents),
-      freeShipReady: totalCents >= 9900,
-      freeShipGap: m.money(gap),
-      freeShipPercent
+      showShipBar: ship.showBar,
+      freeShipBarText: ship.barText,
+      freeShipReady: ship.ready,
+      freeShipPercent: ship.percent,
+      cartShipSub: ship.bottomSub
     }
   },
 
@@ -92,7 +100,13 @@ Page({
     const show = data => { if (this.loadRevision === revision && !this._unloaded) this.setData(data) }
     show({ busy: true, error: '' })
     try {
-      const items = (await tradeService.getCart()).map(m.bindLine)
+      const [rawItems, store] = await Promise.all([
+        tradeService.getCart(),
+        catalogService.getStore().catch(() => ({}))
+      ])
+      const items = (rawItems || []).map(m.bindLine)
+      const deliveryConfig = (store && store.deliveryConfig) || {}
+      const emptyShippingTip = deliveryHelper.buildEmptyShippingTip(deliveryConfig)
       const seen = this._seenCartSkus || {}
       const selected = this.cartLoaded ? { ...this.data.selected } : {}
       for (const item of items) {
@@ -103,7 +117,11 @@ Page({
       }
       this._seenCartSkus = seen
       this.cartLoaded = true
-      show(this.cartState(items, selected))
+      show({
+        deliveryConfig,
+        emptyShippingTip,
+        ...this.cartState(items, selected, deliveryConfig)
+      })
     } catch (error) {
       if (error && error.authRequired) {
         return wx.redirectTo({ url: m.route('login', { redirect: m.route('cart') }) })

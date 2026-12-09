@@ -37,7 +37,19 @@
       <view class="guarantee-bar row between">
         <text class="tiny">✓ 产地直发 · {{product.origin || '源头严选'}}</text>
         <text class="tiny">✓ 坏果包赔</text>
-        <text wx:if="{{!catalogOnly}}" class="tiny">✓ 满¥99包邮</text>
+        <text wx:if="{{!catalogOnly}}" class="tiny">{{shippingGuarantee}}</text>
+      </view>
+      <view wx:if="{{!catalogOnly && activeCampaign}}" class="campaign-banner stack">
+        <view class="row between campaign-banner-head">
+          <view class="row campaign-banner-price">
+            <text class="tag tag-orange">{{activeCampaign.kind === 'group' ? '超值拼团' : '限时秒杀'}}</text>
+            <text class="price campaign-price">¥{{activeCampaign.priceText}}</text>
+            <text wx:if="{{activeCampaign.origText}}" class="orig-price">¥{{activeCampaign.origText}}</text>
+          </view>
+          <button class="{{activeCampaign.stock > 0 ? 'primary' : 'outline-muted'}} mini campaign-cta-btn" hover-class="spring-btn" hover-stay-time="60" disabled="{{activeCampaign.stock <= 0 || sending}}" bindtap="buyActiveCampaign">{{activeCampaign.stock > 0 ? '立即抢购' : '已抢光'}}</button>
+        </view>
+        <text class="tiny muted">{{activeCampaign.skuLabel ? ('活动规格：' + activeCampaign.skuLabel + ' · ') : ''}}剩余库存 {{activeCampaign.stock}} 件</text>
+        <text class="tiny campaign-banner-note">普通加购按常规价结算，点击「立即抢购」按活动价直接结算</text>
       </view>
       <view wx:if="{{!catalogOnly}}" class="rule row between spec-selection" bindtap="openSheet" data-id="select" aria-role="button">
         <view class="row grow spec-selection-info">

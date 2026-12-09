@@ -1,5 +1,7 @@
 const m = require('../../../lib/mall')
 const pb = require('../../../lib/page-base')
+const deliveryHelper = require('../../../lib/delivery')
+const catalogService = require('../../../services/catalog')
 const tradeService = require('../../../services/trade')
 
 const states = [
@@ -18,6 +20,7 @@ Page({
     busy: true,
     error: '',
     items: [],
+    emptyShippingTip: deliveryHelper.buildEmptyShippingTip(null),
     themeClass: 'theme-light',
     glassClass: 'glass-on'
   },
@@ -60,8 +63,14 @@ Page({
     const show = data => { if (this.loadRevision === revision && !this._unloaded) this.setData(data) }
     show({ busy: true, error: '' })
     try {
-      const items = await tradeService.listOrders(this.data.status)
-      show({ items: (items || []).map(m.bindOrder) })
+      const [items, store] = await Promise.all([
+        tradeService.listOrders(this.data.status),
+        catalogService.getStore().catch(() => ({}))
+      ])
+      show({
+        items: (items || []).map(m.bindOrder),
+        emptyShippingTip: deliveryHelper.buildEmptyShippingTip(store && store.deliveryConfig)
+      })
     } catch (error) {
       if (error && error.authRequired) {
         return wx.redirectTo({ url: m.route('login', { redirect: this.currentRoute() }) })

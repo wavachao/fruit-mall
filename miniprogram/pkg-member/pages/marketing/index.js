@@ -65,6 +65,7 @@ Page({
         show({
           campaigns: (campaigns || []).map(c => {
             const savedCents = Math.max(0, Number(c.originalPrice || 0) - Number(c.price || 0))
+            const promoTag = c.badge || (savedCents > 0 ? ('立省 ¥' + m.money(savedCents)) : '限时秒杀')
             return {
               ...c,
               photo: m.picture(c.image),
@@ -72,6 +73,7 @@ Page({
               origText: m.money(c.originalPrice),
               savedCents,
               savedText: m.money(savedCents),
+              promoTag,
               endsText: c.endsAt ? String(c.endsAt).slice(0, 16).replace('T', ' ') : ''
             }
           })
@@ -108,9 +110,12 @@ Page({
   },
 
   go(event) {
-    const { mode, id } = event.currentTarget.dataset
+    const { mode, id, campaign } = event.currentTarget.dataset
     if (!mode) return
-    m.open(mode, id ? { id } : {})
+    const params = {}
+    if (id) params.id = id
+    if (campaign) params.campaign = campaign
+    m.open(mode, params)
   },
 
   home() {

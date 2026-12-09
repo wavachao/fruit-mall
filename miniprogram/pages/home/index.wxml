@@ -29,7 +29,7 @@
     <view class="shop-body">
       <view class="notice-bar row" bindtap="go" data-mode="inquiry" data-id="business">
         <text class="notice-tag">公告</text>
-        <text class="notice-text grow">{{merchant.notice || (catalogOnly ? '承接单位团购、企业采购、批发合作 · 源头鲜果直供 · 欢迎在线咨询' : '承接单位团购、企业采购、批发合作 · 满 ¥99 包邮 · 坏果包赔')}}</text>
+        <text class="notice-text grow">{{merchant.notice || defaultNotice}}</text>
         <view class="chevron"></view>
       </view>
 

@@ -1,4 +1,5 @@
 const m = require('../../lib/mall')
+const deliveryHelper = require('../../lib/delivery')
 
 const tabs = [
   { id: 'shop', name: '商城', icon: 'shop' },
@@ -64,6 +65,7 @@ Page({
     orderLinks, apps, promises, tab: 'shop', activeTabIndex: 0,
     categories: [], products: [], campaigns: [],
     catalogOnly: m.config.catalogOnly, merchant: merchantFallback,
+    defaultNotice: deliveryHelper.buildDefaultNotice(null, m.config.catalogOnly),
     merchantInitial: initialOf(merchantFallback.name), loggedIn: m.isLoggedIn(),
     cartCount: 0, usableCoupons: 0, historyCount: 0, favoritesCount: 0, profile: {}, maskedPhone: '',
     memberCode: '800001', pass: {}, passBalance: '', passExpiry: '', passActive: false,
@@ -261,6 +263,7 @@ Page({
         products: m.attachCartState(this._rawProducts, this._cartLines || []),
         campaigns: formattedCampaigns,
         merchant: { ...merchantFallback, ...merchant },
+        defaultNotice: deliveryHelper.buildDefaultNotice(merchant && merchant.deliveryConfig, m.config.catalogOnly),
         merchantInitial: initialOf(merchant.name || merchantFallback.name),
         siteCategoriesText,
         pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {},
