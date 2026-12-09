@@ -21,6 +21,8 @@ let openReplyIds = new Set();
 let loadingReviews = false;
 let searchTimer = null;
 let shellMounted = false;
+let lightboxPrevFocus = null;
+let lightboxKeyHandler = null;
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -78,10 +80,19 @@ function upsertReviewLocal(updated) {
 }
 
 function openLightbox(src) {
-  closeLightbox();
+  const prevFocus = document.getElementById('revLightbox')
+    ? lightboxPrevFocus
+    : document.activeElement;
+  closeLightbox(false);
+  lightboxPrevFocus = prevFocus;
+
   const overlay = document.createElement('div');
   overlay.id = 'revLightbox';
   overlay.className = 'rev-lightbox';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', '晒图大图预览');
+  overlay.tabIndex = -1;
   overlay.innerHTML = `
     <button type="button" class="rev-lightbox-close" aria-label="关闭预览">×</button>
     <img src="${esc(src)}" alt="晒图预览">
@@ -92,10 +103,34 @@ function openLightbox(src) {
     }
   });
   document.body.appendChild(overlay);
+
+  const closeBtn = overlay.querySelector('.rev-lightbox-close');
+  closeBtn?.focus();
+
+  lightboxKeyHandler = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeLightbox();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      closeBtn?.focus();
+    }
+  };
+  document.addEventListener('keydown', lightboxKeyHandler, true);
 }
 
-function closeLightbox() {
+function closeLightbox(restoreFocus = true) {
   document.getElementById('revLightbox')?.remove();
+  if (lightboxKeyHandler) {
+    document.removeEventListener('keydown', lightboxKeyHandler, true);
+    lightboxKeyHandler = null;
+  }
+  const target = lightboxPrevFocus;
+  lightboxPrevFocus = null;
+  if (restoreFocus && target && target.isConnected && typeof target.focus === 'function') {
+    target.focus();
+  }
 }
 
 function ensureShell(root) {
