@@ -1,0 +1,280 @@
+<view class="page-root {{themeClass}} {{glassClass}}">
+
+  <!-- ================= MODE 1: PRODUCT REVIEW LIST ================= -->
+  <view wx:if="{{mode === 'list'}}" class="surface">
+    <view wx:if="{{productName}}" class="rev-prod-banner">
+      <text class="rev-prod-banner-label">当前商品</text>
+      <text class="rev-prod-banner-name">{{productName}}</text>
+    </view>
+
+    <!-- Summary Card -->
+    <view class="panel rev-summary-card">
+      <view class="rev-summary-top">
+        <view class="rev-score-col">
+          <view class="rev-big-score">{{avgRatingText}}</view>
+          <rating-stars value="{{summary.avgRating || 0}}" size="{{26}}" readonly="{{true}}" />
+          <view class="rev-rate-line">
+            <text class="rev-rate-badge">好评率 {{positiveRateText}}</text>
+            <text class="rev-total-text">共 {{summary.totalCount || 0}} 条已购评价</text>
+          </view>
+        </view>
+        <view class="rev-bars-col">
+          <view wx:for="{{starBars}}" wx:key="star" class="rev-bar-row">
+            <text class="rev-bar-label">{{item.star}}星</text>
+            <view class="rev-bar-track">
+              <view class="rev-bar-fill" style="width: {{item.pct}}%;"></view>
+            </view>
+            <text class="rev-bar-cnt">{{item.count}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{summary.topTags && summary.topTags.length}}" class="rev-top-tags">
+        <text wx:for="{{summary.topTags}}" wx:key="tag" class="rev-top-tag">{{item.tag}} {{item.count}}</text>
+      </view>
+    </view>
+
+    <!-- Filter Chips & Sort Bar -->
+    <view class="rev-filter-bar">
+      <view class="rev-chip-list">
+        <button
+          wx:for="{{filterChips}}"
+          wx:key="id"
+          class="rev-chip {{filter === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectFilter"
+        >{{item.label}}{{item.count > 0 ? ' ' + item.count : ''}}</button>
+      </view>
+      <view class="rev-sort-row">
+        <text class="rev-sort-meta">排序方式</text>
+        <view class="rev-sort-pills">
+          <button
+            class="rev-sort-pill {{sort === 'default' ? 'is-active' : ''}}"
+            data-sort="default"
+            bindtap="onToggleSort"
+          >默认推荐</button>
+          <button
+            class="rev-sort-pill {{sort === 'latest' ? 'is-active' : ''}}"
+            data-sort="latest"
+            bindtap="onToggleSort"
+          >最新发布</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- Loading / Error / Empty / List -->
+    <view wx:if="{{busy}}" class="stack">
+      <view wx:for="{{[1,2,3]}}" wx:key="*this" class="panel">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line" style="margin-top: 18rpx;"></view>
+        <view class="sk-line short" style="margin-top: 12rpx;"></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{error}}" class="empty">
+      <view class="empty-title">{{error}}</view>
+      <button class="primary empty-cta" bindtap="onRetry">重新加载</button>
+    </view>
+
+    <view wx:elif="{{!items.length}}" class="empty empty-state">
+      <view class="empty-icon">🍊</view>
+      <text class="empty-title">暂无符合条件的评价</text>
+      <text class="empty-desc">所有评价均来自真实已购订单，签收后即可晒图分享鲜果体验</text>
+    </view>
+
+    <view wx:else class="stack">
+      <review-card
+        wx:for="{{items}}"
+        wx:key="id"
+        review="{{item}}"
+        showProduct="{{false}}"
+        canAppend="{{false}}"
+        bind:helpful="onToggleHelpful"
+      />
+      <view class="rev-list-foot">
+        <text wx:if="{{loadingMore}}">正在加载更多评价…</text>
+        <text wx:elif="{{!hasMore}}">— 已展示全部 {{total}} 条真实评价 —</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- ================= MODE 2: COMPOSE REVIEW ================= -->
+  <view wx:elif="{{mode === 'compose'}}" class="surface safe">
+    <view class="panel rev-form-product">
+      <image class="rev-form-thumb" src="{{productPhoto}}" mode="aspectFill" />
+      <view class="grow">
+        <view class="rev-form-prod-name">{{productName || '鲜果商品'}}</view>
+        <view class="rev-form-prod-sku">已购规格：{{skuLabel || '默认规格'}}</view>
+      </view>
+      <text class="rev-verified-pill">已购认证</text>
+    </view>
+
+    <view class="panel rev-form-card">
+      <view class="rev-overall-row">
+        <text class="rev-field-title">综合满意度</text>
+        <rating-stars
+          value="{{form.rating}}"
+          size="{{50}}"
+          readonly="{{false}}"
+          showText="{{true}}"
+          bind:change="onRateOverall"
+        />
+      </view>
+
+      <view class="rev-sub-ratings">
+        <view class="rev-sub-row">
+          <text class="rev-sub-label">果品新鲜度</text>
+          <rating-stars value="{{form.freshness}}" size="{{36}}" readonly="{{false}}" showText="{{true}}" data-field="freshness" bind:change="onRateSub" />
+        </view>
+        <view class="rev-sub-row">
+          <text class="rev-sub-label">口感与甜度</text>
+          <rating-stars value="{{form.taste}}" size="{{36}}" readonly="{{false}}" showText="{{true}}" data-field="taste" bind:change="onRateSub" />
+        </view>
+        <view class="rev-sub-row">
+          <text class="rev-sub-label">包装与物流</text>
+          <rating-stars value="{{form.packaging}}" size="{{36}}" readonly="{{false}}" showText="{{true}}" data-field="packaging" bind:change="onRateSub" />
+        </view>
+      </view>
+    </view>
+
+    <view class="panel rev-form-card">
+      <view class="rev-field-head">
+        <text class="rev-field-title">鲜果印象标签</text>
+        <text class="muted tiny">最多选 5 个</text>
+      </view>
+      <view class="rev-quick-tags">
+        <button
+          wx:for="{{quickTags}}"
+          wx:key="label"
+          class="rev-qtag {{item.active ? 'is-active' : ''}}"
+          data-idx="{{index}}"
+          bindtap="onToggleTag"
+        ># {{item.label}}</button>
+      </view>
+
+      <view class="rev-field-head" style="margin-top: 26rpx;">
+        <text class="rev-field-title">详细评价</text>
+        <text class="muted tiny">{{form.content.length}}/500</text>
+      </view>
+      <textarea
+        class="rev-textarea"
+        value="{{form.content}}"
+        maxlength="500"
+        placeholder="分享果子的新鲜程度、甜度口感、个头大小和物流包装体验吧（至少 5 个字）…"
+        bindinput="onComposeInput"
+      />
+
+      <view class="rev-field-head" style="margin-top: 24rpx;">
+        <text class="rev-field-title">晒图分享</text>
+        <text class="muted tiny">{{composePhotos.length}}/6 张</text>
+      </view>
+      <view class="rev-upload-grid">
+        <view wx:for="{{composePhotos}}" wx:key="url" class="rev-upload-item">
+          <image class="rev-upload-img" src="{{item.preview}}" mode="aspectFill" data-idx="{{index}}" bindtap="onPreviewComposePhoto" />
+          <view class="rev-upload-del" data-idx="{{index}}" catchtap="onRemoveComposePhoto">×</view>
+        </view>
+        <view wx:if="{{composePhotos.length < 6}}" class="rev-upload-add" bindtap="onAddComposePhoto">
+          <text class="rev-upload-plus">+</text>
+          <text class="rev-upload-tip">{{uploading ? '上传中' : '添加照片'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="panel rev-anon-row">
+      <view>
+        <view class="rev-field-title">匿名评价</view>
+        <view class="muted tiny" style="margin-top: 4rpx;">开启后将在商品评价页隐藏头像并脱敏昵称</view>
+      </view>
+      <switch checked="{{form.isAnonymous}}" color="#ff5d22" bindchange="onToggleAnonymous" />
+    </view>
+
+    <view class="fixed">
+      <button
+        class="primary rev-submit-btn"
+        disabled="{{submitting || uploading}}"
+        bindtap="onSubmitCompose"
+      >{{submitting ? '正在发布…' : '发布评价'}}</button>
+    </view>
+  </view>
+
+  <!-- ================= MODE 3: APPEND REVIEW ================= -->
+  <view wx:elif="{{mode === 'append'}}" class="surface safe">
+    <view wx:if="{{productName || skuLabel}}" class="panel rev-append-banner">
+      <view class="rev-form-prod-name">{{productName || '已购鲜果'}}</view>
+      <view wx:if="{{skuLabel}}" class="rev-form-prod-sku">规格：{{skuLabel}}</view>
+    </view>
+
+    <view class="panel rev-form-card">
+      <view class="rev-field-head">
+        <text class="rev-field-title">追加使用 / 品尝感受</text>
+        <text class="muted tiny">{{appendContent.length}}/300</text>
+      </view>
+      <textarea
+        class="rev-textarea"
+        value="{{appendContent}}"
+        maxlength="300"
+        placeholder="存放几天后口感怎么样？是否值得复购？写下您的真实追评（3–300字）…"
+        bindinput="onAppendInput"
+      />
+
+      <view class="rev-field-head" style="margin-top: 24rpx;">
+        <text class="rev-field-title">追加晒图（选填）</text>
+        <text class="muted tiny">{{appendPhotos.length}}/4 张</text>
+      </view>
+      <view class="rev-upload-grid">
+        <view wx:for="{{appendPhotos}}" wx:key="url" class="rev-upload-item">
+          <image class="rev-upload-img" src="{{item.preview}}" mode="aspectFill" data-idx="{{index}}" bindtap="onPreviewAppendPhoto" />
+          <view class="rev-upload-del" data-idx="{{index}}" catchtap="onRemoveAppendPhoto">×</view>
+        </view>
+        <view wx:if="{{appendPhotos.length < 4}}" class="rev-upload-add" bindtap="onAddAppendPhoto">
+          <text class="rev-upload-plus">+</text>
+          <text class="rev-upload-tip">{{uploading ? '上传中' : '添加照片'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="fixed">
+      <button
+        class="primary rev-submit-btn"
+        disabled="{{submitting || uploading}}"
+        bindtap="onSubmitAppend"
+      >{{submitting ? '正在提交…' : '提交追评'}}</button>
+    </view>
+  </view>
+
+  <!-- ================= MODE 4: MY REVIEWS ================= -->
+  <view wx:elif="{{mode === 'mine'}}" class="surface">
+    <view wx:if="{{busy}}" class="stack">
+      <view wx:for="{{[1,2]}}" wx:key="*this" class="panel">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line" style="margin-top: 18rpx;"></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{error}}" class="empty">
+      <view class="empty-title">{{error}}</view>
+      <button class="primary empty-cta" bindtap="onRetry">重新加载</button>
+    </view>
+
+    <view wx:elif="{{!myReviews.length}}" class="empty empty-state">
+      <view class="empty-icon">🍓</view>
+      <text class="empty-title">还没有发表过评价</text>
+      <text class="empty-desc">收到心仪鲜果并确认收货后，可在订单详情中晒图评价</text>
+      <button class="primary empty-cta" bindtap="onGoShop">去逛逛鲜果</button>
+    </view>
+
+    <view wx:else class="stack">
+      <review-card
+        wx:for="{{myReviews}}"
+        wx:key="id"
+        review="{{item}}"
+        showProduct="{{true}}"
+        canAppend="{{!item.append}}"
+        bind:helpful="onToggleHelpful"
+        bind:append="onGoAppend"
+        bind:product="onGoProduct"
+      />
+    </view>
+  </view>
+
+</view>

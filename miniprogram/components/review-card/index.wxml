@@ -1,0 +1,106 @@
+<view class="rc-card">
+  <!-- Optional Product Strip (used in My Reviews) -->
+  <view wx:if="{{showProduct}}" class="rc-product" bindtap="onTapProduct">
+    <image class="rc-prod-img" src="{{productThumb}}" mode="aspectFill" lazy-load />
+    <view class="rc-prod-info">
+      <view class="rc-prod-name">{{review.productName || '鲜果商品'}}</view>
+      <view class="rc-prod-sku">{{review.skuLabel || '默认规格'}}</view>
+    </view>
+    <view class="chevron" wx:if="{{review.productId}}"></view>
+  </view>
+
+  <!-- Author & Date Header -->
+  <view class="rc-head">
+    <view class="rc-author">
+      <image wx:if="{{avatarUrl}}" class="rc-avatar-img" src="{{avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="rc-avatar-badge">{{authorInitial}}</view>
+      <view class="rc-author-meta">
+        <view class="rc-author-row">
+          <text class="rc-author-name">{{authorName}}</text>
+          <text class="rc-verified-badge">已购认证</text>
+          <text wx:if="{{review.featured}}" class="rc-featured-badge">精选</text>
+        </view>
+        <view class="rc-rating-row">
+          <rating-stars value="{{review.rating}}" size="{{24}}" readonly="{{true}}" />
+          <text wx:if="{{!showProduct && review.skuLabel}}" class="rc-sku-text">{{review.skuLabel}}</text>
+        </view>
+      </view>
+    </view>
+    <text class="rc-date">{{createdDate}}</text>
+  </view>
+
+  <!-- Sub-ratings & Fresh Tags -->
+  <view wx:if="{{subScores}}" class="rc-subscores">{{subScores}}</view>
+  <view wx:if="{{review.tags && review.tags.length}}" class="rc-tags">
+    <text wx:for="{{review.tags}}" wx:key="*this" class="rc-tag"># {{item}}</text>
+  </view>
+
+  <!-- Review Body -->
+  <view class="rc-content">{{review.content}}</view>
+
+  <!-- 3-Column Photo Grid -->
+  <view wx:if="{{photos.length}}" class="rc-photo-grid">
+    <image
+      wx:for="{{photos}}"
+      wx:key="*this"
+      class="rc-photo"
+      src="{{item}}"
+      mode="aspectFill"
+      lazy-load
+      data-kind="main"
+      data-idx="{{index}}"
+      bindtap="onPreviewPhoto"
+    />
+  </view>
+
+  <!-- Append Review Block -->
+  <view wx:if="{{review.append}}" class="rc-append">
+    <view class="rc-append-title">购买 {{review.append.daysAfter || 0}} 天后追评</view>
+    <view class="rc-append-content">{{review.append.content}}</view>
+    <view wx:if="{{appendPhotos.length}}" class="rc-photo-grid rc-append-grid">
+      <image
+        wx:for="{{appendPhotos}}"
+        wx:key="*this"
+        class="rc-photo"
+        src="{{item}}"
+        mode="aspectFill"
+        lazy-load
+        data-kind="append"
+        data-idx="{{index}}"
+        bindtap="onPreviewPhoto"
+      />
+    </view>
+  </view>
+
+  <!-- Official Merchant Reply -->
+  <view wx:if="{{review.reply}}" class="rc-reply">
+    <view class="rc-reply-head">
+      <text class="rc-reply-title">商家回复 · {{review.reply.merchantName || '门店客服'}}</text>
+      <text wx:if="{{replyDate}}" class="rc-reply-date">{{replyDate}}</text>
+    </view>
+    <view class="rc-reply-content">{{review.reply.content}}</view>
+  </view>
+
+  <!-- Footer Actions -->
+  <view class="rc-footer">
+    <view class="rc-footer-left">
+      <text wx:if="{{review.status === 'hidden'}}" class="rc-hidden-tag">仅自己可见</text>
+    </view>
+    <view class="rc-footer-actions">
+      <button
+        wx:if="{{canAppend && !review.append}}"
+        class="rc-pill-btn rc-append-btn"
+        hover-class="spring-btn"
+        bindtap="onTapAppend"
+      >追加评价</button>
+      <button
+        class="rc-pill-btn rc-helpful-btn {{review.likedByMe ? 'is-liked' : ''}}"
+        hover-class="spring-btn"
+        bindtap="onTapHelpful"
+      >
+        <text class="rc-thumb-ico">👍</text>
+        <text>有用{{review.helpfulCount > 0 ? ' (' + review.helpfulCount + ')' : ''}}</text>
+      </button>
+    </view>
+  </view>
+</view>

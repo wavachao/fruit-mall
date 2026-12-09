@@ -1,0 +1,40 @@
+.rs-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.rs-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.rs-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), color 140ms ease;
+}
+
+.rs-interactive .rs-star {
+  padding: 6rpx 4rpx;
+}
+
+.rs-interactive .rs-star:active {
+  transform: scale(1.22);
+}
+
+.rs-filled {
+  color: #f59e0b;
+}
+
+.rs-empty {
+  color: var(--line-strong, rgba(27, 40, 32, 0.16));
+}
+
+.rs-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--muted, #6c7a71);
+}
