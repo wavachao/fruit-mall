@@ -15,7 +15,7 @@
       <text class="small muted">店主和店员使用独立商家账号登录，可直接在手机端上架商品、调整价格库存与发货；电脑端亦可访问 /admin/ 后台。</text>
       <view class="field">
         <text class="strong small">商家账号</text>
-        <input value="{{merchantUser}}" bindinput="merchantUserInput" placeholder="默认店主账号：boss" />
+        <input value="{{merchantUser}}" bindinput="merchantUserInput" placeholder="请输入商家账号" />
       </view>
       <view class="field">
         <text class="strong small">登录密码</text>
@@ -130,6 +130,9 @@
                 <view class="row">
                   <view class="field grow"><text class="tiny muted">原价/划线价 (元)</text><input type="digit" value="{{item.origYuan}}" data-index="{{index}}" data-field="origYuan" bindinput="prodSkuInput" placeholder="选填" /></view>
                   <view class="field grow"><text class="tiny muted">库存 (件) *</text><input type="number" value="{{item.stock}}" data-index="{{index}}" data-field="stock" bindinput="prodSkuInput" placeholder="50" /></view>
+                </view>
+                <view class="row">
+                  <view class="field grow"><text class="tiny muted">进货成本 (元)</text><input type="digit" value="{{item.costYuan}}" data-index="{{index}}" data-field="costYuan" bindinput="prodSkuInput" placeholder="选填，用于净利核算" /></view>
                 </view>
               </view>
             </view>

@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Category struct {
 	ID           string `json:"id"`
@@ -17,8 +20,25 @@ type SKU struct {
 	OriginalPrice int    `json:"originalPrice,omitempty"`
 	CostPrice     int    `json:"costPrice,omitempty"`  // Optional purchase cost in fen (0 = not set)
 	SafetyDays    int    `json:"safetyDays,omitempty"` // Optional target safety stock days (default 15)
+	CostPriceSet  bool   `json:"-"`
+	SafetyDaysSet bool   `json:"-"`
 	Initial       int    `json:"-"`
 	Stock         int    `json:"stock"`
+}
+
+func (s *SKU) UnmarshalJSON(b []byte) error {
+	type skuAlias SKU
+	var aux skuAlias
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	*s = SKU(aux)
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err == nil {
+		_, s.CostPriceSet = raw["costPrice"]
+		_, s.SafetyDaysSet = raw["safetyDays"]
+	}
+	return nil
 }
 
 type Product struct {

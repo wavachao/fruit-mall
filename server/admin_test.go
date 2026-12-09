@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -135,5 +137,71 @@ func TestMerchantManagementAndCampaignFlow(t *testing.T) {
 	st := call[storeProfile](t, h2, "", "GET", "/api/store", nil, 200)
 	if st.Name != "鲜果集示范店" || st.Phone != "13800138000" {
 		t.Fatalf("store profile did not persist: %+v", st)
+	}
+}
+
+func TestUpdateProductPreservesOrClearsSKUCostAndSafetyDays(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sku-preserve.json")
+	s, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&api{store: s, demo: true, adminKey: "boss-key"}).routes()
+
+	onSale := true
+	selfOp := true
+	created := call[product](t, h, "boss-key", "POST", "/api/admin/products", productPayload{
+		Category:     "fruit",
+		Name:         "烟台红富士",
+		Origin:       "山东烟台",
+		Tag:          "脆甜多汁",
+		Image:        "apple",
+		Description:  "产地直发红富士。",
+		OnSale:       &onSale,
+		SelfOperated: &selfOp,
+		SKUs: []sku{
+			{Label: "5斤礼盒装", Price: 1990, CostPrice: 750, SafetyDays: 12, Stock: 40},
+		},
+	}, 200)
+	if len(created.SKUs) != 1 || created.SKUs[0].CostPrice != 750 || created.SKUs[0].SafetyDays != 12 {
+		t.Fatalf("expected created SKU costPrice=750 safetyDays=12, got %+v", created.SKUs)
+	}
+	skuID := created.SKUs[0].ID
+
+	// a) Raw JSON PUT that omits costPrice and safetyDays must preserve both values.
+	omitPayload := fmt.Sprintf(`{
+		"category": "fruit",
+		"name": "烟台红富士",
+		"origin": "山东栖霞",
+		"tag": "脆甜多汁",
+		"image": "apple",
+		"description": "产地直发红富士。",
+		"skus": [
+			{"id": %q, "label": "5斤礼盒装", "price": 1990, "stock": 40}
+		]
+	}`, skuID)
+	preserved := call[product](t, h, "boss-key", "PUT", "/api/admin/products/"+created.ID, json.RawMessage(omitPayload), 200)
+	if preserved.Origin != "山东栖霞" {
+		t.Fatalf("expected updated origin 山东栖霞, got %q", preserved.Origin)
+	}
+	if len(preserved.SKUs) != 1 || preserved.SKUs[0].CostPrice != 750 || preserved.SKUs[0].SafetyDays != 12 {
+		t.Fatalf("expected costPrice=750 and safetyDays=12 to be preserved, got %+v", preserved.SKUs)
+	}
+
+	// b) Explicitly sending "costPrice": 0 clears costPrice while still preserving omitted safetyDays.
+	clearCostPayload := fmt.Sprintf(`{
+		"category": "fruit",
+		"name": "烟台红富士",
+		"origin": "山东栖霞",
+		"tag": "脆甜多汁",
+		"image": "apple",
+		"description": "产地直发红富士。",
+		"skus": [
+			{"id": %q, "label": "5斤礼盒装", "price": 1990, "costPrice": 0, "stock": 40}
+		]
+	}`, skuID)
+	cleared := call[product](t, h, "boss-key", "PUT", "/api/admin/products/"+created.ID, json.RawMessage(clearCostPayload), 200)
+	if len(cleared.SKUs) != 1 || cleared.SKUs[0].CostPrice != 0 || cleared.SKUs[0].SafetyDays != 12 {
+		t.Fatalf("expected costPrice=0 and safetyDays=12, got %+v", cleared.SKUs)
 	}
 }

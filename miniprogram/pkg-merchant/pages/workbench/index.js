@@ -19,7 +19,7 @@ const photoPresets = [
 ]
 
 function makeBlankSku() {
-  return { id: '', label: '500g', priceYuan: '29.90', origYuan: '', stock: '50' }
+  return { id: '', label: '500g', priceYuan: '29.90', origYuan: '', costYuan: '', safetyDays: 0, stock: '50' }
 }
 
 function makeBlankProdForm() {
@@ -266,6 +266,8 @@ Page({
           label: s.label || '',
           priceYuan: m.money(s.price),
           origYuan: s.originalPrice ? m.money(s.originalPrice) : '',
+          costYuan: s.costPrice ? m.money(s.costPrice) : '',
+          safetyDays: s.safetyDays || 0,
           stock: String(s.stock != null ? s.stock : 0)
         }))
         : [makeBlankSku()]
@@ -474,7 +476,7 @@ Page({
   addProdSku() {
     const skus = [...(this.data.prodForm.skus || [])]
     if (skus.length >= 20) return m.tip('最多配置 20 个规格')
-    skus.push({ id: '', label: '', priceYuan: '', origYuan: '', stock: '50' })
+    skus.push({ id: '', label: '', priceYuan: '', origYuan: '', costYuan: '', safetyDays: 0, stock: '50' })
     this.setData({ 'prodForm.skus': skus })
   },
 
@@ -504,9 +506,19 @@ Page({
       const origRaw = String(s.origYuan || '').trim()
       const originalPrice = origRaw ? Math.round(Number(origRaw) * 100) : 0
       if (origRaw && (!Number.isFinite(originalPrice) || originalPrice < 0)) return m.tip('「' + label + '」划线价格式有误')
+      const costRaw = String(s.costYuan != null ? s.costYuan : '').trim()
+      let costPrice = 0
+      if (costRaw !== '') {
+        const costNum = Number(costRaw)
+        if (!Number.isFinite(costNum) || costNum < 0 || costNum > 999999) return m.tip('「' + label + '」进货成本格式有误')
+        costPrice = Math.round(costNum * 100)
+      }
       const stock = parseInt(String(s.stock != null ? s.stock : ''), 10)
       if (!Number.isFinite(stock) || stock < 0 || stock > 99999) return m.tip('「' + label + '」库存应为 0–99999')
-      parsedSkus.push({ id: s.id || '', label, price, originalPrice, stock })
+      const skuPayload = { id: s.id || '', label, price, originalPrice, costPrice, stock }
+      const safetyDays = Number(s.safetyDays) || 0
+      if (safetyDays > 0) skuPayload.safetyDays = safetyDays
+      parsedSkus.push(skuPayload)
     }
     const existing = this.data.editingProdId ? this.data.merchantProducts.find(p => p.id === this.data.editingProdId) : null
     const galleryRaw = (f.images || []).map(x => x.raw).filter(Boolean)

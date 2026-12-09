@@ -261,6 +261,21 @@ func (s *AdminService) UpdateProduct(pid string, req domain.ProductPayload) (dom
 			v := prev.Featured
 			req.Featured = &v
 		}
+		prevSKUs := make(map[string]domain.SKU, len(prev.SKUs))
+		for _, psk := range prev.SKUs {
+			prevSKUs[psk.ID] = psk
+		}
+		req.SKUs = slices.Clone(req.SKUs)
+		for i, sk := range req.SKUs {
+			if prevSKU, ok := prevSKUs[strings.TrimSpace(sk.ID)]; ok {
+				if !sk.CostPriceSet && sk.CostPrice == 0 {
+					req.SKUs[i].CostPrice = prevSKU.CostPrice
+				}
+				if !sk.SafetyDaysSet && sk.SafetyDays == 0 {
+					req.SKUs[i].SafetyDays = prevSKU.SafetyDays
+				}
+			}
+		}
 		p, err := validateProductPayload(d, req, pid)
 		if err != nil {
 			return nil, err
