@@ -1,0 +1,345 @@
+<view class="page-root {{themeClass}} {{glassClass}}">
+  <!-- Top Segmented Switcher -->
+  <view class="ma-top-tabs">
+    <view class="ma-seg-wrap">
+      <view
+        class="ma-seg-btn {{activeTab === 'ledger' ? 'active' : ''}}"
+        data-tab="ledger"
+        bindtap="switchTab"
+      >经营记账</view>
+      <view
+        class="ma-seg-btn {{activeTab === 'replenishment' ? 'active' : ''}}"
+        data-tab="replenishment"
+        bindtap="switchTab"
+      >
+        <text>需补货清单</text>
+        <text
+          wx:if="{{replenishment && (replenishment.outOfStockCount + replenishment.urgentCount) > 0}}"
+          class="ma-seg-badge"
+        >{{replenishment.outOfStockCount + replenishment.urgentCount}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Unauthenticated Guard -->
+  <view wx:if="{{!authed && !loading}}" class="surface">
+    <view class="empty empty-state">
+      <view class="empty-icon">📊</view>
+      <text class="empty-title">请先登录商家工作台</text>
+      <text class="empty-desc">经营记账与智能补货数据仅对已授权的店主与店员开放</text>
+      <button class="primary empty-cta" bindtap="openMerchantLogin">前往商家登录</button>
+    </view>
+  </view>
+
+  <!-- Loading Skeleton -->
+  <view wx:elif="{{loading && !overview && !replenishment}}" class="surface">
+    <view class="panel stack">
+      <view class="sk-line lg short"></view>
+      <view class="sk-line"></view>
+      <view class="sk-line xs"></view>
+    </view>
+  </view>
+
+  <!-- TAB 1: 经营记账 (图 1) -->
+  <view wx:elif="{{activeTab === 'ledger' && overview}}" class="surface ma-body">
+    <!-- Emerald Business Ledger Hero -->
+    <view class="ma-hero">
+      <view class="ma-hero-top">
+        <picker mode="selector" range="{{overview.monthLabels}}" value="{{overview.monthIndex}}" bindchange="onMonthChange">
+          <view class="ma-month-pill">
+            <text>{{overview.monthLabel}}</text>
+            <text class="ma-caret">▾</text>
+          </view>
+        </picker>
+        <view class="ma-sync-pill">
+          <view class="ma-sync-dot"></view>
+          <text>已同步 {{overview.syncedAt}}</text>
+        </view>
+      </view>
+
+      <view class="ma-hero-kicker">本月有效营收（元）</view>
+      <view class="ma-hero-amount">
+        <text class="ma-sym">¥</text>{{overview.monthlyRevenueText}}
+      </view>
+
+      <view class="ma-hero-chips">
+        <text class="ma-chip">{{overview.monthlyOrderCount}} 笔订单</text>
+        <text class="ma-chip">客单 ¥{{overview.avgOrderText}}</text>
+        <text class="ma-chip">退款率 {{overview.refundRateText}}%</text>
+      </view>
+
+      <view wx:if="{{overview.topCategoryName}}" class="ma-hero-topcat">
+        <text class="ma-topcat-k">主力品类</text>
+        <text class="ma-topcat-v">{{overview.topCategoryName}} · 占比 {{overview.topCategoryShareText}}%</text>
+      </view>
+
+      <!-- 3-Column Bottom Strip -->
+      <view class="ma-hero-strip">
+        <view class="ma-hero-cell">
+          <text class="ma-cell-lbl">预估净利</text>
+          <text class="ma-cell-val">¥{{overview.estimatedProfitText}}</text>
+          <text class="ma-cell-sub">{{overview.profitEstimatedByMargin ? '含参考毛利' : '按成本核算'}}</text>
+        </view>
+        <view class="ma-hero-cell editable" bindtap="editActualProfit">
+          <text class="ma-cell-lbl">真实到手净利</text>
+          <text class="ma-cell-val {{overview.hasActualProfit ? '' : 'pending'}}">{{overview.hasActualProfit ? ('¥' + overview.actualProfitText) : '待录入'}}</text>
+          <text class="ma-cell-sub">{{overview.hasActualProfit ? '点击修改' : '点击填写 ›'}}</text>
+        </view>
+        <view class="ma-hero-cell">
+          <text class="ma-cell-lbl">营销&amp;特权卡</text>
+          <text class="ma-cell-val">¥{{overview.promoTotalText}}</text>
+          <text class="ma-cell-sub">活动+卡营收</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 3-Up Today KPI Cards -->
+    <view class="ma-today-grid">
+      <view class="ma-mini-card">
+        <text class="ma-mini-lbl">今日营收</text>
+        <text class="ma-mini-val emerald">¥{{overview.todayRevenueText}}</text>
+        <text class="ma-mini-sub">{{overview.todayOrders}} 笔订单</text>
+      </view>
+      <view class="ma-mini-card">
+        <text class="ma-mini-lbl">今日{{overview.topCategoryName || '主力'}}</text>
+        <text class="ma-mini-val orange">¥{{overview.todayTopCatText}}</text>
+        <text class="ma-mini-sub">占比 {{overview.todayTopCatShareText}}%</text>
+      </view>
+      <view class="ma-mini-card">
+        <text class="ma-mini-lbl">今日预估净利</text>
+        <text class="ma-mini-val">¥{{overview.todayProfitText}}</text>
+        <text class="ma-mini-sub">实时测算</text>
+      </view>
+    </view>
+
+    <!-- Week-over-Week Card -->
+    <view class="panel ma-card">
+      <view class="row between ma-card-head">
+        <text class="heading">本周营收环比</text>
+        <view class="ma-delta {{overview.wowDir}}">
+          <text>{{overview.wowDir === 'up' ? '▲' : (overview.wowDir === 'down' ? '▼' : '•')}} {{overview.wowText}}</text>
+        </view>
+      </view>
+      <view class="ma-wow-row">
+        <view class="ma-wow-col">
+          <text class="muted small">本周至今</text>
+          <text class="ma-wow-val">¥{{overview.thisWeekText}}</text>
+        </view>
+        <view class="ma-wow-divider"></view>
+        <view class="ma-wow-col">
+          <text class="muted small">上周整周</text>
+          <text class="ma-wow-val">¥{{overview.lastWeekText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 近 4 周周一～周日日均柱状图 -->
+    <view class="panel ma-card">
+      <view class="row between ma-card-head">
+        <text class="heading">近 4 周日均分布</text>
+        <text class="muted tiny">周一至周日</text>
+      </view>
+      <view wx:if="{{overview.hasWeekdayData && overview.troughDayLabel}}" class="ma-trough-banner">
+        <text>低谷日预警：{{overview.troughDayLabel}}日均 ¥{{overview.troughDayAvgText}}，建议做促销拉动</text>
+      </view>
+      <view class="ma-bar-chart">
+        <view
+          wx:for="{{overview.weeklyAvgBars}}"
+          wx:key="weekday"
+          class="ma-bar-col {{item.isTrough ? 'is-trough' : (item.isPeak ? 'is-peak' : '')}}"
+        >
+          <text class="ma-bar-tag {{item.isTrough ? 'trough' : (item.isPeak ? 'peak' : 'hide')}}">{{item.isTrough ? '低谷' : (item.isPeak ? '高峰' : '-')}}</text>
+          <text class="ma-bar-num">{{item.shortVal}}</text>
+          <view class="ma-bar-track">
+            <view class="ma-bar-fill" style="height: {{item.barPct}}%;"></view>
+          </view>
+          <text class="ma-bar-lbl">{{item.label}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 最近 8 周营收趋势 -->
+    <view class="panel ma-card">
+      <view class="row between ma-card-head">
+        <text class="heading">最近 8 周趋势</text>
+        <text class="muted tiny">累计 ¥{{overview.eightWeekTotalText}} · {{overview.eightWeekOrders}} 笔</text>
+      </view>
+      <view class="ma-trend-chart">
+        <view
+          wx:for="{{overview.eightWeekTrend}}"
+          wx:key="startDate"
+          class="ma-trend-col {{item.isCurrent ? 'is-cur' : ''}}"
+        >
+          <text class="ma-bar-num">{{item.shortVal}}</text>
+          <view class="ma-trend-track">
+            <view class="ma-trend-fill" style="height: {{item.barPct}}%;"></view>
+          </view>
+          <text class="ma-trend-lbl">{{item.weekLabel}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 本月品类占比 -->
+    <view class="panel ma-card">
+      <view class="row between ma-card-head">
+        <text class="heading">品类销售占比</text>
+        <text class="muted tiny">好评率 {{overview.positiveRateText}}%</text>
+      </view>
+      <view wx:if="{{overview.categoryShares.length}}" class="ma-cat-list">
+        <view wx:for="{{overview.categoryShares}}" wx:key="categoryId" class="ma-cat-item">
+          <view class="row between">
+            <view class="row">
+              <view class="ma-cat-dot" style="background: {{item.color}};"></view>
+              <text class="strong">{{item.categoryName}}</text>
+            </view>
+            <text class="small muted">¥{{item.revenueText}} ({{item.shareText}}%)</text>
+          </view>
+          <view class="ma-cat-track">
+            <view class="ma-cat-fill" style="width: {{item.barWidth}}%; background: {{item.color}};"></view>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="muted small" style="text-align:center;padding:24rpx 0;">本月暂无品类销售记录</view>
+    </view>
+
+    <!-- 本月热销商品 Top 6 -->
+    <view wx:if="{{overview.topProducts.length}}" class="panel ma-card">
+      <view class="row between ma-card-head">
+        <text class="heading">本月热销 Top {{overview.topProducts.length}}</text>
+        <text class="muted tiny">按有效营收</text>
+      </view>
+      <view class="ma-top-list">
+        <view wx:for="{{overview.topProducts}}" wx:key="productId" class="ma-top-row">
+          <view class="ma-rank {{item.rank <= 3 ? 'hot' : ''}}">{{item.rank}}</view>
+          <image class="ma-prod-img" src="{{item.photo}}" mode="aspectFill"></image>
+          <view class="grow">
+            <text class="strong block ma-ellipsis">{{item.productName}}</text>
+            <text class="tiny muted">售出 {{item.soldQty}} 件{{item.ratingText ? (' · ★ ' + item.ratingText) : ''}}</text>
+          </view>
+          <view class="ma-prod-right">
+            <text class="price block">¥{{item.revenueText}}</text>
+            <text class="tiny ma-profit-ink">净利 ¥{{item.profitText}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 2: 需补货清单 (图 2) -->
+  <view wx:elif="{{activeTab === 'replenishment' && replenishment}}" class="surface ma-body">
+    <!-- 3 Summary Cards -->
+    <view class="ma-rep-summary">
+      <view class="ma-rep-sum-card emerald">
+        <text class="ma-mini-lbl">补足{{replenishment.targetDays === 15 ? '半月' : (replenishment.targetDays + '天')}}</text>
+        <text class="ma-rep-sum-val emerald">{{replenishment.halfMonthNeedQty}}<text class="ma-unit">件</text></text>
+      </view>
+      <view class="ma-rep-sum-card orange">
+        <text class="ma-mini-lbl">建议补货</text>
+        <text class="ma-rep-sum-val orange">{{replenishment.suggestedRestockQty}}<text class="ma-unit">件</text></text>
+      </view>
+      <view class="ma-rep-sum-card amber">
+        <text class="ma-mini-lbl">补货资金</text>
+        <text class="ma-rep-sum-val">¥{{replenishment.restockBudgetText}}</text>
+      </view>
+    </view>
+
+    <!-- Colored Alert Filter Pills -->
+    <scroll-view scroll-x class="ma-pill-scroll" enable-flex>
+      <view class="ma-pill-row">
+        <view class="ma-pill pill-out {{repFilter === 'out' ? 'active' : ''}}" data-val="out" bindtap="setRepFilter">
+          缺货 {{replenishment.outOfStockCount}}
+        </view>
+        <view class="ma-pill pill-urgent {{repFilter === 'urgent' ? 'active' : ''}}" data-val="urgent" bindtap="setRepFilter">
+          紧急 {{replenishment.urgentCount}}
+        </view>
+        <view class="ma-pill pill-low {{repFilter === 'low' ? 'active' : ''}}" data-val="low" bindtap="setRepFilter">
+          不足 {{replenishment.lowCount}}
+        </view>
+        <view class="ma-pill {{repFilter === 'actionable' ? 'active' : ''}}" data-val="actionable" bindtap="setRepFilter">
+          需补货 {{replenishment.actionableCount}}
+        </view>
+        <view class="ma-pill {{repFilter === 'all' ? 'active' : ''}}" data-val="all" bindtap="setRepFilter">
+          全部 {{replenishment.totalCount}}
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- Sort & Target Days Pickers -->
+    <view class="ma-filter-bar">
+      <picker mode="selector" range="{{daysOptions}}" range-key="label" value="{{daysIndex}}" bindchange="onDaysChange">
+        <view class="ma-picker-chip">
+          <text>{{daysOptions[daysIndex].label}}</text>
+          <text class="ma-caret">▾</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{sortOptions}}" range-key="label" value="{{sortIndex}}" bindchange="onSortChange">
+        <view class="ma-picker-chip">
+          <text>{{sortOptions[sortIndex].label}}</text>
+          <text class="ma-caret">▾</text>
+        </view>
+      </picker>
+    </view>
+
+    <!-- SKU Replenishment Cards -->
+    <view wx:if="{{replenishment.items.length}}" class="ma-rep-list">
+      <view wx:for="{{replenishment.items}}" wx:key="skuId" class="ma-rep-card lvl-{{item.alertLevel}}">
+        <view class="ma-rep-card-body">
+          <view class="row">
+            <image class="ma-rep-thumb" src="{{item.photo}}" mode="aspectFill"></image>
+            <view class="grow">
+              <view class="row between">
+                <text class="strong ma-ellipsis">{{item.productName}}</text>
+                <text class="ma-alert-badge lvl-{{item.alertLevel}}">{{item.alertLabel}}</text>
+              </view>
+              <text class="tiny muted block ma-sku-line">{{item.skuLabel}} · {{item.categoryName}} · 售价 ¥{{item.priceText}}</text>
+            </view>
+          </view>
+
+          <view class="ma-countdown lvl-{{item.alertLevel}}">
+            <text class="small">{{item.countdownSub}}</text>
+            <text class="ma-countdown-big">{{item.countdownMain}}</text>
+          </view>
+
+          <view class="ma-rep-metrics">
+            <view class="ma-rep-m">
+              <text class="tiny muted">当前库存</text>
+              <text class="ma-rep-mv {{item.currentStock <= 5 ? 'danger' : ''}}">{{item.currentStock}} 件</text>
+            </view>
+            <view class="ma-rep-m">
+              <text class="tiny muted">月均销量</text>
+              <text class="ma-rep-mv">{{item.monthlyAvgText}}</text>
+            </view>
+            <view class="ma-rep-m">
+              <text class="tiny muted">180天累计</text>
+              <text class="ma-rep-mv">{{item.cumulative180Sales}}</text>
+            </view>
+            <view class="ma-rep-m">
+              <text class="tiny muted">成本{{item.costEstimated ? '(估)' : ''}}</text>
+              <text class="ma-rep-mv">¥{{item.costText}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="ma-rep-foot lvl-{{item.alertLevel}}">
+          <view class="ma-rep-foot-info">
+            <text class="ma-foot-line">建议补货 <text class="ma-foot-strong">{{item.suggestedRestock}} 件</text></text>
+            <text class="ma-foot-line">资金 <text class="ma-foot-strong">¥{{item.restockCostText}}</text></text>
+          </view>
+          <button
+            class="ma-restock-btn"
+            data-sku="{{item.skuId}}"
+            data-name="{{item.productName}}({{item.skuLabel}})"
+            data-suggested="{{item.suggestedRestock}}"
+            disabled="{{restockingSku === item.skuId}}"
+            bindtap="onQuickRestock"
+          >{{restockingSku === item.skuId ? '入库中…' : '一键补货'}}</button>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty empty-state">
+      <view class="empty-icon">✅</view>
+      <text class="empty-title">当前筛选暂无待补货规格</text>
+      <text class="empty-desc">所有相关在售商品库存处于健康水位</text>
+    </view>
+  </view>
+</view>
