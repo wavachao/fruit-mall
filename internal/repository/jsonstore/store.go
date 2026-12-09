@@ -1,6 +1,7 @@
 package jsonstore
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,6 +13,8 @@ import (
 	"fruitmall/internal/repository"
 )
 
+const maxWriteBatchSize = 64
+
 // OpenOptions configures initial store seeding behavior.
 type OpenOptions struct {
 	Demo     bool
@@ -19,11 +22,25 @@ type OpenOptions struct {
 	BossPass string
 }
 
-// JSONStore implements repository.Store with copy-on-write atomic JSON persistence.
+type writeReq struct {
+	fn       func(*repository.StoreData) (any, error)
+	res      any
+	err      error
+	panicVal any
+	done     chan struct{}
+}
+
+// JSONStore implements repository.Store with immutable-snapshot concurrent reads
+// and leader-follower group-committed atomic JSON persistence.
 type JSONStore struct {
-	mu   sync.Mutex
+	dataMu sync.RWMutex
+	data   *repository.StoreData
+
+	queueMu sync.Mutex
+	writing bool
+	queue   []*writeReq
+
 	path string
-	data repository.StoreData
 }
 
 var _ repository.Store = (*JSONStore)(nil)
@@ -38,18 +55,18 @@ func Open(path string) (*JSONStore, error) {
 }
 
 func OpenWithOptions(path string, opts OpenOptions) (*JSONStore, error) {
-	s := &JSONStore{path: path}
+	initial := &repository.StoreData{}
 	raw, err := os.ReadFile(path)
 	switch {
 	case err == nil:
-		if err = json.Unmarshal(raw, &s.data); err != nil {
+		if err = json.Unmarshal(raw, initial); err != nil {
 			return nil, err
 		}
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	}
-	repository.EnsureMaps(&s.data)
-	if len(s.data.Merchants) == 0 {
+	repository.EnsureMaps(initial)
+	if len(initial.Merchants) == 0 {
 		bossUser := strings.ToLower(strings.TrimSpace(opts.BossUser))
 		bossPass := strings.TrimSpace(opts.BossPass)
 		if bossPass == "" && opts.Demo {
@@ -59,39 +76,42 @@ func OpenWithOptions(path string, opts OpenOptions) (*JSONStore, error) {
 			if bossUser == "" {
 				bossUser = "boss"
 			}
-			s.data.Merchants = append(s.data.Merchants, NewBossMerchant(bossUser, bossPass))
+			initial.Merchants = append(initial.Merchants, NewBossMerchant(bossUser, bossPass))
 		}
 	}
-	if len(s.data.Categories) == 0 {
-		s.data.Categories = DefaultCategories()
+	if len(initial.Categories) == 0 {
+		initial.Categories = DefaultCategories()
 	}
-	if len(s.data.Products) == 0 {
-		s.data.Products = DefaultCatalog()
+	if len(initial.Products) == 0 {
+		initial.Products = DefaultCatalog()
 	}
-	if len(s.data.Campaigns) == 0 {
-		s.data.Campaigns = DefaultCampaigns()
+	if len(initial.Campaigns) == 0 {
+		initial.Campaigns = DefaultCampaigns()
 	}
-	if len(s.data.Rewards) == 0 {
-		s.data.Rewards = DefaultRewards()
+	if len(initial.Rewards) == 0 {
+		initial.Rewards = DefaultRewards()
 	}
-	if s.data.Store.Name == "" {
-		s.data.Store = DefaultStoreProfile()
+	if initial.Store.Name == "" {
+		initial.Store = DefaultStoreProfile()
 	} else {
-		s.data.Store.Customized = true
+		initial.Store.Customized = true
 	}
-	for i := range s.data.Products {
-		s.data.Products[i] = repository.NormalizeProduct(s.data.Products[i])
-		for _, sku := range s.data.Products[i].SKUs {
-			if _, exists := s.data.Stock[sku.ID]; !exists {
-				initial := sku.Stock
-				if initial <= 0 && sku.Initial > 0 {
-					initial = sku.Initial
+	for i := range initial.Products {
+		initial.Products[i] = repository.NormalizeProduct(initial.Products[i])
+		for _, sku := range initial.Products[i].SKUs {
+			if _, exists := initial.Stock[sku.ID]; !exists {
+				stock := sku.Stock
+				if stock <= 0 && sku.Initial > 0 {
+					stock = sku.Initial
 				}
-				s.data.Stock[sku.ID] = initial
+				initial.Stock[sku.ID] = stock
 			}
 		}
 	}
-	return s, nil
+	return &JSONStore{
+		path: path,
+		data: initial,
+	}, nil
 }
 
 func (s *JSONStore) UploadsDir() string {
@@ -99,33 +119,140 @@ func (s *JSONStore) UploadsDir() string {
 }
 
 func (s *JSONStore) Run(write bool, fn func(*repository.StoreData) (any, error)) (any, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if !write {
-		return fn(&s.data)
+		s.dataMu.RLock()
+		snap := s.data
+		s.dataMu.RUnlock()
+		return fn(snap)
 	}
-	raw, err := json.Marshal(s.data)
-	if err != nil {
-		return nil, err
+
+	req := &writeReq{
+		fn:   fn,
+		done: make(chan struct{}),
 	}
-	var next repository.StoreData
-	if err := json.Unmarshal(raw, &next); err != nil {
-		return nil, err
+
+	s.queueMu.Lock()
+	s.queue = append(s.queue, req)
+	if s.writing {
+		s.queueMu.Unlock()
+		<-req.done
+		if req.panicVal != nil {
+			panic(req.panicVal)
+		}
+		return req.res, req.err
 	}
-	repository.EnsureMaps(&next)
-	next.Store.Customized = s.data.Store.Customized
-	result, err := fn(&next)
-	if err != nil {
-		return nil, err
+	s.writing = true
+	s.queueMu.Unlock()
+
+	s.drainWriteQueue()
+	if req.panicVal != nil {
+		panic(req.panicVal)
 	}
-	if err := s.save(next); err != nil {
-		return nil, err
-	}
-	s.data = next
-	return result, nil
+	return req.res, req.err
 }
 
-func (s *JSONStore) save(next repository.StoreData) error {
+func (s *JSONStore) drainWriteQueue() {
+	var currentBatch []*writeReq
+	defer func() {
+		if r := recover(); r != nil {
+			for _, req := range currentBatch {
+				select {
+				case <-req.done:
+				default:
+					req.panicVal = r
+					close(req.done)
+				}
+			}
+			s.queueMu.Lock()
+			rem := s.queue
+			s.queue = nil
+			s.writing = false
+			s.queueMu.Unlock()
+			for _, req := range rem {
+				req.panicVal = r
+				close(req.done)
+			}
+			panic(r)
+		}
+	}()
+
+	for {
+		s.queueMu.Lock()
+		if len(s.queue) == 0 {
+			s.writing = false
+			s.queueMu.Unlock()
+			return
+		}
+		n := min(len(s.queue), maxWriteBatchSize)
+		batch := make([]*writeReq, n)
+		copy(batch, s.queue[:n])
+		clear(s.queue[:n])
+		s.queue = s.queue[n:]
+		if len(s.queue) == 0 {
+			s.queue = s.queue[:0]
+		}
+		s.queueMu.Unlock()
+
+		currentBatch = batch
+		s.commitBatch(batch)
+		currentBatch = nil
+	}
+}
+
+func (s *JSONStore) commitBatch(batch []*writeReq) {
+	s.dataMu.RLock()
+	committed := s.data
+	s.dataMu.RUnlock()
+
+	succeeded := make([]*writeReq, 0, len(batch))
+	mutated := false
+
+	for _, req := range batch {
+		candidate := committed.Clone()
+		res, err, panicVal := runWriteTx(req.fn, &candidate)
+		if panicVal != nil {
+			req.panicVal = panicVal
+			continue
+		}
+		if err != nil {
+			req.err = err
+			continue
+		}
+		req.res = res
+		succeeded = append(succeeded, req)
+		committed = &candidate
+		mutated = true
+	}
+
+	if mutated {
+		if err := s.save(committed); err != nil {
+			for _, req := range succeeded {
+				req.res = nil
+				req.err = err
+			}
+		} else {
+			s.dataMu.Lock()
+			s.data = committed
+			s.dataMu.Unlock()
+		}
+	}
+
+	for _, req := range batch {
+		close(req.done)
+	}
+}
+
+func runWriteTx(fn func(*repository.StoreData) (any, error), d *repository.StoreData) (res any, err error, panicVal any) {
+	defer func() {
+		if r := recover(); r != nil {
+			panicVal = r
+		}
+	}()
+	res, err = fn(d)
+	return res, err, nil
+}
+
+func (s *JSONStore) save(next *repository.StoreData) error {
 	dir := filepath.Dir(s.path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -134,8 +261,14 @@ func (s *JSONStore) save(next repository.StoreData) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
-	err = json.NewEncoder(file).Encode(next)
+	tmpPath := file.Name()
+	defer os.Remove(tmpPath)
+
+	bw := bufio.NewWriterSize(file, 64*1024)
+	err = json.NewEncoder(bw).Encode(next)
+	if err == nil {
+		err = bw.Flush()
+	}
 	if err == nil {
 		err = file.Sync()
 	}
@@ -145,5 +278,5 @@ func (s *JSONStore) save(next repository.StoreData) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), s.path)
+	return os.Rename(tmpPath, s.path)
 }
