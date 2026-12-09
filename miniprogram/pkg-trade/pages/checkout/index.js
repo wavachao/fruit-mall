@@ -3,6 +3,15 @@ const pb = require('../../../lib/page-base')
 const authService = require('../../../services/auth')
 const tradeService = require('../../../services/trade')
 
+function isCouponUnavailableError(error) {
+  return Boolean(
+    error &&
+    !error.networkError &&
+    error.status === 409 &&
+    (error.code === 'COUPON_UNAVAILABLE' || String(error.message || '').includes('优惠券'))
+  )
+}
+
 Page({
   data: {
     options: {},
@@ -101,6 +110,7 @@ Page({
   },
 
   async requote(retried = false) {
+    const isRetry = retried === true
     const revision = (this.quoteRevision || 0) + 1
     this.quoteRevision = revision
     this.setData({ calculating: true, quoteError: '' })
@@ -119,7 +129,10 @@ Page({
       })
     } catch (error) {
       if (revision !== this.quoteRevision || this._unloaded) return
-      if (this.data.couponId && !retried) {
+      if (error && error.authRequired) {
+        return wx.redirectTo({ url: m.route('login', { redirect: this.currentRoute() }) })
+      }
+      if (this.data.couponId && !isRetry && isCouponUnavailableError(error)) {
         this.setData({ couponId: '', couponTitle: '' })
         m.tip('所选优惠券暂不可用，已自动取消')
         return this.requote(true)
