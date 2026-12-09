@@ -2,11 +2,11 @@
 
 # 🍊 Fruit Mall · 鲜果集（水果铺定制电商小程序 + 商家后台）
 
-**面向社区水果店与生鲜商户的一体化原生微信小程序、零依赖 Go 后端与内置 Web 商家管理系统**
+**面向社区水果店与生鲜商户的一体化原生微信小程序（主包+分包）、Go/Gin Clean Architecture 后端与模块化嵌入式 Web 商家管理系统**
 
-[![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
-[![WeChat Mini Program](https://img.shields.io/badge/WeChat-Mini%20Program-07C160?style=flat-square&logo=wechat&logoColor=white)](https://developers.weixin.qq.com/miniprogram/dev/framework/)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20External-2d7a46?style=flat-square)](#项目架构)
+[![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
+[![Gin Framework](https://img.shields.io/badge/Gin-Clean%20Architecture-008ECF?style=flat-square)](https://gin-gonic.com/)
+[![WeChat Mini Program](https://img.shields.io/badge/WeChat-Mini%20Program%20SubPackages-07C160?style=flat-square&logo=wechat&logoColor=white)](https://developers.weixin.qq.com/miniprogram/dev/framework/)
 [![Tests](https://img.shields.io/badge/Go%20Test-Race%20Verified-ff5d22?style=flat-square)](#测试与质量保障)
 
 [功能全景](#-核心功能) • [界面预览](#-界面预览) • [快速启动](#-5-分钟快速启动) • [架构设计](#-项目架构) • [接口文档](#-api-接口速览) • [生产部署](#-生产部署与发布)
@@ -17,11 +17,11 @@
 
 ## ✨ 项目简介
 
-**Fruit Mall（鲜果集）** 是一套专为水果铺、社区生鲜门店打造的全栈微信小程序解决方案。整套系统 **零第三方依赖**（后端仅使用 Go 标准库并内嵌静态管理后台，前端为原生微信小程序），单二进制即可同时提供：
+**Fruit Mall（鲜果集 / 鲜果集）** 是一套专为水果铺、社区生鲜门店打造的全栈微信小程序解决方案。后端基于 **Go + Gin Clean Architecture**（静态编译单二进制零 CGO 运维），Web 管理后台采用 **原生 ES Modules 零 CDN 嵌入式部署**，小程序采用 **微信原生主包 + 3 独立分包（`subPackages`）** 架构，一套部署同时提供：
 
-- **📱 顾客端微信小程序**：涵盖鲜果首页、双栏分类检索、多规格选品、购物车凑单包邮、下单与订单全生命周期管理、优惠券 / 积分签到 / 幸运大转盘 / 鲜果特权卡 / 限时秒杀 / 超值拼团、电子名片与品牌官网。
-- **🖥️ 电脑端 Web 商家管理后台（`/admin/`）**：内嵌于 Go 二进制，开箱即用。店主可随时新增/编辑商品、上传真实果品图片、配置多规格价格与库存、控制上下架、管理营销活动与优惠券、处理订单发货与售后退款、自定义店铺名片与首页公告。
-- **📲 小程序内置「商家工作台」**：店主在手机端输入密钥即可直接上架商品、调价改库存、填写物流单号发货与审核售后。
+- **📱 顾客端微信小程序**：涵盖鲜果首页、双栏分类检索、多规格选品、购物车凑单包邮、下单与订单全生命周期管理、**购后真实评论系统（多维星级/生鲜标签/晒图/追评/有用点赞/商家回复）**、优惠券 / 积分签到 / 幸运大转盘 / 鲜果特权卡 / 限时秒杀 / 超值拼团、电子名片与品牌官网，支持自适应深浅色与液态玻璃视效。
+- **🖥️ 电脑端 Web 商家管理后台（`/admin/`）**：9 大领域模块内嵌于 Go 二进制，开箱即用。支持 **经营记账 BI 看板**（月营收、主力品类占比、预估/真实净利润、今日三联、周环比、近 4 周低谷日柱图、8 周趋势）、**智能补货清单**（预计断货天数、缺货/紧急/不足分级预警、补货资金核算、一键快速补货）、商品多图与 SKU 售价/成本/库存管理、订单发货与售后审批、评价治理回复、营销活动与店员权限管理。
+- **📲 小程序商家隔离分包（`pkg-merchant`）**：仅对已绑定商家账号的微信在「我的」页展示入口（普通顾客不下载商家分包代码），手机端即可管理商品定价、订单发货，并查看移动版经营记账报表与智能补货清单。
 
 ---
 
@@ -51,26 +51,26 @@
 
 ## 🧩 核心功能
 
-### 1. 商家端：商品、定价、订单与店铺全自主管理
-| 模块 | Web 后台 (`/admin/`) | 小程序工作台 (`我的 → 商家工作台`) | 说明 |
+### 1. 商家端：经营 BI、智能补货、评价治理与全自主管理
+| 模块 | Web 后台 (`/admin/`) | 小程序商家分包 (`pkg-merchant`) | 说明 |
 | :--- | :---: | :---: | :--- |
-| **商家与店员账号管理** | ✅ | 改密码 / 退出 | 独立账号+PBKDF2 密码哈希、7 天会话 Token、防爆破限流、改密自动踢出旧设备、店主增删店员 |
-| **经营概览 KPI** | ✅ | ✅ | 实时统计累计营收、待发货数、在售商品、低库存预警、待跟进留言 |
-| **商品新增 / 编辑 / 删除** | ✅ | ✅ | 自定义商品名、分类、产地、卖点标签、自营/精选标识、详情描述 |
-| **多规格定价与库存** | ✅ | ✅ | 自由增删 SKU 规格（如 `500g` / `1kg` / `礼盒`），独立定价、划线价与库存 |
-| **商品图片上传** | ✅ | 预设图库 | 支持本地上传 JPG / PNG / WebP（最大 5MB，自动 MIME 校验），或选用内置高清果图 |
-| **一键上架 / 下架** | ✅ | ✅ | 下架商品立即从顾客端隐藏，保留历史订单快照 |
-| **订单发货与售后审核** | ✅ | ✅ | 录入快递单号发货；审核退款自动返还库存、优惠券与特权卡余额 |
-| **营销活动与优惠券** | ✅ | — | 创建/删除「限时抢购」「超值拼团」与免费/积分兑换优惠券 |
-| **店铺与名片实时配置** | ✅ | ✅ | 修改店名、店长姓名/头衔、电话、地址、营业时间、首页公告条与品牌介绍 |
-| **客户与企采留言管理** | ✅ | — | 查看顾客商品咨询与企业团购留言，一键标记已处理 |
+| **经营记账 BI 看板** | ✅ | ✅ | 按月切换统计营收、主力品类占比、客单价、退款率、预估/真实净利润（支持在线录入）、今日三联 KPI、周环比、近 4 周星期均值低谷柱图、8 周趋势与热销 TOP |
+| **智能补货清单** | ✅ | ✅ | 基于近 30/180 天动销速度预测断货天数（DOS），按「缺货 / 紧急 / 不足」分级预警，自动汇总半月缺口与预计补货资金，支持一键快速补货入库 |
+| **评价审核与回复** | ✅ | — | 待回复提醒、中差评预警筛选、官方回复、精选置顶、违规评价软隐藏（保留审计记录） |
+| **商品、成本与多图画廊** | ✅ | ✅ | 多图拖拽/粘贴上传（JPG/PNG/WebP ≤ 5MB）、SKU 多规格售价/原价/进货成本(`costPrice`)/库存配置、一键上下架与分类管理 |
+| **订单发货与售后审核** | ✅ | ✅ | 录入物流单号发货；审核退款自动返还库存、优惠券与特权卡余额 |
+| **营销活动与优惠券** | ✅ | — | 配置首页「限时抢购」「超值拼团」与免费/积分兑换门店满减券 |
+| **店铺与名片实时配置** | ✅ | ✅ | 修改店名、店长姓名/头衔、电话、地址、经纬度、营业时间、首页公告条与品牌介绍 |
+| **商家与店员权限管理** | ✅ | 改密码 / 微信绑定 | 双轨隔离鉴权、PBKDF2-HMAC-SHA256 哈希、限流防爆破、改密踢出旧设备、店主管理店员子账号 |
+| **客户与企采留言管理** | ✅ | — | 查看顾客咨询与企业团购留言，一键标记已跟进 |
 
-### 2. 顾客端：完整生鲜购物与营销闭环
-- **商品浏览与检索**：首页果园风导购、公告条、自营分类、双栏分类页（支持关键词搜索、销量/价格排序、仅看自营、仅看有货筛选）、商品大图预览与规格属性表。
-- **购物车与下单**：卡片一键加购、满 ¥99 自动免 ¥8 运费进度条、收货地址管理（支持微信导入与手动编辑）、优惠券 + 特权卡组合抵扣、服务端统一算价与请求幂等防重复下单。
-- **订单与售后**：待付款（支付 / 取消自动释放库存与卡券）→ 待发货 → 待收货（查看物流 / 确认收货）→ 已完成 / 申请售后退款。
-- **营销互动**：每日签到（+10 积分）、积分商城换券、领券中心、幸运大转盘、限时秒杀（自动按活动价结算）、超值拼团（一键开团 / 参团）、鲜果特权卡购买与抵扣、名片一键拨号/分享/存通讯录/点赞。
-- **双模式部署**：支持完整电商模式（`MALL_CATALOG_ONLY=0`）与免登录展示咨询模式（`MALL_CATALOG_ONLY=1`），便于未开通微信支付商户号前先上架展示与获客。
+### 2. 顾客端：完整生鲜购物、评论与营销闭环
+- **商品浏览与检索**：果园风导购首页、公告条、自营分类、双栏分类页（支持搜索、销量/价格排序、仅看自营、仅看有货）、商品多图与规格表。
+- **购后真实评论系统**：仅限本人已签收实物订单的已购 SKU 发表评价（防刷防重），支持 1–5 星总评 + 新鲜度/甜度口感/包装物流子评分、快捷生鲜标签、顾客安全晒图上传（最多 6 张）、匿名脱敏、1 次追评（「购买 N 天后追评」）、「有用」去重点赞，以及商品详情页好评率/标签/星级筛选。
+- **购物车与下单**：内联步进器一键加购、满 ¥99 自动免 ¥8 运费进度条、收货地址管理（支持微信导入）、优惠券 + 特权卡组合抵扣、服务端统一算价与请求幂等防重下单。
+- **订单与售后**：待付款（支付 / 取消自动释放库存与卡券）→ 待发货 → 待收货（物流单号 / 确认收货）→ 已完成（去评价 / 追加评价 / 申请售后）。
+- **营销互动**：每日签到（+10 积分）、积分换券、领券中心、幸运大转盘、限时秒杀、超值拼团、鲜果特权卡、电子名片一键拨号/分享/存通讯录/点赞。
+- **双模式部署**：支持完整电商模式（`MALL_CATALOG_ONLY=0`）与免登录展示咨询模式（`MALL_CATALOG_ONLY=1`）。
 
 ---
 
@@ -79,47 +79,54 @@
 ```mermaid
 flowchart LR
   subgraph Client["前端与管理端"]
-    MP["微信小程序<br/>顾客商城 + 手机端商家工作台"]
-    ADMIN["Web 商家管理后台<br/>GET /admin/ (embed.FS)"]
+    MP["微信小程序<br/>5 主包核心页 + 3 独立分包<br/>(pkg-trade / pkg-member / pkg-merchant)"]
+    ADMIN["模块化 Web 商家后台<br/>9 领域 ES Modules (//go:embed)"]
   end
 
-  subgraph Server["Go 单体服务 (零外部依赖)"]
-    API["HTTP API 路由<br/>net/http (Go 1.23+)"]
-    STORE["原子持久化存储<br/>data/store.json + data/uploads/"]
+  subgraph Server["Go + Gin Clean Architecture 单二进制服务"]
+    HTTP["Transport Layer<br/>Gin Router + 中间件链 + Handlers"]
+    SVC["Service Layer<br/>Auth / Catalog / Order(Strategy) / Analytics / Review / Admin"]
+    REPO["Repository Port<br/>Store 接口 → Atomic JSON Store"]
   end
 
-  MP -->|HTTPS JSON / Bearer Token| API
-  ADMIN -->|HTTPS JSON / Admin Key| API
-  API --> STORE
+  MP -->|HTTPS JSON / Bearer Token| HTTP
+  ADMIN -->|HTTPS JSON / Merchant Token| HTTP
+  HTTP --> SVC --> REPO
 ```
 
 ### 目录结构
 
 ```text
 Fruit_Mall/
-├── miniprogram/                 # 原生微信小程序前端
-│   ├── assets/                  # 高清水果/特产图与 UI 图标
-│   ├── components/product-grid/ # 双列商品瀑布流卡片组件（支持一键加购）
-│   ├── lib/mall.js              # 网络请求、会话续签、商家端 API 与图片路径解析
-│   ├── pages/home/              # 5 Tab 首页（商城 / 特权卡 / 名片 / 官网 / 我的）
-│   ├── pages/view/              # 业务子页（双栏分类 / 商品详情 / 购物车 / 结算 / 订单 / 活动 / 商家工作台）
-│   └── config.js                # 本地开发接口配置
-├── server/                      # 零依赖 Go 后端服务
-│   ├── main.go                  # 路由注册、微信登录换取、门店接口
-│   ├── catalog.go               # 动态分类、多规格商品、活动与店铺数据模型
-│   ├── store.go                 # 并发安全原子 JSON 持久化（tmp + fsync + rename）
-│   ├── orders.go                # 服务端报价、幂等下单、状态机与退款资源归还
-│   ├── customer.go              # 用户资料、购物车、地址、收藏、足迹、留言限流
-│   ├── benefits.go              # 签到、领券、抽奖、限时抢购与拼团逻辑
-│   ├── admin.go                 # 商家 CRUD、图片上传校验与经营统计接口
-│   ├── admin_ui.go              # //go:embed 内嵌管理后台处理器
-│   ├── admin_ui/index.html      # 零外部依赖响应式 Web 商家管理后台
-│   └── *_test.go                # 竞态检测集成测试（交易、展示模式、商家管理）
-├── deploy/                      # 部署与打包脚本
-│   ├── fruit-mall.service       # Linux systemd 服务模板
-│   ├── fruit-mall.env.example   # 生产环境变量示例
-│   └── package-wechat.ps1       # 微信小程序生产发布包生成脚本
-└── docs/screenshots/            # 项目预览截图
+├── cmd/server/                   # 规范 Go 主入口（CGO_ENABLED=0 静态编译）
+├── internal/
+│   ├── app/                      # Composition Root（依赖注入装配与服务启动）
+│   ├── config/                   # 环境变量强类型配置加载
+│   ├── domain/                   # 纯领域模型、DTO、校验规则与 AppError（零框架依赖）
+│   ├── pkg/security/             # PBKDF2-HMAC-SHA256 哈希与滑动窗口限流器
+│   ├── repository/               # Store 持久化接口 + jsonstore 原子写入实现（tmp+fsync+rename）
+│   ├── service/                  # 领域业务服务（Auth / Catalog / Customer / Order / Admin / Analytics / Review / Media）
+│   └── transport/http/           # Gin 路由组、认证/限流中间件链与 HTTP Handlers
+├── web/admin/                    # 零 CDN 模块化嵌入式 Web 商家后台（//go:embed）
+│   ├── index.html                # 语义化壳层页面
+│   ├── styles/                   # base.css / analytics.css / reviews.css（深浅色 + 液态玻璃）
+│   └── js/
+│       ├── main.js               # 启动引导、主题切换与事件分发
+│       ├── api.js / store.js / utils.js
+│       ├── components/           # charts.js（纯 SVG 图表）/ uploader.js（图片上传）
+│       └── views/                # 9 大单一职责视图：overview / replenishment / products / orders / reviews / marketing / store / inquiries / account
+├── server/                       # 兼容入口（go run ./server）与全链路 HTTP 集成测试套件
+├── miniprogram/                  # 原生微信小程序（主包 + 3 独立分包 + 服务层 + 组件库）
+│   ├── app.json                  # 主包与 subPackages 声明
+│   ├── services/                 # 6 大领域 API 服务：http / auth / catalog / trade / review / admin
+│   ├── lib/                      # mall.js（集中路由表 ROUTE_MAP 与门面）/ page-base.js（页面生命周期与视效）
+│   ├── components/               # product-grid / rating-stars / review-card
+│   ├── pages/                    # 主包（高频购物）：home / catalog / product / cart / reviews
+│   ├── pkg-trade/                # 交易分包：checkout / orders / order-detail / addresses / address-edit
+│   ├── pkg-member/               # 会员营销分包：marketing / benefits / account
+│   └── pkg-merchant/             # 商家隔离分包：workbench / analytics
+├── deploy/                       # systemd 单元、环境模板与微信打包脚本
+└── docs/screenshots/             # 项目预览截图
 ```
 
 ---
@@ -127,7 +134,8 @@ Fruit_Mall/
 ## 🚀 5 分钟快速启动
 
 ### 环境要求
-- **Go 1.23+**（无任何第三方 Go 模块依赖）
+- **Go 1.25+**
+- **Node.js 18+**（仅用于本地 JS 语法检查，运行时零前端构建依赖）
 - **微信开发者工具**（用于预览与真机调试）
 
 ### 1. 启动后端服务与 Web 商家后台
@@ -139,17 +147,17 @@ $env:MALL_STORE_NAME = '鲜果集'
 $env:MALL_CONTACT_NAME = '林店长'
 $env:MALL_CONTACT_PHONE = '13800138000'
 $env:MALL_CONTACT_ADDRESS = '示范市示范区示范路88号A栋101'
-go run ./server
+go run ./cmd/server
 ```
 
 启动成功后：
 - **后端 API**：`http://127.0.0.1:8787/api/health`
-- **Web 商家管理后台**：浏览器打开 **`http://127.0.0.1:8787/admin/`**，输入密钥 `admin123` 即可管理商品、定价、库存、订单与店铺信息。
+- **Web 商家管理后台**：浏览器打开 **`http://127.0.0.1:8787/admin/`**，使用默认店主账号 `boss` / `Fruit2026!`（或运维密钥 `admin123`）登录，即可体验经营记账看板、智能补货清单、评价管理、商品成本库存与订单发货。
 
 ### 2. 打开微信小程序
-1. 在微信开发者工具选择 **导入项目**，目录指向本项目根目录（需配置你的 AppID 或测试号，选择「不使用云服务」）。
+1. 在微信开发者工具选择 **导入项目**，目录指向本项目根目录（配置你的 AppID 或测试号，选择「不使用云服务」）。
 2. 在右上角 **详情 → 本地设置** 中勾选「不校验合法域名」（仅本地开发阶段）。
-3. 即可在模拟器或手机预览完整购物下单流程，并在 **我的 → 商家工作台** 中使用密钥 `admin123` 体验手机端管理店铺。
+3. 即可预览完整购物、晒图评价流程，并在绑定商家账号后体验独立商家分包工作台与移动端经营统计报表。
 
 ---
 
@@ -158,29 +166,25 @@ go run ./server
 | 分组 | 方法与路径 | 说明 |
 | :--- | :--- | :--- |
 | **公开商城** | `GET /api/health` | 服务健康检查与运行模式 |
-| | `GET /api/categories` | 获取商品分类列表 |
-| | `GET /api/products` | 检索在售商品（支持 `category`/`q`/`sort`/`stock`/`self`） |
-| | `GET /api/products/{id}` | 获取商品详情与实时 SKU 库存 |
-| | `GET /api/store` / `POST /api/store/like` | 获取店铺名片配置 / 名片点赞 |
-| | `GET /api/campaigns` / `GET /api/groups` | 获取限时抢购、拼团活动与进行中的拼单 |
-| **顾客认证与交易** | `POST /api/session` | 微信 `wx.login()` 一键登录换取 `openid` 永久会话（30 天有效） |
-| | `POST /api/auth/register` · `/api/auth/login` · `/api/auth/logout` | 顾客手机号 + 密码注册、登录与注销 |
-| | `POST /api/auth/bind-phone` | 微信登录用户绑定手机号与密码 |
-| | `GET/PUT /api/me` | 读取/修改资料与关注状态 |
-| | `GET /api/cart` · `PUT /api/cart/{sku}` | 购物车查询与增删改数量 |
-| | `PUT/DELETE /api/addresses/{id}` | 收货地址管理 |
-| | `POST /api/quote` · `POST /api/orders` | 服务端算价与幂等下单（支持活动价/券/特权卡） |
-| | `POST /api/orders/{id}/{pay\|cancel\|receive\|refund}` | 订单支付、取消、收货与售后申请 |
-| | `POST /api/check-in` · `POST /api/coupons` · `POST /api/draw` · `POST /api/groups` | 签到、领券、抽奖、开团/参团 |
-| **商家管理** | `POST /api/admin/auth/login` · `GET /api/admin/auth/me` · `POST /api/admin/auth/logout` | 商家账号密码登录（防爆破限流）、会话校验与安全退出 |
-| (`Bearer <Merchant Token>`) | `POST /api/admin/auth/password` · `GET/POST/DELETE /api/admin/staff` | 在线改密（自动吊销旧会话）与店主管理店员子账号 |
-| | `GET /api/admin/stats` | 经营统计 KPI |
-| | `POST /api/admin/upload` · `GET /api/uploads/{name}` | 上传与访问真实商品图片（JPG/PNG/WebP ≤ 5MB） |
-| | `GET/POST/DELETE /api/admin/categories` | 分类管理 |
-| | `GET/PUT /api/admin/store` | 店铺名称、名片、地址与首页公告实时编辑 |
-| | `GET/POST/DELETE /api/admin/campaigns` · `/api/admin/coupons` | 营销活动与优惠券管理 |
-| | `GET /api/admin/orders` · `POST /api/admin/orders/{id}/{ship\|approve-refund\|reject-refund}` | 订单发货与售后审批 |
-| | `GET /api/admin/inquiries` · `POST /api/admin/inquiries/{id}/resolve` | 客户与企业采购留言处理 |
+| | `GET /api/categories` · `GET /api/products` · `GET /api/products/:id` | 分类列表、商品检索与商品详情（含均分与评价数） |
+| | `GET /api/products/:id/reviews` | 商品评价汇总（好评率/均分/星级/标签）与分页筛选列表 |
+| | `GET /api/store` · `POST /api/store/like` | 店铺名片配置 / 名片点赞 |
+| | `GET /api/campaigns` · `GET /api/groups` · `GET /api/coupons` · `GET /api/benefit` | 秒杀、拼团、可领优惠券与特权卡说明 |
+| **顾客认证与交易** | `POST /api/session` · `/api/auth/{register\|login\|logout\|bind-phone\|merchant-sso}` | 微信登录、手机号登录注册、绑定与商家免密单点 |
+| (`Bearer <Customer Token>`) | `GET/PUT /api/me` · `GET /api/cart` · `PUT /api/cart/:id` · `PUT/DELETE /api/addresses/:id` | 资料、购物车与收货地址 |
+| | `POST /api/quote` · `POST /api/orders` · `GET /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/:action` | 算价、幂等下单、订单流转（pay/cancel/receive/refund） |
+| | `POST /api/uploads` · `GET /api/uploads/:name` | 顾客评价晒图安全上传（限流 + MIME 嗅探 ≤ 5MB）与图片访问 |
+| | `POST /api/reviews` · `POST /api/reviews/:id/append` · `POST /api/reviews/:id/helpful` · `GET /api/reviews/mine` · `GET /api/orders/:id/review-status` | 购后核验评价、追评、有用点赞、我的评价与订单待评状态 |
+| | `POST /api/check-in` · `POST /api/coupons` · `POST /api/draw` · `POST /api/groups` · `POST /api/inquiries` | 签到、领券、抽奖、拼团与咨询留言 |
+| **商家管理与 BI** | `POST /api/admin/auth/login` · `GET /api/admin/auth/me` · `POST /api/admin/auth/{logout\|password\|bind-user\|unbind-user}` | 商家鉴权、改密吊销旧会话与绑定微信 |
+| (`Bearer <Merchant Token>`) | `GET/POST/DELETE /api/admin/staff` | 店主管理店员子账号 |
+| | `GET /api/admin/stats` | 实时核心 KPI 概览 |
+| | `GET /api/admin/analytics/overview` · `PUT /api/admin/analytics/actual-profit` | 经营记账 BI 看板（月营收/毛利/今日/周环比/4周低谷/8周趋势）与真实净利录入 |
+| | `GET /api/admin/analytics/replenishment` · `POST /api/admin/analytics/restock` | 智能补货预测清单（缺货/紧急/不足）与一键快速补货入库 |
+| | `GET /api/admin/reviews` · `POST /api/admin/reviews/:id/reply` · `PUT /api/admin/reviews/:id/{feature\|visibility}` | 评价管理、商家官方回复、精选置顶与软隐藏 |
+| | `GET/POST/PUT/DELETE /api/admin/products` · `/api/admin/categories` · `POST /api/admin/upload` | 商品（含 `costPrice`）、分类与图片管理 |
+| | `GET/POST/DELETE /api/admin/campaigns` · `/api/admin/coupons` · `GET/PUT /api/admin/store` | 营销活动、优惠券与店铺配置 |
+| | `GET /api/admin/orders` · `POST /api/admin/orders/:id/{ship\|approve-refund\|reject-refund}` · `GET/POST /api/admin/inquiries` | 订单发货/售后审批与留言跟进 |
 
 ---
 
@@ -190,56 +194,66 @@ go run ./server
 | :--- | :--- | :--- |
 | `MALL_LISTEN` | `127.0.0.1:8787` | HTTP 监听地址 |
 | `MALL_DATA` | `data/store.json` | 持久化数据文件路径（上传图片存于同级 `uploads/`） |
-| `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | `boss` / `Fruit2026!` | 首次启动自动初始化的店主账号与初始密码（登录后可在后台立即修改） |
+| `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | `boss` / `Fruit2026!` | 首次启动自动初始化的店主账号与初始密码（登录后建议立即修改） |
 | `MALL_ADMIN_KEY` | 演示模式 `admin123` | 运维应急密钥（生产环境建议设置强随机密钥） |
-| `MALL_DEMO` | `0` | 设为 `1` 开启演示登录与模拟支付（生产环境关闭） |
+| `MALL_DEMO` | `0` | 设为 `1` 开启演示登录与模拟支付（接入微信支付 V3 后关闭） |
 | `MALL_CATALOG_ONLY` | `0` | 设为 `1` 开启免登录展示与咨询模式（禁用账户与下单接口） |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | — | 生产环境微信小程序登录凭证 |
 | `MALL_STORE_NAME` / `MALL_CONTACT_*` | — | 首次启动时的默认店铺名、联系人、电话、地址与经纬度 |
 
 ---
 
-## 📦 生产部署与发布
+## 📦 生产部署与版本发布规范
 
-### 1. 服务端部署（Linux systemd + 反向代理 HTTPS）
-1. 交叉编译 Linux 二进制：
+### 1. 服务端部署（Linux systemd + Caddy 反向代理）
+1. 静态交叉编译 Linux 二进制：
    ```powershell
-   $env:GOOS = 'linux'; $env:GOARCH = 'amd64'; go build -o bin/fruit-mall-linux-amd64 ./server
+   $env:GOOS = 'linux'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
+   go build -ldflags="-s -w" -o bin/fruit-mall-linux-amd64 ./cmd/server
    ```
-2. 将二进制部署到 `/opt/fruit-mall/fruit-mall`，配置 `/etc/fruit-mall/fruit-mall.env`（权限 `0600`）与 `deploy/fruit-mall.service`（默认监听 `127.0.0.1:18787`）。
-3. 通过 Caddy / Nginx 将 `https://<your-domain>/fruit-mall/` 反向代理至 `127.0.0.1:18787`，并在微信公众平台 **开发设置 → 服务器域名 → request 合法域名** 添加 `https://<your-domain>`。
-4. 通过 `https://<your-domain>/fruit-mall/admin/` 即可随时登录 Web 商家管理后台。
+2. 部署至 `/opt/fruit-mall/fruit-mall`，配置 `/etc/fruit-mall/fruit-mall.env`（权限 `0600`）与 `deploy/fruit-mall.service`（默认监听 `127.0.0.1:18787`）。
+3. 通过 Caddy / Nginx 将 `https://<your-domain>/fruit-mall/` 下的 `/admin*` 与 `/api/*` 反向代理至后端，并在微信公众平台配置 `request` 合法域名。
 
-### 2. 生成微信小程序发布包
+### 2. 生成并上传微信小程序发布包
 
 ```powershell
-# 生成完整电商交易版发布包（需已在服务端配置 WECHAT_APP_ID / WECHAT_APP_SECRET）
-./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集' -FullCommerce
+# 完整电商版（未接入微信支付 V3 前携带 -Demo）
+$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集' -FullCommerce -Demo
 
-# 或生成免登录展示与咨询版发布包（适合个人主体或尚未接入微信支付商户号时先过审）
-./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集'
+# 免登录展示咨询版（个人主体过审兜底）
+$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集'
 ```
 
-发布包会生成在 Git 忽略的 `bin/wechat-release-*` 目录下，已自动开启 `urlCheck: true`，可直接用微信开发者工具导入或通过 CLI 上传提审。
+### 3. 版本号与 Git Tag 规范（SemVer）
+- 每次正式发版均以最新 `git tag` 为唯一基线递增语义化版本号（`vMAJOR.MINOR.PATCH`），微信小程序上传版本（`X.Y.Z`）与 Git Tag（`vX.Y.Z`）严格一一对应：
+  ```powershell
+  git tag --sort=-v:refname | Select-Object -First 5   # 查看当前最新版本号
+  git tag -a v2.0.0 -m "release v2.0.0: ..."          # 打带注释的版本标签
+  git push origin main --follow-tags                   # 推送代码与标签
+  ```
 
 ---
 
 ## ✅ 测试与质量保障
 
 ```powershell
+# Go 全量竞态测试与静态检查
 go test -race -v ./...
 go vet ./...
+
+# 小程序与 Web 后台全部 43 个 JS 模块语法检查
+Get-ChildItem -Recurse miniprogram, web/admin/js -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw $_.FullName } }
 ```
 
-测试完整覆盖：
-- `TestCommerceFlow`：订单幂等、多用户隔离、购物车结算、优惠券与特权卡算价、订单状态机、退款返还库存/卡券、重启持久化验证。
-- `TestMerchantManagementAndCampaignFlow`：商家鉴权、真实 PNG 图片上传与访问、自定义新增商品与多规格定价下单、商品改价与下架隔离、限时抢购活动价结算、拼团开团、店铺名片配置与内嵌 `/admin/` 后台可用性。
-- `TestPublicCatalogAcceptsInquiryWithoutCheckout`：展示与咨询模式接口隔离、留言去重与防刷限流。
+测试覆盖范围：
+- `internal/service/analytics_service_test.go`：月度营收/毛利/实际净利、近 4 周低谷日识别、周环比、8 周趋势、智能补货分级/排序/筛选与一键补货。
+- `internal/service/review_service_test.go`：真购防刷校验、防重评、1 次追评、有用去重点赞、好评率与多维筛选、匿名脱敏、商家回复/精选/软隐藏。
+- `server/*_test.go`：全链路 HTTP 集成测试（双轨认证与权限隔离、交易状态机与幂等、多图上传与安全校验、评论/BI 全端点、内嵌模块化 Web 后台资源可用性）。
 
 ---
 
 ## 🗺️ 后续扩展建议
 
-- **微信支付 V3 接入**：在 `server/orders.go` 的 `pay` 回调处对接微信支付统一下单（JSAPI）与异步支付结果验签通知。
-- **多实例数据库**：当业务规模扩大需多进程部署时，可将 `server/store.go` 的单文件原子存储平滑替换为 SQLite / PostgreSQL。
-- **快递轨迹查询**：接入顺丰/快递鸟接口，在订单详情页展示实时物流节点。
+- **微信支付 V3 接入**：在 `internal/service/order_service.go` 对接微信支付 JSAPI 统一下单与异步验签通知回调。
+- **关系型数据库扩展**：依托 `internal/repository/store.go` 的 `Store` 接口，业务规模扩大时可在 `internal/repository/` 下新增 SQLite / PostgreSQL 实现，无需改动业务层。
+- **快递轨迹查询**：接入顺丰/快递鸟接口，在 `pkg-trade/pages/order-detail/` 展示实时物流轨迹节点。
