@@ -9,18 +9,28 @@ import (
 	"fruitmall/internal/pkg/security"
 )
 
-func DefaultBossMerchant() domain.MerchantAccount {
-	username := strings.ToLower(config.Env("MALL_BOSS_USER", "boss"))
-	password := config.Env("MALL_BOSS_PASSWORD", "Fruit2026!")
+// NewBossMerchant creates an initial owner merchant account with explicit credentials.
+func NewBossMerchant(username, password string) domain.MerchantAccount {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" {
+		username = "boss"
+	}
 	return domain.MerchantAccount{
 		ID:           "merchant-owner",
 		Username:     username,
 		Name:         config.Env("MALL_CONTACT_NAME", "门店主理人"),
 		Role:         "owner",
-		PasswordHash: security.HashPassword(password),
+		PasswordHash: security.HashPassword(strings.TrimSpace(password)),
 		Active:       true,
 		CreatedAt:    time.Now(),
 	}
+}
+
+// DefaultBossMerchant creates the preset owner merchant account for local demo mode only.
+func DefaultBossMerchant() domain.MerchantAccount {
+	username := strings.ToLower(config.Env("MALL_BOSS_USER", "boss"))
+	password := config.Env("MALL_BOSS_PASSWORD", "Fruit2026!")
+	return NewBossMerchant(username, password)
 }
 
 func DefaultCategories() []domain.Category {

@@ -37,11 +37,25 @@ func New(cfg config.Config, store repository.Store, httpClient *http.Client) (*A
 // NewWithLimiter builds an App with an explicit rate limiter (useful for deterministic tests).
 func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.Client, limiter *security.Limiter) (*App, error) {
 	if store == nil {
-		opened, err := jsonstore.Open(cfg.DataPath)
+		opened, err := jsonstore.OpenWithOptions(cfg.DataPath, jsonstore.OpenOptions{
+			Demo:     cfg.Demo,
+			BossUser: cfg.BossUser,
+			BossPass: cfg.BossPass,
+		})
 		if err != nil {
 			return nil, err
 		}
 		store = opened
+	}
+	if !cfg.Demo && cfg.BossPass == "" && cfg.AdminKey == "" {
+		var merchantCount int
+		_, _ = store.Run(false, func(d *repository.StoreData) (any, error) {
+			merchantCount = len(d.Merchants)
+			return nil, nil
+		})
+		if merchantCount == 0 {
+			log.Printf("WARNING: strict mode has no merchant accounts configured; set MALL_BOSS_PASSWORD or MALL_ADMIN_KEY to enable admin login")
+		}
 	}
 	if limiter == nil {
 		limiter = security.NewLimiter()

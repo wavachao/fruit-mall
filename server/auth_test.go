@@ -1,13 +1,20 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"fruitmall/internal/app"
+	"fruitmall/internal/config"
+	"fruitmall/internal/repository/jsonstore"
 )
 
 func TestDualTrackAuthentication(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth.json")
-	s, err := openStore(path)
+	s, err := openDemoStore(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,4 +133,108 @@ func TestDualTrackAuthentication(t *testing.T) {
 		t.Fatalf("merchant SSO failed: %+v", sso)
 	}
 	call[map[string]any](t, h, sso.Token, "GET", "/api/admin/stats", nil, 200)
+}
+
+func TestStrictModeNoDefaultCredentials(t *testing.T) {
+	// Verify config.Load() never falls back to Fruit2026! in strict mode.
+	t.Setenv("MALL_DEMO", "0")
+	t.Setenv("MALL_BOSS_USER", "")
+	t.Setenv("MALL_BOSS_PASSWORD", "")
+	t.Setenv("MALL_ADMIN_KEY", "")
+	strictCfg := config.Load()
+	if strictCfg.Demo || strictCfg.BossPass != "" || strictCfg.AdminKey != "" {
+		t.Fatalf("unexpected strict config defaults: %+v", strictCfg)
+	}
+
+	// (a) Fresh store in strict mode (Demo: false, BossPass: "") rejects boss / Fruit2026! (401).
+	strictPath := filepath.Join(t.TempDir(), "strict-empty.json")
+	strictStore, err := openStoreWithOptions(strictPath, jsonstore.OpenOptions{Demo: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hStrict := (&api{store: strictStore, demo: false, limiter: newAuthLimiter()}).routes()
+	call[any](t, hStrict, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "boss", "password": "Fruit2026!",
+	}, 401)
+
+	// (b) Strict mode with explicit BossUser/BossPass via app.New succeeds with configured creds and rejects Fruit2026!.
+	explicitPath := filepath.Join(t.TempDir(), "strict-explicit.json")
+	explicitApp, err := app.NewWithLimiter(config.Config{
+		DataPath: explicitPath,
+		Demo:     false,
+		BossUser: "ShopOwner",
+		BossPass: "StrongPass2026!",
+	}, nil, nil, newAuthLimiter())
+	if err != nil {
+		t.Fatal(err)
+	}
+	call[any](t, explicitApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "boss", "password": "Fruit2026!",
+	}, 401)
+	call[any](t, explicitApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "shopowner", "password": "Fruit2026!",
+	}, 401)
+	explicitLogin := call[struct {
+		Token    string         `json:"token"`
+		Merchant merchantPublic `json:"merchant"`
+	}](t, explicitApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "shopowner", "password": "StrongPass2026!",
+	}, 200)
+	if explicitLogin.Token == "" || explicitLogin.Merchant.Username != "shopowner" || explicitLogin.Merchant.Role != "owner" {
+		t.Fatalf("unexpected explicit boss login: %+v", explicitLogin)
+	}
+
+	// (c) Strict mode with AdminKey only (no BossPass): ops key login works and can bootstrap an owner via POST /api/admin/staff.
+	opsPath := filepath.Join(t.TempDir(), "strict-ops.json")
+	opsApp, err := app.NewWithLimiter(config.Config{
+		DataPath: opsPath,
+		Demo:     false,
+		AdminKey: "ops-strict-key-999",
+	}, nil, nil, newAuthLimiter())
+	if err != nil {
+		t.Fatal(err)
+	}
+	call[any](t, opsApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "boss", "password": "Fruit2026!",
+	}, 401)
+	opsLogin := call[struct {
+		Token    string         `json:"token"`
+		Merchant merchantPublic `json:"merchant"`
+	}](t, opsApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"key": "ops-strict-key-999",
+	}, 200)
+	if opsLogin.Token != "ops-strict-key-999" || opsLogin.Merchant.Role != "owner" {
+		t.Fatalf("unexpected ops key login: %+v", opsLogin)
+	}
+	createdOwner := call[merchantPublic](t, opsApp.Handler, opsLogin.Token, "POST", "/api/admin/staff", map[string]string{
+		"username": "realboss", "name": "真店主", "password": "RealBossPassword1", "role": "owner",
+	}, 200)
+	if createdOwner.Username != "realboss" || createdOwner.Role != "owner" {
+		t.Fatalf("unexpected created owner: %+v", createdOwner)
+	}
+	ownerLogin := call[struct {
+		Token    string         `json:"token"`
+		Merchant merchantPublic `json:"merchant"`
+	}](t, opsApp.Handler, "", "POST", "/api/admin/auth/login", map[string]string{
+		"username": "realboss", "password": "RealBossPassword1",
+	}, 200)
+	if ownerLogin.Token == "" || ownerLogin.Merchant.Username != "realboss" {
+		t.Fatalf("created owner login failed: %+v", ownerLogin)
+	}
+
+	// (d) Embedded GET /admin/ and GET /admin/js/main.js must NOT expose preset credentials.
+	for _, assetPath := range []string{"/admin/", "/admin/js/main.js"} {
+		rec := httptest.NewRecorder()
+		opsApp.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, assetPath, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: expected 200, got %d", assetPath, rec.Code)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, "Fruit2026!") {
+			t.Fatalf("GET %s exposed preset password Fruit2026!", assetPath)
+		}
+		if strings.Contains(body, `value="boss"`) {
+			t.Fatalf("GET %s exposed hardcoded value=\"boss\"", assetPath)
+		}
+	}
 }

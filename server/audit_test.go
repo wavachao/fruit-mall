@@ -194,7 +194,7 @@ func TestStoreLikeFreshBootRateLimitAndCoordinates(t *testing.T) {
 }
 
 func TestSecuritySubpathAndSessionHardening(t *testing.T) {
-	s, err := openStore(filepath.Join(t.TempDir(), "sec.json"))
+	s, err := openDemoStore(filepath.Join(t.TempDir(), "sec.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 }
 
 func TestCartProfileViewAndStaffStatsEnhancements(t *testing.T) {
-	s, err := openStore(filepath.Join(t.TempDir(), "enhancements.json"))
+	s, err := openDemoStore(filepath.Join(t.TempDir(), "enhancements.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

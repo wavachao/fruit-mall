@@ -26,6 +26,18 @@ func Load() Config {
 	if adminKey == "" && demo {
 		adminKey = "admin123"
 	}
+	bossUser := strings.ToLower(strings.TrimSpace(os.Getenv("MALL_BOSS_USER")))
+	bossPass := strings.TrimSpace(os.Getenv("MALL_BOSS_PASSWORD"))
+	if demo {
+		if bossUser == "" {
+			bossUser = "boss"
+		}
+		if bossPass == "" {
+			bossPass = "Fruit2026!"
+		}
+	} else if bossPass != "" && bossUser == "" {
+		bossUser = "boss"
+	}
 	return Config{
 		ListenAddr:   Env("MALL_LISTEN", "127.0.0.1:8787"),
 		DataPath:     Env("MALL_DATA", "data/store.json"),
@@ -35,8 +47,8 @@ func Load() Config {
 		WeChatSecret: strings.TrimSpace(os.Getenv("WECHAT_APP_SECRET")),
 		AdminKey:     adminKey,
 		StoreName:    Env("MALL_STORE_NAME", "鲜果集"),
-		BossUser:     strings.ToLower(Env("MALL_BOSS_USER", "boss")),
-		BossPass:     Env("MALL_BOSS_PASSWORD", "Fruit2026!"),
+		BossUser:     bossUser,
+		BossPass:     bossPass,
 	}
 }
 

@@ -5,10 +5,19 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
+	"fruitmall/internal/config"
 	"fruitmall/internal/repository"
 )
+
+// OpenOptions configures initial store seeding behavior.
+type OpenOptions struct {
+	Demo     bool
+	BossUser string
+	BossPass string
+}
 
 // JSONStore implements repository.Store with copy-on-write atomic JSON persistence.
 type JSONStore struct {
@@ -20,6 +29,15 @@ type JSONStore struct {
 var _ repository.Store = (*JSONStore)(nil)
 
 func Open(path string) (*JSONStore, error) {
+	cfg := config.Load()
+	return OpenWithOptions(path, OpenOptions{
+		Demo:     cfg.Demo,
+		BossUser: cfg.BossUser,
+		BossPass: cfg.BossPass,
+	})
+}
+
+func OpenWithOptions(path string, opts OpenOptions) (*JSONStore, error) {
 	s := &JSONStore{path: path}
 	raw, err := os.ReadFile(path)
 	switch {
@@ -32,7 +50,17 @@ func Open(path string) (*JSONStore, error) {
 	}
 	repository.EnsureMaps(&s.data)
 	if len(s.data.Merchants) == 0 {
-		s.data.Merchants = append(s.data.Merchants, DefaultBossMerchant())
+		bossUser := strings.ToLower(strings.TrimSpace(opts.BossUser))
+		bossPass := strings.TrimSpace(opts.BossPass)
+		if bossPass == "" && opts.Demo {
+			bossPass = "Fruit2026!"
+		}
+		if bossPass != "" {
+			if bossUser == "" {
+				bossUser = "boss"
+			}
+			s.data.Merchants = append(s.data.Merchants, NewBossMerchant(bossUser, bossPass))
+		}
 	}
 	if len(s.data.Categories) == 0 {
 		s.data.Categories = DefaultCategories()

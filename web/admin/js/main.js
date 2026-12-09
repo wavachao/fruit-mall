@@ -397,7 +397,7 @@ async function init() {
   try {
     const health = await api('/health');
     document.getElementById('loginHint').innerHTML = health.demo
-      ? '默认店主账号：<code>boss</code>，初始密码：<code>Fruit2026!</code>（登录后可在「账号与安全」立即修改密码；微信登录状态：<b>' + (health.wechatLogin ? '已启用' : '演示模式') + '</b>）。'
+      ? '当前为本地演示模式，请使用启动配置的商家账号登录（登录后可在「账号与安全」修改密码；微信登录状态：<b>' + (health.wechatLogin ? '已启用' : '演示模式') + '</b>）。'
       : '请使用店主或店员账号密码登录（登录后可在「账号与安全」修改密码或管理店员）。';
   } catch {
     document.getElementById('loginHint').textContent = '无法连接后端 API，请确认 Go 服务已启动。';

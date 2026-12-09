@@ -71,6 +71,18 @@ func openStore(path string) (*store, error) {
 	return &store{JSONStore: js}, nil
 }
 
+func openStoreWithOptions(path string, opts jsonstore.OpenOptions) (*store, error) {
+	js, err := jsonstore.OpenWithOptions(path, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &store{JSONStore: js}, nil
+}
+
+func openDemoStore(path string) (*store, error) {
+	return openStoreWithOptions(path, jsonstore.OpenOptions{Demo: true})
+}
+
 func newAuthLimiter() *authLimiter { return security.NewLimiter() }
 
 var (
