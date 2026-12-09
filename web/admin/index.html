@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto" data-glass="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>鲜果集 · 商家管理后台</title>
+<script>
+(function(){
+  try {
+    const savedTheme = localStorage.getItem('fruitmall.admin.theme');
+    if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'auto') {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+    const savedGlass = localStorage.getItem('fruitmall.admin.glass');
+    if (savedGlass === 'on' || savedGlass === 'off') {
+      document.documentElement.dataset.glass = savedGlass;
+    } else {
+      const supportsBlur = !!(window.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')));
+      const redTrans = !!(window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches);
+      const redMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2;
+      const lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory > 0 && navigator.deviceMemory <= 2;
+      document.documentElement.dataset.glass = (supportsBlur && !redTrans && !redMotion && !lowCores && !lowMem) ? 'on' : 'off';
+    }
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="./styles/base.css">
+<link rel="stylesheet" href="./styles/analytics.css">
+<link rel="stylesheet" href="./styles/reviews.css">
+</head>
+<body>
+<div id="toast" class="toast" role="status" aria-live="polite" data-kind="info">
+  <span id="toastIcon"></span>
+  <span id="toastText"></span>
+</div>
+
+<!-- LOGIN VIEW -->
+<section id="loginView" class="login-wrap">
+  <div class="login-tools">
+    <div class="theme-seg" role="group" aria-label="外观主题">
+      <button type="button" data-action="set-theme" data-val="auto" title="跟随系统">自动</button>
+      <button type="button" data-action="set-theme" data-val="light" title="浅色模式">浅色</button>
+      <button type="button" data-action="set-theme" data-val="dark" title="深色模式">深色</button>
+    </div>
+    <button type="button" class="glass-pill" data-action="toggle-glass" aria-label="切换液态玻璃效果">
+      <span class="glass-dot"></span><span class="glass-label">液态玻璃: 开</span>
+    </button>
+  </div>
+
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-badge lg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      </div>
+      <div>
+        <h1>鲜果集 · 商家管理后台</h1>
+        <p class="login-sub">经营统计 · 智能补货 · 商品评价 · 订单发货</p>
+      </div>
+    </div>
+
+    <div class="tabs" style="margin-bottom:16px">
+      <button type="button" id="modeAccountBtn" class="tab active" style="flex:1" data-action="login-mode" data-mode="account">账号密码登录</button>
+      <button type="button" id="modeKeyBtn" class="tab" style="flex:1" data-action="login-mode" data-mode="key">运维密钥登录</button>
+    </div>
+
+    <div id="accountFields">
+      <div class="field">
+        <label for="userInput">商家账号</label>
+        <input id="userInput" placeholder="默认店主账号：boss" value="boss" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="passInput">登录密码</label>
+        <input id="passInput" type="password" placeholder="请输入商家登录密码" autocomplete="current-password">
+      </div>
+    </div>
+
+    <div id="keyFields" class="hidden">
+      <div class="field">
+        <label for="keyInput">运维管理密钥 (MALL_ADMIN_KEY)</label>
+        <input id="keyInput" type="password" placeholder="请输入运维密钥">
+      </div>
+    </div>
+
+    <button type="button" id="loginSubmitBtn" class="btn-primary" style="width:100%;padding:12px" data-action="do-login">进入商家工作台</button>
+    <div class="hint" id="loginHint">正在检测服务状态…</div>
+  </div>
+</section>
+
+<!-- APP SHELL -->
+<div id="appView" class="shell hidden">
+  <header class="mobile-topbar">
+    <div class="mobile-brand">
+      <div class="logo-badge sm" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      </div>
+      <span class="mobile-brand-name" id="mobileStoreName">鲜果集</span>
+    </div>
+    <div class="mobile-actions">
+      <button type="button" class="glass-pill" data-action="cycle-theme" id="mobileThemeBtn" title="切换外观主题">主题: 自动</button>
+      <button type="button" class="glass-pill" data-action="toggle-glass" title="切换液态玻璃"><span class="glass-dot"></span><span class="glass-label-short">玻璃</span></button>
+      <button type="button" class="btn-danger btn-xs" data-action="logout" title="安全退出">退出</button>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="logo-badge sm" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      </div>
+      <div style="min-width:0">
+        <div class="brand-title" id="sideStoreName">鲜果集</div>
+        <div class="brand-sub">商家管理后台</div>
+      </div>
+    </div>
+
+    <button type="button" class="nav-btn active" data-action="switch-tab" data-tab="overview">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      <span>经营概览</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="replenishment">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+      <span>智能补货</span>
+      <span class="nav-badge" id="badgeReplenish">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="products">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span>商品与分类</span>
+      <span class="nav-badge" id="badgeProducts">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="orders">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16.5 9.4-9-5.19"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+      <span>订单管理</span>
+      <span class="nav-badge" id="badgeOrders">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="reviews">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span>评价管理</span>
+      <span class="nav-badge" id="badgeReviews">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="marketing">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>营销与优惠券</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="store">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+      <span>店铺与名片</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="inquiries">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+      <span>客户留言</span>
+      <span class="nav-badge" id="badgeInquiries">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="account">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+      <span>账号与安全</span>
+    </button>
+
+    <div class="sidebar-foot">
+      <div class="util-bar">
+        <div class="theme-seg" role="group" aria-label="外观主题" style="width:100%">
+          <button type="button" data-action="set-theme" data-val="auto">自动</button>
+          <button type="button" data-action="set-theme" data-val="light">浅色</button>
+          <button type="button" data-action="set-theme" data-val="dark">深色</button>
+        </div>
+        <button type="button" class="glass-pill" style="width:100%" data-action="toggle-glass">
+          <span class="glass-dot"></span><span class="glass-label">液态玻璃: 开</span>
+        </button>
+      </div>
+      <div class="user-chip" id="sideUserMeta">未登录</div>
+      <button type="button" class="nav-btn" data-action="logout">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>安全退出登录</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- OVERVIEW (图 1 BI Dashboard) -->
+    <section id="tab-overview" class="tab-panel">
+      <div class="topbar-bar">
+        <div><h2>经营概览与记账分析</h2><div class="sub">月度营收毛利、周度走势低谷预警与实时待办</div></div>
+        <div class="row">
+          <button type="button" id="refreshAllBtn" class="btn-ghost" data-action="refresh-all">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            刷新数据
+          </button>
+          <button type="button" class="btn-primary" data-action="open-product-modal">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            上架新商品
+          </button>
+        </div>
+      </div>
+      <div id="analyticsOverviewRoot"></div>
+      <div class="card">
+        <div class="card-title">
+          <div class="card-title-left">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></div>
+            <span>最近订单</span>
+          </div>
+          <button type="button" class="btn-ghost btn-sm" data-action="switch-tab" data-tab="orders">查看全部</button>
+        </div>
+        <div class="table-wrap" id="recentOrders"></div>
+      </div>
+    </section>
+
+    <!-- REPLENISHMENT (图 2 Smart Replenishment) -->
+    <section id="tab-replenishment" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>需补货清单</h2><div class="sub">基于历史动销速度与安全库存天数（默认半月）自动预测断货天数与补货资金</div></div>
+        <div class="row">
+          <button type="button" class="btn-ghost" data-action="refresh-replenishment">刷新预测</button>
+        </div>
+      </div>
+      <div id="replenishmentRoot"></div>
+    </section>
+
+    <!-- PRODUCTS & CATEGORIES -->
+    <section id="tab-products" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div>
+          <h2>商品与分类管理</h2>
+          <div class="sub">多图画廊管理、多规格售价/进货成本/库存、自定义商品分类</div>
+        </div>
+        <div class="row">
+          <div class="tabs" style="margin:0">
+            <button type="button" class="tab active" id="subtabProdBtn" data-action="prod-subtab" data-sub="products">商品列表 <span id="subProdCount"></span></button>
+            <button type="button" class="tab" id="subtabCatBtn" data-action="prod-subtab" data-sub="categories">分类管理 <span id="subCatCount"></span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="subpanel-products">
+        <div class="card" style="padding:14px 18px">
+          <div class="row between">
+            <div class="row">
+              <div class="search-box">
+                <svg class="btn-icon search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="prodSearch" placeholder="搜索商品名 / 产地 / 标签…">
+              </div>
+              <select id="prodCatFilter" style="width:160px" aria-label="按分类筛选"></select>
+              <select id="prodStatusFilter" style="width:155px" aria-label="按状态或库存筛选">
+                <option value="">全部状态</option>
+                <option value="on">在售中</option>
+                <option value="off">已下架</option>
+                <option value="out">已售罄</option>
+                <option value="low">低库存 (≤10)</option>
+              </select>
+            </div>
+            <button type="button" class="btn-primary" data-action="open-product-modal">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              新增商品
+            </button>
+          </div>
+        </div>
+        <div class="card" style="padding:10px 16px">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>商品</th><th>分类</th><th>规格与价格</th><th>总库存</th><th>销量</th><th>状态</th><th style="width:220px">操作</th></tr></thead>
+              <tbody id="productTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="subpanel-categories" class="hidden">
+        <div class="card">
+          <div class="card-title">
+            <div class="card-title-left">
+              <div class="icon-badge orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></div>
+              <span>商品分类列表</span>
+            </div>
+            <button type="button" class="btn-primary btn-sm" data-action="open-category-modal">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              新增分类
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>分类图标与名称</th><th>分类 ID</th><th>商品数</th><th>自营属性</th><th>排序</th><th style="width:160px">操作</th></tr></thead>
+              <tbody id="categoryTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="tab-orders" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>订单管理</h2><div class="sub">处理待发货订单、录入物流单号、审核售后退款</div></div>
+        <div class="row">
+          <div class="search-box">
+            <svg class="btn-icon search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="orderSearch" placeholder="搜索订单号 / 姓名 / 手机…">
+          </div>
+          <button type="button" class="btn-ghost" data-action="load-orders">刷新订单</button>
+        </div>
+      </div>
+      <div class="tabs" id="orderTabs"></div>
+      <div id="orderList"></div>
+    </section>
+
+    <!-- REVIEWS -->
+    <section id="tab-reviews" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>商品评价管理</h2><div class="sub">回复顾客真实购后评价、处理中差评预警、精选置顶与违规屏蔽</div></div>
+        <div class="row">
+          <button type="button" class="btn-ghost" data-action="refresh-reviews">刷新评价</button>
+        </div>
+      </div>
+      <div id="reviewsRoot"></div>
+    </section>
+
+    <!-- MARKETING -->
+    <section id="tab-marketing" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>营销活动与优惠券</h2><div class="sub">配置首页限时抢购、超值拼团与门店满减券</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <div class="card-title-left">
+              <div class="icon-badge orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+              <span>限时抢购 / 拼团活动</span>
+            </div>
+            <button type="button" class="btn-primary btn-sm" data-action="open-campaign-modal">新建活动</button>
+          </div>
+          <div id="campaignList"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <div class="card-title-left">
+              <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></div>
+              <span>门店优惠券</span>
+            </div>
+            <button type="button" class="btn-green btn-sm" data-action="open-coupon-modal">新建优惠券</button>
+          </div>
+          <div id="couponList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORE -->
+    <section id="tab-store" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>店铺与名片配置</h2><div class="sub">保存后实时同步到小程序首页公告、名片与官网页面</div></div>
+        <button type="button" id="saveStoreBtn" class="btn-primary" data-action="save-store">保存店铺配置</button>
+      </div>
+      <div class="card">
+        <div class="grid-2">
+          <div class="field"><label for="stName">店铺名称 *</label><input id="stName" placeholder="如：鲜果集"></div>
+          <div class="field"><label for="stBossName">店主 / 主理人姓名</label><input id="stBossName"></div>
+          <div class="field"><label for="stBossTitle">头衔（如：店长 / 主理人）</label><input id="stBossTitle"></div>
+          <div class="field"><label for="stContact">客服联系人</label><input id="stContact" placeholder="如：门店客服（留空默认同店主）"></div>
+          <div class="field"><label for="stPhone">联系电话</label><input id="stPhone" placeholder="138xxxxxxxx"></div>
+          <div class="field"><label for="stWeChat">微信号</label><input id="stWeChat" placeholder="选填"></div>
+          <div class="field"><label for="stHours">营业时间</label><input id="stHours" placeholder="每日 08:30 – 21:30"></div>
+          <div class="field"><label for="stAddress">门店地址</label><input id="stAddress" placeholder="省市区街道门牌号"></div>
+          <div class="field"><label for="stLat">门店纬度（Latitude）</label><input id="stLat" placeholder="如：28.228209"></div>
+          <div class="field"><label for="stLng">门店经度（Longitude）</label><input id="stLng" placeholder="如：112.938814"></div>
+        </div>
+        <div class="field"><label for="stNotice">首页顶部公告条文案</label><input id="stNotice" placeholder="承接单位团购、企业采购..."></div>
+        <div class="field" style="margin-bottom:0"><label for="stDesc">品牌 / 官网介绍</label><textarea id="stDesc"></textarea></div>
+      </div>
+    </section>
+
+    <!-- INQUIRIES -->
+    <section id="tab-inquiries" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>客户留言与采购咨询</h2><div class="sub">查看顾客咨询与企业团购留言并标记跟进状态</div></div>
+        <button type="button" class="btn-ghost" data-action="load-inquiries">刷新留言</button>
+      </div>
+      <div class="tabs" id="inquiryTabs"></div>
+      <div class="card" id="inquiryList"></div>
+    </section>
+
+    <!-- ACCOUNT & STAFF -->
+    <section id="tab-account" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div><h2>账号与安全设置</h2><div class="sub">修改当前商家登录密码，店主可管理店员子账号</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card" id="passwordCard">
+          <div class="card-title">
+            <div class="card-title-left">
+              <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+              <span>修改我的密码</span>
+            </div>
+          </div>
+          <div class="field"><label for="oldPwd">当前密码</label><input id="oldPwd" type="password" placeholder="请输入当前密码" autocomplete="current-password"></div>
+          <div class="field"><label for="newPwd">新密码（6–64 位）</label><input id="newPwd" type="password" placeholder="建议字母+数字组合" autocomplete="new-password"></div>
+          <div class="field"><label for="confirmPwd">确认新密码</label><input id="confirmPwd" type="password" placeholder="再次输入新密码" autocomplete="new-password"></div>
+          <button type="button" id="changePwdBtn" class="btn-primary" data-action="change-password">保存新密码</button>
+          <div class="hint">修改密码后将自动吊销其他设备上的旧登录会话，保障店铺资金与商品安全。</div>
+        </div>
+        <div class="card hidden" id="adminKeyNoticeCard">
+          <div class="card-title"><span>当前为运维密钥会话</span></div>
+          <div class="hint" style="margin-top:0">您正在通过环境变量 <code>MALL_ADMIN_KEY</code> 临时运维登录。</div>
+        </div>
+        <div class="card" id="staffCard">
+          <div class="card-title"><span>店员与管理员账号</span></div>
+          <div id="staffList" style="margin-bottom:16px"></div>
+          <div id="staffCreateBox">
+            <div style="font-weight:700;margin-bottom:10px;font-size:13.5px">新增店员账号</div>
+            <div class="grid-2">
+              <div class="field"><label for="newStaffUser">登录账号</label><input id="newStaffUser" placeholder="如 clerk1"></div>
+              <div class="field"><label for="newStaffName">姓名/称呼</label><input id="newStaffName" placeholder="如 小李"></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label for="newStaffPwd">初始密码</label><input id="newStaffPwd" type="password" placeholder="至少 6 位"></div>
+              <div class="field"><label for="newStaffRole">角色</label><select id="newStaffRole"><option value="staff">店员（商品与订单）</option><option value="owner">店主（全部权限）</option></select></div>
+            </div>
+            <button type="button" id="createStaffBtn" class="btn-green" data-action="create-staff">创建账号</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- PRODUCT MODAL -->
+<div id="productModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+  <div class="modal">
+    <div class="card-title">
+      <span id="pmTitle">新增商品</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="productModal">关闭</button>
+    </div>
+    <input type="hidden" id="pmId">
+    <div class="grid-2">
+      <div class="field"><label for="pmName">商品名称 *</label><input id="pmName" placeholder="如：丹东红颜草莓" maxlength="50"></div>
+      <div class="field"><label for="pmCategory">所属分类 *</label><select id="pmCategory"></select></div>
+      <div class="field"><label for="pmOrigin">产地</label><input id="pmOrigin" placeholder="如：辽宁丹东" maxlength="30"></div>
+      <div class="field"><label for="pmTag">卖点标签</label><input id="pmTag" placeholder="如：当季热卖 / 产地直发" maxlength="20"></div>
+    </div>
+
+    <div class="field">
+      <label>商品图片与多图画廊（第 1 张为封面主图，支持拖拽、多选上传及 Ctrl+V 粘贴截图）</label>
+      <div class="media-workbench">
+        <div class="cover-preview-box" id="pmCoverBox">
+          <span class="cover-tag">封面主图</span>
+          <button type="button" class="cover-clear-btn" data-action="clear-cover" title="清空当前封面" aria-label="清空当前封面">×</button>
+          <img id="pmCoverPreview" class="hidden" alt="商品封面预览">
+          <div id="pmCoverFallback" class="cover-fallback">暂无封面图</div>
+        </div>
+        <div class="dropzone" id="pmDropZone" tabindex="0" role="button" aria-label="点击或拖拽上传商品图片">
+          <div class="upload-badge" id="pmUploadBadge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>
+          </div>
+          <div class="dropzone-title" id="pmUploadTitle">拖拽图片到此处、点击上传或粘贴截图</div>
+          <div class="dropzone-sub" id="pmUploadSub">支持 JPG / PNG / WebP · 单张 ≤ 5MB · 支持一次上传多张</div>
+          <input type="file" id="pmFileInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        </div>
+      </div>
+      <div class="gallery-strip" id="pmGallery"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="pmImage" placeholder="封面地址（如 /api/uploads/... 或内置代号 strawberry）" style="flex:1">
+      </div>
+      <div class="preset-bar" id="presetPhotos"></div>
+    </div>
+
+    <div class="field">
+      <div class="row between" style="margin-bottom:8px">
+        <label style="margin:0">多规格定价、进货成本与库存 *</label>
+        <button type="button" class="btn-ghost btn-sm" data-action="add-sku">添加规格</button>
+      </div>
+      <div class="sku-head">
+        <div>规格名</div><div>售价 (元)</div><div>原价 (元)</div><div>进货成本 (元)</div><div>库存 (件)</div><div></div>
+      </div>
+      <div id="skuRows"></div>
+    </div>
+
+    <div class="grid-2" style="align-items:center">
+      <div class="field">
+        <label for="pmSort">排序权重（数字越小越靠前）</label>
+        <input id="pmSort" type="number" min="0" max="9999" value="1">
+      </div>
+      <div class="row" style="gap:16px;padding-top:10px">
+        <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="pmOnSale" checked> 立即上架</label>
+        <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="pmSelf" checked> 店铺自营</label>
+        <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="pmFeatured"> 首页精选</label>
+      </div>
+    </div>
+
+    <div class="field"><label for="pmDesc">商品详情描述</label><textarea id="pmDesc" placeholder="描述口感、甜度、规格重量及保存建议..." maxlength="1000"></textarea></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="productModal">取消</button>
+      <button type="button" id="pmSaveBtn" class="btn-primary" data-action="save-product">保存商品</button>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORY MODAL -->
+<div id="categoryModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
+  <div class="modal modal-md">
+    <div class="card-title">
+      <span id="catModalTitle">新增分类</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="categoryModal">关闭</button>
+    </div>
+    <input type="hidden" id="catId">
+    <div class="grid-2">
+      <div class="field"><label for="catName">分类名称 * (1–20字)</label><input id="catName" placeholder="如：当季鲜果" maxlength="20"></div>
+      <div class="field"><label for="catSort">排序权重</label><input id="catSort" type="number" min="1" max="9999" value="1"></div>
+    </div>
+    <div class="field">
+      <label>分类图标 / 封面图</label>
+      <div class="row" style="align-items:center">
+        <div id="catPreviewBox" class="thumb" style="width:60px;height:60px;border-radius:13px">无图</div>
+        <div style="flex:1;min-width:180px">
+          <div class="row">
+            <input id="catImage" placeholder="图片地址或内置代号（选填）" style="flex:1">
+            <button type="button" id="catUploadBtn" class="btn-ghost btn-sm" data-action="trigger-cat-upload">上传图片</button>
+            <input type="file" id="catFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+        </div>
+      </div>
+      <div class="preset-bar" id="catPresetPhotos"></div>
+    </div>
+    <div class="field">
+      <label class="row" style="gap:7px;cursor:pointer;margin:0"><input type="checkbox" id="catSelf" checked> 标记为店铺自营核心分类</label>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="categoryModal">取消</button>
+      <button type="button" id="catSaveBtn" class="btn-primary" data-action="save-category">保存分类</button>
+    </div>
+  </div>
+</div>
+
+<!-- CAMPAIGN MODAL -->
+<div id="campaignModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="cmModalTitle">
+  <div class="modal modal-md">
+    <div class="card-title">
+      <span id="cmModalTitle">新建营销活动</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="campaignModal">关闭</button>
+    </div>
+    <input type="hidden" id="cmId">
+    <div class="grid-2">
+      <div class="field"><label for="cmKind">活动类型</label><select id="cmKind"><option value="flash">限时抢购</option><option value="group">超值拼团</option></select></div>
+      <div class="field hidden" id="cmTargetField"><label for="cmTarget">成团人数</label><input id="cmTarget" type="number" value="2" min="2" max="20"></div>
+    </div>
+    <div class="field"><label for="cmSku">绑定商品规格 *</label><select id="cmSku"></select></div>
+    <div class="field"><label for="cmTitle">活动标题 *</label><input id="cmTitle" maxlength="60"></div>
+    <div class="grid-2">
+      <div class="field"><label for="cmPrice">活动价 (元) *</label><input id="cmPrice" type="number" step="0.01" min="0.01"></div>
+      <div class="field"><label for="cmBadge">角标文案</label><input id="cmBadge" maxlength="24"></div>
+    </div>
+    <div class="grid-2" style="align-items:center">
+      <div class="field"><label for="cmEndsAt">结束时间（选填）</label><input id="cmEndsAt" placeholder="如：2026-12-31 23:59"></div>
+      <div class="field" style="padding-top:16px"><label class="row" style="gap:7px;cursor:pointer;margin:0"><input type="checkbox" id="cmActive" checked> 立即启用活动</label></div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="campaignModal">取消</button>
+      <button type="button" id="cmSaveBtn" class="btn-primary" data-action="save-campaign">保存活动</button>
+    </div>
+  </div>
+</div>
+
+<!-- COUPON MODAL -->
+<div id="couponModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="cpModalTitle">
+  <div class="modal modal-sm">
+    <div class="card-title">
+      <span id="cpModalTitle">新建优惠券</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="couponModal">关闭</button>
+    </div>
+    <input type="hidden" id="cpId">
+    <div class="field"><label for="cpTitle">优惠券名称 *</label><input id="cpTitle" maxlength="30"></div>
+    <div class="grid-2">
+      <div class="field"><label for="cpAmount">面额 (元) *</label><input id="cpAmount" type="number" step="0.01" min="1" value="10"></div>
+      <div class="field"><label for="cpMin">满多少可用 (元) *</label><input id="cpMin" type="number" step="0.01" min="1" value="88"></div>
+    </div>
+    <div class="field"><label for="cpPoints">所需积分（0 为免费领取）</label><input id="cpPoints" type="number" value="0" min="0"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="couponModal">取消</button>
+      <button type="button" id="cpSaveBtn" class="btn-green" data-action="save-coupon">保存优惠券</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHIP ORDER MODAL -->
+<div id="shipModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
+  <div class="modal modal-sm">
+    <div class="card-title">
+      <span id="shipModalTitle">订单发货</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="shipModal">关闭</button>
+    </div>
+    <input type="hidden" id="shipOrderId">
+    <div class="hint" id="shipOrderMeta" style="margin-top:0;margin-bottom:14px"></div>
+    <div class="field">
+      <label for="shipTracking">快递公司及物流单号 *</label>
+      <input id="shipTracking" placeholder="如：顺丰速运 SF1234567890">
+      <div class="preset-bar" style="margin-top:8px">
+        <button type="button" class="preset-chip" data-action="ship-preset" data-val="顺丰速运 ">顺丰速运</button>
+        <button type="button" class="preset-chip" data-action="ship-preset" data-val="京东物流 ">京东物流</button>
+        <button type="button" class="preset-chip" data-action="ship-preset" data-val="中通快递 ">中通快递</button>
+        <button type="button" class="preset-chip" data-action="ship-preset" data-val="同城闪送 ">同城闪送</button>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="shipModal">取消</button>
+      <button type="button" id="shipSubmitBtn" class="btn-primary" data-action="confirm-ship">确认发货</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DIALOG MODAL -->
+<div id="confirmModal" class="modal-mask" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal modal-sm">
+    <div class="card-title" style="margin-bottom:10px">
+      <div class="card-title-left">
+        <div class="icon-badge danger" id="confirmIconBadge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </div>
+        <span id="confirmTitle">确认操作</span>
+      </div>
+    </div>
+    <p id="confirmMsg" style="margin:0 0 20px;color:var(--muted);line-height:1.6"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="confirm-cancel">取消</button>
+      <button type="button" id="confirmOkBtn" class="btn-danger" data-action="confirm-ok">确认</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

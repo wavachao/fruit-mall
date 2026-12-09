@@ -239,7 +239,7 @@ func TestSecuritySubpathAndSessionHardening(t *testing.T) {
 	call[any](t, h, "", "POST", "/api/admin/login", map[string]string{"key": "super-secret"}, 429)
 
 	// Reset limiter for next checks
-	limiter.reset("merchant:192.0.2.1")
+	limiter.Reset("merchant:192.0.2.1")
 
 	// 4. Rate limit on POST /api/admin/auth/password
 	bossLogin := call[struct {
@@ -380,7 +380,7 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 		if _, exists := d.Stock["cherry-1"]; exists {
 			t.Fatal("deleted product SKU remained in d.Stock")
 		}
-		if _, ok := d.findCampaign("flash-cherry"); ok {
+		if _, ok := d.FindCampaign("flash-cherry"); ok {
 			t.Fatal("dangling campaign for deleted product was not removed")
 		}
 		return nil, nil
@@ -449,7 +449,7 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 	// 7. Validation bounds on coupon, category, campaign
 	// Coupon forces Used=false & validates bounds
 	savedCoupons := call[[]reward](t, h, "boss-key", "POST", "/api/admin/coupons", reward{
-		coupon: coupon{ID: "cpn-clean", Title: "清凉券", Amount: 500, Minimum: 2000, Used: true},
+		Coupon: coupon{ID: "cpn-clean", Title: "清凉券", Amount: 500, Minimum: 2000, Used: true},
 		Points: 10,
 	}, 200)
 	cIdx := slices.IndexFunc(savedCoupons, func(r reward) bool { return r.ID == "cpn-clean" })
@@ -457,7 +457,7 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 		t.Fatalf("coupon Used was not forced to false: %+v", savedCoupons)
 	}
 	call[any](t, h, "boss-key", "POST", "/api/admin/coupons", reward{
-		coupon: coupon{Title: "超额券", Amount: 200000, Minimum: 300000},
+		Coupon: coupon{Title: "超额券", Amount: 200000, Minimum: 300000},
 	}, 400)
 	call[any](t, h, "boss-key", "POST", "/api/admin/categories", category{
 		ID: "bad cat!", Name: "非法分类", Image: "javascript:alert(1)",
@@ -499,8 +499,11 @@ func TestCommerceCatalogAndGroupLogicFixes(t *testing.T) {
 		t.Fatal("today date-only string should remain valid all day")
 	}
 
-	// Verify store.run initializes all 7 maps defensively
-	s2 := &store{path: filepath.Join(t.TempDir(), "nilmaps.json")}
+	// Verify store.run initializes all maps defensively
+	s2, err := openStore(filepath.Join(t.TempDir(), "nilmaps.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s2.run(true, func(d *data) (any, error) {
 		d.Users["u1"] = &user{ID: "u1"}
 		d.Sessions["t1"] = session{UserID: "u1"}

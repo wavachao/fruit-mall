@@ -62,7 +62,7 @@ func TestCommerceFlow(t *testing.T) {
 	call[user](t, h, owner, "POST", "/api/coupons", map[string]string{"id": "welcome"}, 200)
 
 	req := orderRequest{RequestID: "test-order-1", Kind: "goods", FromCart: true,
-		Items: []cartEntry{{sku, 2}}, AddressID: addresses[0].ID, CouponID: "welcome"}
+		Items: []cartEntry{{SKU: sku, Qty: 2}}, AddressID: addresses[0].ID, CouponID: "welcome"}
 	call[any](t, h, owner, "POST", "/api/orders", req, 409)
 	call[[]cartLine](t, h, owner, "PUT", cartPath, map[string]int{"delta": 2}, 200)
 	quote := call[order](t, h, owner, "POST", "/api/quote", req, 200)
