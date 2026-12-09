@@ -21,11 +21,14 @@ function raw(path, method, data, token) {
         } else {
           const error = new Error((response.data && response.data.error) || '请求暂时失败')
           error.status = response.statusCode
+          if (response.data && response.data.code) error.code = response.data.code
           reject(error)
         }
       },
       fail() {
-        reject(new Error('无法连接商城服务，请稍后重试'))
+        const error = new Error('无法连接商城服务，请稍后重试')
+        error.networkError = true
+        reject(error)
       }
     })
   })
@@ -102,6 +105,7 @@ function uploadFile(endpoint, filePath, token, missingMsg) {
         } else {
           const error = new Error((data && data.error) || ('图片上传失败 (' + response.statusCode + ')'))
           error.status = response.statusCode
+          if (data && data.code) error.code = data.code
           if (response.statusCode === 401 || response.statusCode === 403) error.authRequired = true
           reject(error)
         }
@@ -110,7 +114,9 @@ function uploadFile(endpoint, filePath, token, missingMsg) {
         const msg = err && err.errMsg && err.errMsg.includes('timeout')
           ? '图片上传超时，请稍后重试'
           : '图片上传失败，请检查网络'
-        reject(new Error(msg))
+        const error = new Error(msg)
+        error.networkError = true
+        reject(error)
       }
     })
   })
