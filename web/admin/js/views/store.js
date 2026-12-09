@@ -48,7 +48,7 @@ export function renderStore() {
   setVal('dlLocalExtraFee', yuan(cfg.localExtraFeePerKm != null ? cfg.localExtraFeePerKm : 200));
   setVal('dlExpressFee', yuan(cfg.expressBaseFee != null ? cfg.expressBaseFee : 800));
   setVal('dlExpressFree', yuan(cfg.expressFreeThreshold != null ? cfg.expressFreeThreshold : 9900));
-  setVal('dlPickupNote', cfg.pickupNote || '凭 6 位取货码或下单手机号到门店前台核销取货');
+  setVal('dlPickupNote', cfg.pickupNote || '到店后请向店员出示订单中的 6 位自提核销码');
   setVal('dlTimeSlots', Array.isArray(cfg.timeSlots) ? cfg.timeSlots.join('\n') : '');
 
   const caps = state.deliveryCapabilities;

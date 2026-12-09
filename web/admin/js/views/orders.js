@@ -191,8 +191,13 @@ export function openShipModal(id) {
   const o = state.orders.find(x => x.id === id);
   const del = o?.delivery || {};
   const method = del.method || 'express';
+  const missingAddr = method !== 'pickup' && !(o && o.address && o.address.name && o.address.detail);
   document.getElementById('shipOrderId').value = id;
-  document.getElementById('shipMethod').value = method;
+  const methodSel = document.getElementById('shipMethod');
+  if (methodSel) {
+    methodSel.value = method;
+    methodSel.disabled = true;
+  }
   document.getElementById('shipTracking').value = '';
   document.getElementById('shipRiderName').value = '';
   document.getElementById('shipRiderPhone').value = (state.store && state.store.phone) || '';
@@ -208,13 +213,24 @@ export function openShipModal(id) {
   if (providerSel) {
     providerSel.value = state.deliveryCapabilities?.wechatInstantReady ? 'wechat_instant' : 'self';
   }
-  const addr = method === 'pickup'
-    ? `到店自提（核销码 ${del.pickupCode || '自动生成'}）`
-    : (o && o.address?.name ? `${o.address.name} (${o.address.phone}) · ${o.address.region} ${o.address.detail}` : '无收货地址');
-  document.getElementById('shipOrderMeta').textContent = `订单 #${shortOrderId(id)} · ${addr}`;
+  const metaEl = document.getElementById('shipOrderMeta');
+  if (metaEl) {
+    if (missingAddr) {
+      metaEl.style.color = 'var(--danger-ink)';
+      metaEl.textContent = `订单 #${shortOrderId(id)} · 缺少收货地址，无法按快递或同城配送发货`;
+    } else {
+      metaEl.style.color = '';
+      const addr = method === 'pickup'
+        ? `到店自提（6 位自提核销码 ${del.pickupCode || '自动生成'}）`
+        : `${o.address.name}${o.address.phone ? ` (${o.address.phone})` : ''} · ${[o.address.region, o.address.detail].filter(Boolean).join(' ')}`;
+      metaEl.textContent = `订单 #${shortOrderId(id)} · ${addr}`;
+    }
+  }
   syncShipModalFields();
+  const submitBtn = document.getElementById('shipSubmitBtn');
+  if (submitBtn) submitBtn.disabled = missingAddr;
   openModal('shipModal');
-  if (method === 'express') {
+  if (method === 'express' && !missingAddr) {
     setTimeout(() => document.getElementById('shipTracking')?.focus(), 120);
   }
 }
@@ -240,7 +256,17 @@ export async function quoteInstantDelivery() {
 
 export async function confirmShip() {
   const id = document.getElementById('shipOrderId').value;
+  const o = (state.orders || []).find(x => x.id === id);
+  if (!o) return toast('未找到该订单，请刷新订单列表后重试', 'error');
+  const origMethod = o.delivery?.method || 'express';
   const method = document.getElementById('shipMethod').value;
+  if (method !== origMethod) {
+    return toast('不支持切换履约方式，请按顾客下单履约方式发货', 'error');
+  }
+  const missingAddr = method !== 'pickup' && !(o.address && o.address.name && o.address.detail);
+  if (missingAddr) {
+    return toast('订单缺少收货地址，无法按快递或同城配送发货', 'error');
+  }
   const note = document.getElementById('shipNote').value.trim();
   const payload = { method, note };
 
@@ -272,7 +298,7 @@ export async function confirmShip() {
   try {
     await api(`/admin/orders/${id}/ship`, 'POST', payload);
     closeModal('shipModal');
-    toast(method === 'pickup' ? '已通知顾客到店自提' : '订单已派单发货', 'success');
+    toast(method === 'pickup' ? '已标记备货完成，顾客可在订单详情查看取货信息' : '订单已派单发货', 'success');
     appHooks.refreshAll();
   } catch (e) {
     toast(e.message, 'error');
@@ -284,7 +310,7 @@ export async function confirmShip() {
 export async function markDelivered(id) {
   const ok = await askConfirm({
     title: '确认同城已送达',
-    message: `确定标记订单 #${shortOrderId(id)} 已送达顾客处？系统将写入送达时间轴并通知顾客确认收货。`,
+    message: `确定标记订单 #${shortOrderId(id)} 已送达顾客处？系统将写入送达记录，顾客可在订单详情查看并确认收货。`,
     okText: '确认已送达',
     danger: false
   });
@@ -302,7 +328,7 @@ export async function verifyPickupOrder(id, presetCode) {
   const code = window.prompt(`请输入顾客出示的 6 位自提核销码（订单 #${shortOrderId(id)}）：`, presetCode || '');
   if (code == null) return;
   const trimmed = code.trim();
-  if (!trimmed) return toast('请输入核销码', 'error');
+  if (!trimmed) return toast('请输入 6 位自提核销码', 'error');
   try {
     await api(`/admin/orders/${id}/verify-pickup`, 'POST', { pickupCode: trimmed });
     toast('自提核销成功，订单已完成', 'success');
@@ -341,7 +367,7 @@ export async function viewTrack(id) {
     const summaryParts = [];
     if (del.carrierName || del.trackingNo) summaryParts.push(`快递：${esc(del.carrierName || '')} ${esc(del.trackingNo || '')}`);
     if (del.riderName) summaryParts.push(`配送员：${esc(del.riderName)} ${esc(del.riderPhone || '')}`);
-    if (del.pickupCode) summaryParts.push(`核销码：${esc(del.pickupCode)}`);
+    if (del.pickupCode) summaryParts.push(`自提核销码：${esc(del.pickupCode)}`);
 
     const rowsHtml = traces.length
       ? traces.slice().reverse().map(ev => `
