@@ -1,32 +1,41 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 	"time"
 
 	"fruitmall/internal/config"
 	"fruitmall/internal/pkg/security"
 	"fruitmall/internal/repository"
 	"fruitmall/internal/repository/jsonstore"
+	"fruitmall/internal/repository/postgres"
 	"fruitmall/internal/service"
 	httptransport "fruitmall/internal/transport/http"
 )
 
 // App is the composition root holding wired services and HTTP handler.
 type App struct {
-	Config    config.Config
-	Store     repository.Store
-	Auth      *service.AuthService
-	Catalog   *service.CatalogService
-	Customer  *service.CustomerService
-	Orders    *service.OrderService
-	Admin     *service.AdminService
-	Media     *service.MediaService
-	Analytics *service.AnalyticsService
-	Reviews   *service.ReviewService
-	Handler   http.Handler
+	Config         config.Config
+	StorageBackend string
+	Store          repository.Store
+	Auth           *service.AuthService
+	Catalog        *service.CatalogService
+	Customer       *service.CustomerService
+	Orders         *service.OrderService
+	Admin          *service.AdminService
+	Media          *service.MediaService
+	Analytics      *service.AnalyticsService
+	Reviews        *service.ReviewService
+	Handler        http.Handler
 }
 
 // New builds a fully wired App from a Config and optional pre-opened Store / HTTP client.
@@ -36,16 +45,38 @@ func New(cfg config.Config, store repository.Store, httpClient *http.Client) (*A
 
 // NewWithLimiter builds an App with an explicit rate limiter (useful for deterministic tests).
 func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.Client, limiter *security.Limiter) (*App, error) {
+	storageBackend := "json"
 	if store == nil {
-		opened, err := jsonstore.OpenWithOptions(cfg.DataPath, jsonstore.OpenOptions{
-			Demo:     cfg.Demo,
-			BossUser: cfg.BossUser,
-			BossPass: cfg.BossPass,
-		})
-		if err != nil {
-			return nil, err
+		if strings.TrimSpace(cfg.DatabaseURL) != "" {
+			initCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			opened, err := postgres.Open(initCtx, cfg.DatabaseURL, postgres.OpenOptions{
+				Demo:       cfg.Demo,
+				BossUser:   cfg.BossUser,
+				BossPass:   cfg.BossPass,
+				UploadsDir: cfg.ResolvedUploadsDir(),
+				MaxConns:   cfg.DBMaxConns,
+				MinConns:   cfg.DBMinConns,
+			})
+			cancel()
+			if err != nil {
+				return nil, err
+			}
+			store = opened
+			storageBackend = "postgres"
+		} else {
+			opened, err := jsonstore.OpenWithOptions(cfg.DataPath, jsonstore.OpenOptions{
+				Demo:     cfg.Demo,
+				BossUser: cfg.BossUser,
+				BossPass: cfg.BossPass,
+			})
+			if err != nil {
+				return nil, err
+			}
+			store = opened
+			storageBackend = "json"
 		}
-		store = opened
+	} else if _, ok := store.(*postgres.PGStore); ok {
+		storageBackend = "postgres"
 	}
 	if !cfg.Demo && cfg.BossPass == "" && cfg.AdminKey == "" {
 		var merchantCount int
@@ -81,30 +112,49 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 		Reviews:     reviewSvc,
 		Demo:        cfg.Demo,
 		CatalogOnly: cfg.CatalogOnly,
+		Storage:     storageBackend,
 	})
 
 	return &App{
-		Config:    cfg,
-		Store:     store,
-		Auth:      authSvc,
-		Catalog:   catalogSvc,
-		Customer:  customerSvc,
-		Orders:    orderSvc,
-		Admin:     adminSvc,
-		Media:     mediaSvc,
-		Analytics: analyticsSvc,
-		Reviews:   reviewSvc,
-		Handler:   router,
+		Config:         cfg,
+		StorageBackend: storageBackend,
+		Store:          store,
+		Auth:           authSvc,
+		Catalog:        catalogSvc,
+		Customer:       customerSvc,
+		Orders:         orderSvc,
+		Admin:          adminSvc,
+		Media:          mediaSvc,
+		Analytics:      analyticsSvc,
+		Reviews:        reviewSvc,
+		Handler:        router,
 	}, nil
 }
 
-// Run starts the HTTP server using environment configuration.
+// Close releases resources held by the underlying repository store if it implements io.Closer.
+func (a *App) Close() error {
+	if a == nil || a.Store == nil {
+		return nil
+	}
+	if closer, ok := a.Store.(io.Closer); ok {
+		return closer.Close()
+	}
+	return nil
+}
+
+// Run starts the HTTP server using environment configuration and handles graceful shutdown.
 func Run() error {
 	cfg := config.Load()
 	application, err := New(cfg, nil, nil)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if closeErr := application.Close(); closeErr != nil {
+			log.Printf("close store: %v", closeErr)
+		}
+	}()
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           application.Handler,
@@ -113,10 +163,42 @@ func Run() error {
 		WriteTimeout:      20 * time.Second,
 		IdleTimeout:       30 * time.Second,
 	}
-	log.Printf("鲜果集 API (Gin Clean Architecture) http://%s (demo=%t, admin=%t) | 商家后台: http://%s/admin/",
-		srv.Addr, cfg.Demo, cfg.AdminKey != "", srv.Addr)
-	if err := srv.ListenAndServe(); err != nil {
-		return fmt.Errorf("serve: %w", err)
+
+	if application.StorageBackend == "postgres" {
+		log.Printf("鲜果集 API (Gin Clean Architecture) http://%s (demo=%t, admin=%t, storage=postgres dsn=%s) | 商家后台: http://%s/admin/",
+			srv.Addr, cfg.Demo, cfg.AdminKey != "", config.RedactDSN(cfg.DatabaseURL), srv.Addr)
+	} else {
+		log.Printf("鲜果集 API (Gin Clean Architecture) http://%s (demo=%t, admin=%t, storage=json path=%s) | 商家后台: http://%s/admin/",
+			srv.Addr, cfg.Demo, cfg.AdminKey != "", cfg.DataPath, srv.Addr)
 	}
-	return nil
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			return fmt.Errorf("serve: %w", err)
+		}
+		return nil
+	case <-sigCtx.Done():
+		log.Printf("received shutdown signal, gracefully shutting down HTTP server...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shutdown: %w", err)
+		}
+		if err := <-errCh; err != nil {
+			return fmt.Errorf("serve: %w", err)
+		}
+		return nil
+	}
 }
