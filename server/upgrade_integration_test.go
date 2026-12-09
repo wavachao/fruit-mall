@@ -30,10 +30,16 @@ func TestUpgradeFullStackAnalyticsReviewsAndEmbeddedAdminUI(t *testing.T) {
 		"/admin/js/store.js",
 		"/admin/js/utils.js",
 		"/admin/js/components/charts.js",
+		"/admin/js/components/uploader.js",
 		"/admin/js/views/overview.js",
 		"/admin/js/views/replenishment.js",
 		"/admin/js/views/reviews.js",
-		"/admin/js/views/operations.js",
+		"/admin/js/views/products.js",
+		"/admin/js/views/orders.js",
+		"/admin/js/views/marketing.js",
+		"/admin/js/views/store.js",
+		"/admin/js/views/inquiries.js",
+		"/admin/js/views/account.js",
 	} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, assetPath, nil))

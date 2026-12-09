@@ -4,9 +4,29 @@ import { ICONS, toast, esc, closeModal, resolveConfirm } from './utils.js';
 import { loadOverview, renderOverview, handleOverviewAction } from './views/overview.js';
 import { loadReplenishment, renderReplenishment, handleReplenishmentAction } from './views/replenishment.js';
 import { loadReviews, renderReviews, handleReviewAction } from './views/reviews.js';
-import * as ops from './views/operations.js';
+import {
+  renderCategorySelects, renderProducts, renderCategories,
+  switchProdSubTab, handleProductsAction, bindProductsEvents
+} from './views/products.js';
+import { renderOrders, handleOrdersAction, bindOrdersEvents } from './views/orders.js';
+import { renderMarketing, handleMarketingAction, bindMarketingEvents } from './views/marketing.js';
+import { renderStore, handleStoreAction } from './views/store.js';
+import { renderInquiries, handleInquiriesAction } from './views/inquiries.js';
+import { renderAccount, handleAccountAction } from './views/account.js';
 
 let loginMode = 'account';
+
+const ACTION_HANDLERS = [
+  handleOverviewAction,
+  handleReplenishmentAction,
+  handleReviewAction,
+  handleProductsAction,
+  handleOrdersAction,
+  handleMarketingAction,
+  handleStoreAction,
+  handleInquiriesAction,
+  handleAccountAction
+];
 
 function detectGlassCapable() {
   const supportsBlur = !!(window.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')));
@@ -66,8 +86,7 @@ function setLoginMode(mode) {
 function switchTab(name) {
   state.activeTab = name;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-  const target = document.getElementById('tab-' + name);
-  if (target) target.classList.remove('hidden');
+  document.getElementById('tab-' + name)?.classList.remove('hidden');
   document.querySelectorAll('.sidebar .nav-btn[data-tab]').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === name);
   });
@@ -75,44 +94,78 @@ function switchTab(name) {
   if (name === 'reviews') loadReviews();
 }
 
-function switchProdSubTab(sub) {
-  document.getElementById('subtabProdBtn').classList.toggle('active', sub === 'products');
-  document.getElementById('subtabCatBtn').classList.toggle('active', sub === 'categories');
-  document.getElementById('subpanel-products').classList.toggle('hidden', sub !== 'products');
-  document.getElementById('subpanel-categories').classList.toggle('hidden', sub !== 'categories');
+function handleKpiJump(target) {
+  const s = state.stats || {};
+  const ov = state.analytics || {};
+  switch (target) {
+    case 'orders':
+    case 'pending-ship': {
+      const pending = Number(ov.pendingShip ?? s.pendingShip ?? 0);
+      const refunds = Number(ov.refundCount ?? s.refundCount ?? 0);
+      state.orderStatus = (target === 'pending-ship' || pending > 0) ? 'paid' : (refunds > 0 ? 'refunding' : '');
+      switchTab('orders');
+      renderOrders();
+      break;
+    }
+    case 'products':
+    case 'low-stock': {
+      const low = Number(s.lowStockCount || 0);
+      switchTab('products');
+      switchProdSubTab('products');
+      const statusSel = document.getElementById('prodStatusFilter');
+      if (statusSel) statusSel.value = (target === 'low-stock' || low > 0) ? 'low' : '';
+      renderProducts();
+      break;
+    }
+    case 'inquiries': {
+      const unread = Number(ov.unreadInquiries ?? s.unreadInquiries ?? 0);
+      state.inquiryFilter = unread > 0 ? 'unread' : 'all';
+      switchTab('inquiries');
+      renderInquiries();
+      break;
+    }
+    case 'replenishment': {
+      const rep = state.replenishment;
+      const actionable = rep
+        ? Number(rep.outOfStockCount || 0) + Number(rep.urgentCount || 0) + Number(rep.lowCount || 0)
+        : Number(s.lowStockCount || 0);
+      state.replenishFilter = actionable > 0 ? 'actionable' : 'all';
+      switchTab('replenishment');
+      break;
+    }
+    case 'reviews': {
+      const pendingRev = Number(ov.pendingReplyReviews ?? s.pendingReviews ?? 0);
+      state.reviewFilter = pendingRev > 0 ? 'pending_reply' : 'all';
+      switchTab('reviews');
+      break;
+    }
+    default:
+      if (target) switchTab(target);
+      break;
+  }
 }
 
 function updateSidebarBadges() {
-  const bProd = document.getElementById('badgeProducts');
-  if (bProd) {
-    bProd.textContent = String(state.products.length);
-    bProd.classList.toggle('alert', Number(state.stats.lowStockCount || 0) > 0);
-  }
+  const setBadge = (id, count, alert) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = String(count);
+    el.classList.toggle('alert', !!alert);
+  };
   const urgentOrders = Number(state.stats.pendingShip || 0) + Number(state.stats.refundCount || 0);
-  const bOrd = document.getElementById('badgeOrders');
-  if (bOrd) {
-    bOrd.textContent = String(urgentOrders);
-    bOrd.classList.toggle('alert', urgentOrders > 0);
-  }
   const unreadInq = Number(state.stats.unreadInquiries || 0);
-  const bInq = document.getElementById('badgeInquiries');
-  if (bInq) {
-    bInq.textContent = String(unreadInq);
-    bInq.classList.toggle('alert', unreadInq > 0);
-  }
   const pendingRev = Number(state.stats.pendingReviews || 0);
-  const bRev = document.getElementById('badgeReviews');
-  if (bRev) {
-    bRev.textContent = String(pendingRev);
-    bRev.classList.toggle('alert', pendingRev > 0);
-  }
   const rep = state.replenishment;
-  const urgentRep = rep ? (Number(rep.outOfStockCount || 0) + Number(rep.urgentCount || 0)) : Number(state.stats.lowStockCount || 0);
-  const bRep = document.getElementById('badgeReplenish');
-  if (bRep) {
-    bRep.textContent = String(urgentRep);
-    bRep.classList.toggle('alert', urgentRep > 0);
-  }
+  const urgentRep = rep
+    ? (Number(rep.outOfStockCount || 0) + Number(rep.urgentCount || 0))
+    : Number(state.stats.lowStockCount || 0);
+
+  setBadge('badgeProducts', state.products.length, Number(state.stats.lowStockCount || 0) > 0);
+  setBadge('badgeOrders', urgentOrders, urgentOrders > 0);
+  setBadge('badgeInquiries', unreadInq, unreadInq > 0);
+  setBadge('badgeReviews', pendingRev, pendingRev > 0);
+  setBadge('badgeReplenish', urgentRep, urgentRep > 0);
+
   const sp = document.getElementById('subProdCount');
   const sc = document.getElementById('subCatCount');
   if (sp) sp.textContent = state.products.length ? `(${state.products.length})` : '';
@@ -128,12 +181,14 @@ function recomputeStatsFromLocal() {
     if (o.status === 'refunding') refundCount++;
   }
   const unreadInquiries = (state.inquiries || []).filter(i => !i.resolved).length;
-  Object.assign(state.stats, { revenue, orderCount: orders.length, pendingShip, refundCount, inquiryCount: (state.inquiries || []).length, unreadInquiries });
+  Object.assign(state.stats, {
+    revenue, orderCount: orders.length, pendingShip, refundCount,
+    inquiryCount: (state.inquiries || []).length, unreadInquiries
+  });
 }
 
 function renderAll() {
-  const st = state.store || {};
-  const storeName = st.name || '鲜果集';
+  const storeName = (state.store || {}).name || '鲜果集';
   document.getElementById('sideStoreName').textContent = storeName;
   document.getElementById('mobileStoreName').textContent = storeName;
   updateSidebarBadges();
@@ -145,14 +200,14 @@ function renderAll() {
   renderOverview();
   renderReplenishment();
   renderReviews();
-  ops.renderCategorySelects();
-  ops.renderProducts();
-  ops.renderCategories();
-  ops.renderOrders();
-  ops.renderMarketing();
-  ops.renderStore();
-  ops.renderInquiries();
-  ops.renderAccount();
+  renderCategorySelects();
+  renderProducts();
+  renderCategories();
+  renderOrders();
+  renderMarketing();
+  renderStore();
+  renderInquiries();
+  renderAccount();
 }
 
 async function refreshAll(manual = false) {
@@ -195,12 +250,9 @@ async function refreshAll(manual = false) {
   }
 }
 
-appHooks.refreshAll = refreshAll;
-appHooks.switchTab = switchTab;
-appHooks.renderAll = renderAll;
-appHooks.updateSidebarBadges = updateSidebarBadges;
-appHooks.renderOverview = renderOverview;
-appHooks.recomputeStatsFromLocal = recomputeStatsFromLocal;
+Object.assign(appHooks, {
+  refreshAll, switchTab, renderAll, updateSidebarBadges, renderOverview, recomputeStatsFromLocal
+});
 
 function enterApp() {
   document.getElementById('loginView').classList.add('hidden');
@@ -253,9 +305,9 @@ function bindEvents() {
     if (!btn) return;
     const act = btn.dataset.action;
 
-    if (handleOverviewAction(act, btn)) return;
-    if (handleReplenishmentAction(act, btn)) return;
-    if (handleReviewAction(act, btn)) return;
+    for (const handle of ACTION_HANDLERS) {
+      if (handle(act, btn)) return;
+    }
 
     switch (act) {
       case 'set-theme': setTheme(btn.dataset.val); break;
@@ -264,108 +316,15 @@ function bindEvents() {
       case 'login-mode': setLoginMode(btn.dataset.mode); break;
       case 'do-login': doLogin(); break;
       case 'logout': logout(); break;
-      case 'switch-tab': switchTab(btn.dataset.tab); break;
+      case 'switch-tab':
+        if (btn.classList.contains('stat-clickable')) handleKpiJump(btn.dataset.tab);
+        else switchTab(btn.dataset.tab);
+        break;
+      case 'kpi-jump': handleKpiJump(btn.dataset.target || btn.dataset.tab); break;
       case 'refresh-all': refreshAll(true); break;
       case 'refresh-replenishment': loadReplenishment(true); break;
       case 'refresh-reviews': loadReviews(true); break;
-      case 'prod-subtab': switchProdSubTab(btn.dataset.sub); break;
-      case 'open-product-modal': ops.openProductModal(); break;
-      case 'edit-product': ops.openProductModal(btn.dataset.id); break;
-      case 'toggle-sale': ops.toggleSale(btn.dataset.id); break;
-      case 'delete-product': ops.deleteProduct(btn.dataset.id); break;
-      case 'open-category-modal': ops.openCategoryModal(); break;
-      case 'edit-category': ops.openCategoryModal(btn.dataset.id); break;
-      case 'delete-category': ops.deleteCategory(btn.dataset.id); break;
-      case 'trigger-cat-upload': document.getElementById('catFileInput').click(); break;
-      case 'save-category': ops.saveCategory(); break;
-      case 'order-status': state.orderStatus = btn.dataset.status; ops.renderOrders(); break;
-      case 'load-orders': ops.loadOrders(); break;
-      case 'open-ship-modal': ops.openShipModal(btn.dataset.id); break;
-      case 'ship-preset': {
-        const inp = document.getElementById('shipTracking');
-        inp.value = btn.dataset.val + inp.value.replace(/^(顺丰速运|京东物流|中通快递|同城闪送)\s*/, '');
-        inp.focus();
-        break;
-      }
-      case 'confirm-ship': ops.confirmShip(); break;
-      case 'order-act': ops.orderAct(btn.dataset.id, btn.dataset.act); break;
-      case 'open-campaign-modal': ops.openCampaignModal(); break;
-      case 'edit-campaign': ops.openCampaignModal(btn.dataset.id); break;
-      case 'toggle-campaign': ops.toggleCampaignActive(btn.dataset.id); break;
-      case 'delete-campaign': ops.delCampaign(btn.dataset.id); break;
-      case 'save-campaign': ops.saveCampaign(); break;
-      case 'open-coupon-modal': ops.openCouponModal(); break;
-      case 'edit-coupon': ops.openCouponModal(btn.dataset.id); break;
-      case 'delete-coupon': ops.delCoupon(btn.dataset.id); break;
-      case 'save-coupon': ops.saveCoupon(); break;
-      case 'save-store': ops.saveStore(); break;
-      case 'load-inquiries': ops.loadInquiries(); break;
-      case 'inquiry-filter': state.inquiryFilter = btn.dataset.val; ops.renderInquiries(); break;
-      case 'resolve-inquiry': ops.resolveInq(btn.dataset.id); break;
-      case 'change-password': ops.changePassword(); break;
-      case 'create-staff': ops.createStaff(); break;
-      case 'delete-staff': ops.deleteStaff(btn.dataset.id); break;
-      case 'add-sku': ops.addSkuRow(); break;
-      case 'remove-sku': btn.closest('.sku-row')?.remove(); break;
-      case 'save-product': ops.saveProduct(); break;
       case 'close-modal': closeModal(btn.dataset.modal); break;
-      case 'clear-cover': {
-        const g = ops.getGalleryState().productGallery;
-        if (g.length > 0) g.shift();
-        document.getElementById('pmImage').value = g[0] || '';
-        ops.syncProductMediaUI();
-        break;
-      }
-      case 'preset-pick': {
-        const key = btn.dataset.key;
-        const g = ops.getGalleryState().productGallery;
-        if (!g.length) ops.setGallery([key]);
-        else g[0] = key;
-        ops.syncProductMediaUI();
-        break;
-      }
-      case 'cat-preset-pick': {
-        document.getElementById('catImage').value = btn.dataset.key;
-        ops.syncCategoryPreview();
-        break;
-      }
-      case 'gallery-cover': {
-        const idx = Number(btn.dataset.idx);
-        const g = ops.getGalleryState().productGallery;
-        if (idx > 0 && idx < g.length) {
-          const [picked] = g.splice(idx, 1);
-          g.unshift(picked);
-          ops.syncProductMediaUI();
-        }
-        break;
-      }
-      case 'gallery-left': {
-        const idx = Number(btn.dataset.idx);
-        const g = ops.getGalleryState().productGallery;
-        if (idx > 0 && idx < g.length) {
-          [g[idx - 1], g[idx]] = [g[idx], g[idx - 1]];
-          ops.syncProductMediaUI();
-        }
-        break;
-      }
-      case 'gallery-right': {
-        const idx = Number(btn.dataset.idx);
-        const g = ops.getGalleryState().productGallery;
-        if (idx >= 0 && idx < g.length - 1) {
-          [g[idx], g[idx + 1]] = [g[idx + 1], g[idx]];
-          ops.syncProductMediaUI();
-        }
-        break;
-      }
-      case 'gallery-remove': {
-        const idx = Number(btn.dataset.idx);
-        const g = ops.getGalleryState().productGallery;
-        if (idx >= 0 && idx < g.length) {
-          g.splice(idx, 1);
-          ops.syncProductMediaUI();
-        }
-        break;
-      }
       case 'confirm-ok': resolveConfirm(true); break;
       case 'confirm-cancel': closeModal('confirmModal'); break;
     }
@@ -390,63 +349,18 @@ function bindEvents() {
     }
   }, true);
 
-  document.getElementById('prodSearch')?.addEventListener('input', ops.renderProducts);
-  document.getElementById('prodCatFilter')?.addEventListener('change', ops.renderProducts);
-  document.getElementById('prodStatusFilter')?.addEventListener('change', ops.renderProducts);
-  document.getElementById('orderSearch')?.addEventListener('input', ops.renderOrders);
-  document.getElementById('cmKind')?.addEventListener('change', ops.syncCampaignKindUI);
-  document.getElementById('catImage')?.addEventListener('input', ops.syncCategoryPreview);
-  document.getElementById('pmImage')?.addEventListener('input', e => {
-    const val = e.target.value.trim();
-    const g = ops.getGalleryState().productGallery;
-    if (!val) {
-      if (g.length === 1) ops.setGallery([]);
-    } else if (!g.length) {
-      ops.setGallery([val]);
-    } else {
-      g[0] = val;
-    }
-    ops.syncCoverPreview();
-    ops.renderGalleryStrip();
-    ops.renderPresetChips();
-  });
-
   ['userInput', 'passInput', 'keyInput'].forEach(id => {
     document.getElementById(id)?.addEventListener('keydown', e => {
       if (e.key === 'Enter') doLogin();
     });
   });
-  document.getElementById('shipTracking')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') ops.confirmShip();
-  });
-
-  const dz = document.getElementById('pmDropZone');
-  const fileInput = document.getElementById('pmFileInput');
-  if (dz && fileInput) {
-    dz.addEventListener('click', () => { if (ops.getGalleryState().uploadingCount === 0) fileInput.click(); });
-    dz.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && ops.getGalleryState().uploadingCount === 0) { e.preventDefault(); fileInput.click(); } });
-    fileInput.addEventListener('change', e => ops.handleProductFiles(e.target.files));
-    ['dragenter', 'dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dz.classList.add('drag-over'); }));
-    ['dragleave', 'drop'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dz.classList.remove('drag-over'); }));
-    dz.addEventListener('drop', e => { if (e.dataTransfer?.files?.length) ops.handleProductFiles(e.dataTransfer.files); });
-  }
-  document.getElementById('catFileInput')?.addEventListener('change', e => {
-    if (e.target.files?.[0]) ops.handleCategoryFile(e.target.files[0]);
-  });
-
-  document.addEventListener('paste', e => {
-    const prodOpen = document.getElementById('productModal')?.classList.contains('open');
-    const catOpen = document.getElementById('categoryModal')?.classList.contains('open');
-    if (!prodOpen && !catOpen) return;
-    const items = Array.from(e.clipboardData?.items || []);
-    const files = items.filter(it => it.kind === 'file' && it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
-    if (!files.length) return;
-    e.preventDefault();
-    if (prodOpen) ops.handleProductFiles(files);
-    else if (catOpen) ops.handleCategoryFile(files[0]);
-  });
 
   document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('.stat-clickable[data-action], [data-action="bi-edit-profit"]')) {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     if (e.key !== 'Escape') return;
     const order = ['confirmModal', 'shipModal', 'couponModal', 'campaignModal', 'categoryModal', 'productModal'];
     for (const id of order) {
@@ -471,6 +385,10 @@ function bindEvents() {
       if (mq.addEventListener) mq.addEventListener('change', onChange);
     });
   }
+
+  bindProductsEvents();
+  bindOrdersEvents();
+  bindMarketingEvents();
 }
 
 async function init() {
