@@ -1,10 +1,12 @@
 # server/AGENTS.md — Go Backend & Embedded Web Admin Rules
 
 ## Clean Architecture & Layering Rules
-- **Canonical layout**: Put entrypoint wiring in `cmd/server/` & `internal/app/`, pure models/errors in `internal/domain/`, persistence ports & atomic JSON store in `internal/repository/`, business logic in `internal/service/`, and Gin middleware/handlers in `internal/transport/http/`. Keep `server/main.go` as a thin compatibility wrapper.
+- **Canonical layout**: Put entrypoint wiring in `cmd/server/` & `internal/app/` (and migration CLI in `cmd/migrate/`), pure models/errors in `internal/domain/`, persistence ports & dual backends (`postgres/` and `jsonstore/`) in `internal/repository/`, business logic in `internal/service/`, and Gin middleware/handlers in `internal/transport/http/`. Keep `server/main.go` as a thin compatibility wrapper.
 - **No framework leakage**: Never import `github.com/gin-gonic/gin` inside `internal/domain/` or `internal/service/`.
-- **Atomic writes**: Every state mutation MUST run inside `store.Run(true, func(d *repository.StoreData) (any, error))`, which deep-copies `StoreData`, mutates the copy, writes via temp file + `fsync` + atomic `os.Rename`, and swaps in-memory state only on success.
-- **Nil-map safety**: Any map field added to `repository.StoreData` (including `MonthlyNetProfit`, `Users`, `Sessions`, `Orders`, `Stock`, `MerchantSessions`, `Credentials`, `PhoneUsers`) MUST omit `omitempty` and be initialized in `repository.EnsureMaps`.
+- **Persistence & atomic writes**: Every state mutation MUST run inside `store.Run(true, func(d *repository.StoreData) (any, error))`. Both storage backends preserve atomic copy-on-write semantics and immutable-snapshot concurrent reads:
+  - **`JSONStore`** (`internal/repository/jsonstore/`): default fallback when `MALL_DATABASE_URL` is unset; serves concurrent reads from immutable snapshots and persists writes via group-commit temp file + `fsync` + atomic `os.Rename`, swapping in-memory state only on success.
+  - **`PGStore`** (`internal/repository/postgres/`): enabled when `MALL_DATABASE_URL` (or `DATABASE_URL`) is set; runs embedded SQL migrations (`internal/repository/postgres/migrations/`), serves concurrent reads from immutable snapshots, and executes leader-follower group-commit differential `pgx.Batch` writes inside a transaction serialized on `store_meta FOR UPDATE` (with multi-instance revision sync).
+- **Schema & clone/diff synchronization**: Whenever adding or modifying fields on `repository.StoreData`, keep `repository.EnsureMaps` (omit `omitempty` on map fields so nil maps are never serialized unexpectedly), `internal/repository/clone.go`, `internal/repository/diff.go`, and `internal/repository/postgres/migrations/` synchronized in the same change.
 - **Dynamic catalog**: Never re-introduce hardcoded read-only product slices for runtime lookups; always query `d.Products`, `d.Categories`, `d.Campaigns`, `d.Rewards`, `d.Reviews`, and `d.Store`.
 
 ## Authentication, Reviews & Security

@@ -9,13 +9,15 @@ Custom WeChat Mini Program + Go/Gin Clean Architecture API + embedded modular We
 
 ## Project Directory Layout (Mainstream Clean Architecture)
 ```text
-├── cmd/server/                # Canonical Go entrypoint
+├── cmd/
+│   ├── server/                # Canonical Go entrypoint
+│   └── migrate/               # Offline JSON -> PostgreSQL migration CLI
 ├── internal/
 │   ├── app/                   # Composition root & dependency injection
 │   ├── config/                # Typed environment config loader
 │   ├── domain/                # Pure entities, DTOs, validation & AppError (zero framework deps)
 │   ├── pkg/security/          # PBKDF2-HMAC-SHA256 & sliding-window rate limiter
-│   ├── repository/            # Persistence port (Store interface) + jsonstore atomic impl
+│   ├── repository/            # Persistence port (Store interface), clone/diff + postgres/ (pgx/v5) & jsonstore/ impls
 │   ├── service/               # Application services & design patterns (Strategy, State, Policy)
 │   └── transport/http/        # Gin router, middleware chain, handlers
 ├── web/admin/                 # Embedded modular Web Admin (9 domain views + uploader/charts, zero CDN, //go:embed)
@@ -43,7 +45,7 @@ Custom WeChat Mini Program + Go/Gin Clean Architecture API + embedded modular We
   `./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集' -FullCommerce` (add `-Demo` only while WeChat Pay V3 is not yet wired).
 
 ## Architecture Invariants
-1. **Clean layering & single-binary deployability**: Keep `internal/domain` framework-free, route HTTP concerns through `internal/transport/http` (Gin) and business rules through `internal/service`, keep `CGO_ENABLED=0` static Linux builds working, keep `miniprogram/` native WeChat Mini Program (no npm runtime build), and keep `web/admin/` zero-CDN modular ES Modules embedded via `//go:embed`.
+1. **Clean layering & single-binary deployability**: Keep `internal/domain` framework-free, route HTTP concerns through `internal/transport/http` (Gin) and business rules through `internal/service`, support dual storage backends under `internal/repository/` (pure-Go `pgx/v5` PostgreSQL 16 when `MALL_DATABASE_URL`/`DATABASE_URL` is set, falling back to `JSONStore` when unset) while keeping `CGO_ENABLED=0` static Linux builds working, keep `miniprogram/` native WeChat Mini Program (no npm runtime build), and keep `web/admin/` zero-CDN modular ES Modules embedded via `//go:embed`.
 2. **Dual-track authentication**:
    - Customers use `Sessions` (WeChat `wx.login()` openid exchange via `POST /api/session` + phone/password via `/api/auth/*`).
    - Merchants use isolated `MerchantSessions` (`POST /api/admin/auth/login`, PBKDF2-HMAC-SHA256 100k iterations, rate-limited). Customer tokens must NEVER pass `/api/admin/*`.
@@ -53,7 +55,7 @@ Custom WeChat Mini Program + Go/Gin Clean Architecture API + embedded modular We
 
 ## Git & Security Rules
 - Branch: `main`, Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `docs: ...`).
-- **NEVER** commit secrets (`WECHAT_APP_SECRET`, `MALL_ADMIN_KEY`, passwords), `data/`, `bin/`, or `project.private.config.json`.
+- **NEVER** commit secrets (`WECHAT_APP_SECRET`, `MALL_ADMIN_KEY`, `MALL_DATABASE_URL`, `DATABASE_URL`, passwords), `data/`, `bin/`, or `project.private.config.json`.
 - Always visually verify UI changes (WeChat DevTools simulator or browser) before shipping.
 
 ## Scoped Rules (Read When Editing Subdirectories)
