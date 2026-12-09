@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"fruitmall/internal/config"
@@ -65,49 +64,11 @@ func OpenWithOptions(path string, opts OpenOptions) (*JSONStore, error) {
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	}
-	repository.EnsureMaps(initial)
-	if len(initial.Merchants) == 0 {
-		bossUser := strings.ToLower(strings.TrimSpace(opts.BossUser))
-		bossPass := strings.TrimSpace(opts.BossPass)
-		if bossPass == "" && opts.Demo {
-			bossPass = "Fruit2026!"
-		}
-		if bossPass != "" {
-			if bossUser == "" {
-				bossUser = "boss"
-			}
-			initial.Merchants = append(initial.Merchants, NewBossMerchant(bossUser, bossPass))
-		}
-	}
-	if len(initial.Categories) == 0 {
-		initial.Categories = DefaultCategories()
-	}
-	if len(initial.Products) == 0 {
-		initial.Products = DefaultCatalog()
-	}
-	if len(initial.Campaigns) == 0 {
-		initial.Campaigns = DefaultCampaigns()
-	}
-	if len(initial.Rewards) == 0 {
-		initial.Rewards = DefaultRewards()
-	}
-	if initial.Store.Name == "" {
-		initial.Store = DefaultStoreProfile()
-	} else {
-		initial.Store.Customized = true
-	}
-	for i := range initial.Products {
-		initial.Products[i] = repository.NormalizeProduct(initial.Products[i])
-		for _, sku := range initial.Products[i].SKUs {
-			if _, exists := initial.Stock[sku.ID]; !exists {
-				stock := sku.Stock
-				if stock <= 0 && sku.Initial > 0 {
-					stock = sku.Initial
-				}
-				initial.Stock[sku.ID] = stock
-			}
-		}
-	}
+	repository.SeedDefaults(initial, repository.SeedOptions{
+		Demo:     opts.Demo,
+		BossUser: opts.BossUser,
+		BossPass: opts.BossPass,
+	})
 	return &JSONStore{
 		path: path,
 		data: initial,
