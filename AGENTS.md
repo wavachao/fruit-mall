@@ -18,17 +18,23 @@ Custom WeChat Mini Program + Go/Gin Clean Architecture API + embedded modular We
 │   ├── repository/            # Persistence port (Store interface) + jsonstore atomic impl
 │   ├── service/               # Application services & design patterns (Strategy, State, Policy)
 │   └── transport/http/        # Gin router, middleware chain, handlers
-├── web/admin/                 # Embedded modular Web Admin (zero CDN, ES Modules, //go:embed)
+├── web/admin/                 # Embedded modular Web Admin (9 domain views + uploader/charts, zero CDN, //go:embed)
 ├── server/                    # Thin compatibility entrypoint + HTTP integration test suite
-├── miniprogram/               # Native WeChat Mini Program (services/, components/, pages/)
+├── miniprogram/               # Native WeChat Mini Program (5 main pages + 3 subPackages + services/ + components/)
+│   ├── pages/                 # Main package: home, catalog, product, cart, reviews
+│   ├── pkg-trade/             # SubPackage: checkout, orders, order-detail, addresses, address-edit
+│   ├── pkg-member/            # SubPackage: marketing, benefits, account
+│   ├── pkg-merchant/          # SubPackage: workbench, analytics (isolated from customers)
+│   ├── services/              # Domain API layer: http, auth, catalog, trade, review, admin
+│   └── components/            # Reusable components: product-grid, rating-stars, review-card
 └── deploy/                    # Systemd, env template & WeChat packaging scripts
 ```
 
 ## Commands (Run Before Commit / Deploy)
 - Go tests (race-checked): `go test -race -v ./...`
 - Go static check: `go vet ./...`
-- Mini Program & Web Admin JS syntax check:
-  `node --check miniprogram/lib/mall.js miniprogram/services/http.js miniprogram/services/review.js miniprogram/services/admin.js miniprogram/components/product-grid/index.js miniprogram/components/rating-stars/index.js miniprogram/components/review-card/index.js miniprogram/pages/home/index.js miniprogram/pages/view/index.js miniprogram/pages/reviews/index.js miniprogram/pages/merchant-analytics/index.js web/admin/js/main.js web/admin/js/api.js web/admin/js/store.js web/admin/js/utils.js web/admin/js/components/charts.js web/admin/js/views/overview.js web/admin/js/views/replenishment.js web/admin/js/views/reviews.js web/admin/js/views/operations.js`
+- Mini Program & Web Admin JS syntax check (all 43 JS modules):
+  `Get-ChildItem -Recurse miniprogram, web/admin/js -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw $_.FullName } }`
 - Local full-commerce dev server + Web Admin (`http://127.0.0.1:8787/admin/`):
   `$env:MALL_DEMO='1'; go run ./cmd/server` (or `go run ./server`)
 - Cross-compile Linux binary (static, zero CGO):
