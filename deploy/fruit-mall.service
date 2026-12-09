@@ -1,6 +1,6 @@
 [Unit]
 Description=Fruit Mall Go API
-After=network-online.target docker.service
+After=network-online.target docker.service postgresql.service
 Wants=network-online.target
 
 [Service]
