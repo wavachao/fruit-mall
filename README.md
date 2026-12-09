@@ -86,7 +86,7 @@ flowchart LR
   subgraph Server["Go + Gin Clean Architecture 单二进制服务"]
     HTTP["Transport Layer<br/>Gin Router + 中间件链 + Handlers"]
     SVC["Service Layer<br/>Auth / Catalog / Order(Strategy) / Analytics / Review / Admin"]
-    REPO["Repository Port<br/>Store 接口 → Atomic JSON Store"]
+    REPO["Repository Port (Store 接口)<br/>PostgreSQL 16 (pgx/v5) / Atomic JSON Store"]
   end
 
   MP -->|HTTPS JSON / Bearer Token| HTTP
@@ -94,17 +94,26 @@ flowchart LR
   HTTP --> SVC --> REPO
 ```
 
+### 双存储后端设计（`internal/repository/`）
+
+业务层仅依赖 `repository.Store` 接口，运行时按环境变量自动选择存储后端，同时保持 `CGO_ENABLED=0` 单二进制静态编译：
+
+- **PostgreSQL 16（`internal/repository/postgres/`）**：设置 `MALL_DATABASE_URL`（或 `DATABASE_URL`）后自动启用。基于纯 Go `pgx/v5` 驱动（零 CGO），包含 16 张规范化表 + JSONB 扩展字段、内嵌 `001_init.sql` 自动建表迁移、不可变快照并发无锁读、Leader-Follower 组提交差异化 `pgx.Batch` 写入，以及基于 `store_meta FOR UPDATE` 的多实例修订号同步。
+- **Atomic JSON Store（`internal/repository/jsonstore/`）**：未配置 `MALL_DATABASE_URL` 时的默认回退后端。基于 `RWMutex` 不可变快照读与组提交原子写入（`tmp + fsync + rename`），适合零外部依赖的本地开发、单机轻量部署与单元测试。
+
 ### 目录结构
 
 ```text
 Fruit_Mall/
-├── cmd/server/                   # 规范 Go 主入口（CGO_ENABLED=0 静态编译）
+├── cmd/
+│   ├── server/                   # 规范 Go 主入口（CGO_ENABLED=0 静态编译）
+│   └── migrate/                  # store.json → PostgreSQL 离线数据迁移 CLI
 ├── internal/
 │   ├── app/                      # Composition Root（依赖注入装配与服务启动）
 │   ├── config/                   # 环境变量强类型配置加载
 │   ├── domain/                   # 纯领域模型、DTO、校验规则与 AppError（零框架依赖）
 │   ├── pkg/security/             # PBKDF2-HMAC-SHA256 哈希与滑动窗口限流器
-│   ├── repository/               # Store 持久化接口 + jsonstore 原子写入实现（tmp+fsync+rename）
+│   ├── repository/               # Store 接口、clone/diff 引擎 + postgres/（pgx/v5）与 jsonstore/ 双实现
 │   ├── service/                  # 领域业务服务（Auth / Catalog / Customer / Order / Admin / Analytics / Review / Media）
 │   └── transport/http/           # Gin 路由组、认证/限流中间件链与 HTTP Handlers
 ├── web/admin/                    # 零 CDN 模块化嵌入式 Web 商家后台（//go:embed）
@@ -125,7 +134,7 @@ Fruit_Mall/
 │   ├── pkg-trade/                # 交易分包：checkout / orders / order-detail / addresses / address-edit
 │   ├── pkg-member/               # 会员营销分包：marketing / benefits / account
 │   └── pkg-merchant/             # 商家隔离分包：workbench / analytics
-├── deploy/                       # systemd 单元、环境模板与微信打包脚本
+├── deploy/                       # systemd 单元、PostgreSQL Compose、环境模板与微信打包脚本
 └── docs/screenshots/             # 项目预览截图
 ```
 
@@ -158,6 +167,36 @@ go run ./cmd/server
 1. 在微信开发者工具选择 **导入项目**，目录指向本项目根目录（配置你的 AppID 或测试号，选择「不使用云服务」）。
 2. 在右上角 **详情 → 本地设置** 中勾选「不校验合法域名」（仅本地开发阶段）。
 3. 即可预览完整购物、晒图评价流程，并在绑定商家账号后体验独立商家分包工作台与移动端经营统计报表。
+
+### 3. PostgreSQL 快速启动与数据迁移
+
+未设置 `MALL_DATABASE_URL` 时后端默认使用本地 `data/store.json`（零依赖）；如需启用 PostgreSQL 16：
+
+```powershell
+# 1) 启动本地 PostgreSQL 16（仅监听 127.0.0.1:5432，生产部署请务必覆盖 POSTGRES_PASSWORD）
+docker compose -f deploy/docker-compose.postgres.yml up -d
+
+# 2) 连接 PostgreSQL 启动服务（启动时自动执行内嵌 001_init.sql 迁移）
+$env:MALL_DATABASE_URL = 'postgres://fruitmall:fruitmall_dev_only@127.0.0.1:5432/fruit_mall?sslmode=disable'
+go run ./cmd/server
+
+# 3) 将既有 data/store.json 迁移导入至 PostgreSQL
+go run ./cmd/migrate -from data/store.json -dsn "postgres://fruitmall:fruitmall_dev_only@127.0.0.1:5432/fruit_mall?sslmode=disable"
+```
+
+迁移 CLI（`cmd/migrate`）支持以下常用参数：
+- `-dry-run`：仅校验源 `store.json` 并统计待导入记录数，不写入数据库。
+- `-schema-only`：仅执行内嵌 SQL 建表/迁移，不导入 JSON 数据。
+- `-force`：允许覆盖目标库中已存在的数据（默认拒绝向非空库写入以防误覆盖）。
+
+PostgreSQL 相关环境变量：
+
+| 变量 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `MALL_DATABASE_URL`（回退 `DATABASE_URL`） | 空（使用 JSON Store） | PostgreSQL 连接串；设置后自动切换至 `PGStore`（切勿提交至 Git） |
+| `MALL_UPLOADS_DIR` | `<dir(MALL_DATA)>/uploads` | 上传图片存储目录覆盖项（启用 PostgreSQL 时建议显式指定） |
+| `MALL_DB_MAX_CONNS` | `20`（范围 `1..200`） | `pgxpool` 最大连接数 |
+| `MALL_DB_MIN_CONNS` | `2`（范围 `0..max`） | `pgxpool` 最小空闲连接数 |
 
 ---
 
@@ -193,7 +232,10 @@ go run ./cmd/server
 | 变量 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `MALL_LISTEN` | `127.0.0.1:8787` | HTTP 监听地址 |
-| `MALL_DATA` | `data/store.json` | 持久化数据文件路径（上传图片存于同级 `uploads/`） |
+| `MALL_DATA` | `data/store.json` | JSON Store 持久化数据文件路径（未设置 `MALL_DATABASE_URL` 时生效；默认上传目录为其同级 `uploads/`） |
+| `MALL_DATABASE_URL` | 空（回退 `DATABASE_URL`） | PostgreSQL 连接串；设置后自动启用 PostgreSQL 16 存储后端 |
+| `MALL_UPLOADS_DIR` | `<dir(MALL_DATA)>/uploads` | 上传图片存储目录路径覆盖项 |
+| `MALL_DB_MAX_CONNS` / `MALL_DB_MIN_CONNS` | `20` / `2` | PostgreSQL 连接池最大/最小连接数 |
 | `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | 仅演示模式默认 `boss` / `Fruit2026!` | 首次启动初始化的店主账号与密码（严格模式 `MALL_DEMO=0` 不会生成默认密码，需显式配置或用 `MALL_ADMIN_KEY` 初始化） |
 | `MALL_ADMIN_KEY` | 演示模式 `admin123` | 运维应急密钥（生产环境建议设置强随机密钥） |
 | `MALL_DEMO` | `0` | 设为 `1` 开启演示登录与模拟支付（接入微信支付 V3 后关闭） |
@@ -255,5 +297,5 @@ Get-ChildItem -Recurse miniprogram, web/admin/js -Filter *.js | ForEach-Object {
 ## 🗺️ 后续扩展建议
 
 - **微信支付 V3 接入**：在 `internal/service/order_service.go` 对接微信支付 JSAPI 统一下单与异步验签通知回调。
-- **关系型数据库扩展**：依托 `internal/repository/store.go` 的 `Store` 接口，业务规模扩大时可在 `internal/repository/` 下新增 SQLite / PostgreSQL 实现，无需改动业务层。
+- **对象存储与 CDN 加速**：将商品与评价上传图片（`MALL_UPLOADS_DIR`）进一步对接对象存储（COS / OSS）与 CDN 加速分发。
 - **快递轨迹查询**：接入顺丰/快递鸟接口，在 `pkg-trade/pages/order-detail/` 展示实时物流轨迹节点。
