@@ -73,9 +73,8 @@ func (h *AuthHandler) BindPhone(c *gin.Context) {
 		Respond(c, nil, err)
 		return
 	}
-	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, d *repository.StoreData) (any, error) {
-		return h.auth.BindCustomerPhone(u, d, req.Phone, req.Password)
-	})
+	res, err := h.auth.BindCustomerPhoneTx(middleware.Bearer(c.Request), req.Phone, req.Password)
+	Respond(c, res, err)
 }
 
 func (h *AuthHandler) MerchantSSO(c *gin.Context) {

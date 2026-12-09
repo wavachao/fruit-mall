@@ -7,7 +7,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -19,32 +18,33 @@ const (
 
 // PBKDF2SHA256 implements RFC 2898 PBKDF2-HMAC-SHA256.
 func PBKDF2SHA256(password, salt []byte, iter, keyLen int) []byte {
-	prf := func(key, msg []byte) []byte {
-		mac := hmac.New(sha256.New, key)
-		mac.Write(msg)
-		return mac.Sum(nil)
-	}
-	hashLen := sha256.Size
+	prf := hmac.New(sha256.New, password)
+	hashLen := prf.Size()
 	numBlocks := (keyLen + hashLen - 1) / hashLen
+
+	var buf [4]byte
 	dk := make([]byte, 0, numBlocks*hashLen)
-	var blockBuf [4]byte
+	u := make([]byte, hashLen)
 	for block := 1; block <= numBlocks; block++ {
-		blockBuf[0] = byte(block >> 24)
-		blockBuf[1] = byte(block >> 16)
-		blockBuf[2] = byte(block >> 8)
-		blockBuf[3] = byte(block)
-		msg := make([]byte, len(salt)+4)
-		copy(msg, salt)
-		copy(msg[len(salt):], blockBuf[:])
-		u := prf(password, msg)
-		t := slices.Clone(u)
+		prf.Reset()
+		prf.Write(salt)
+		buf[0] = byte(block >> 24)
+		buf[1] = byte(block >> 16)
+		buf[2] = byte(block >> 8)
+		buf[3] = byte(block)
+		prf.Write(buf[:4])
+		dk = prf.Sum(dk)
+		t := dk[len(dk)-hashLen:]
+		copy(u, t)
+
 		for i := 1; i < iter; i++ {
-			u = prf(password, u)
+			prf.Reset()
+			prf.Write(u)
+			u = prf.Sum(u[:0])
 			for j := range t {
 				t[j] ^= u[j]
 			}
 		}
-		dk = append(dk, t...)
 	}
 	return dk[:keyLen]
 }

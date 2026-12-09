@@ -110,15 +110,31 @@ func (s *CatalogService) GetProduct(id string) (domain.Product, error) {
 		if !ok || !p.OnSale {
 			return nil, domain.ErrNotFound("商品不存在")
 		}
-		sales := d.ProductSales()
-		reviewStats := d.ProductReviewStats()
 		p = repository.WithStock(p, d.Stock)
-		for _, sk := range p.SKUs {
-			p.Sold += sales[sk.ID]
+		for _, o := range d.Orders {
+			if o == nil || !domain.IsPaidRevenueStatus(o.Status) {
+				continue
+			}
+			for _, line := range o.Items {
+				for _, sk := range p.SKUs {
+					if line.SKU == sk.ID {
+						p.Sold += line.Qty
+						break
+					}
+				}
+			}
 		}
-		if rs, ok := reviewStats[p.ID]; ok && rs.Count > 0 {
-			p.ReviewCount = rs.Count
-			p.RatingAvg = math.Round((float64(rs.Sum)/float64(rs.Count))*10) / 10
+		var reviewSum, reviewCount int
+		for _, r := range d.Reviews {
+			if r.Status == domain.ReviewStatusHidden || r.ProductID != p.ID {
+				continue
+			}
+			reviewSum += r.Rating
+			reviewCount++
+		}
+		if reviewCount > 0 {
+			p.ReviewCount = reviewCount
+			p.RatingAvg = math.Round((float64(reviewSum)/float64(reviewCount))*10) / 10
 		}
 		return sanitizePublicProduct(p), nil
 	})

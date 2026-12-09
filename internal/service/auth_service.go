@@ -267,6 +267,7 @@ func (s *AuthService) CustomerRegister(limKey, phone, password, name string) (ma
 	} else if !domain.Bounded(name, 1, 24) {
 		return nil, domain.ErrInvalid("昵称应为 1–24 个字")
 	}
+	pwHash := security.HashPassword(password)
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		now := time.Now()
 		pruneExpiredCustomerSessions(d, now)
@@ -278,7 +279,7 @@ func (s *AuthService) CustomerRegister(limKey, phone, password, name string) (ma
 		u := &domain.User{ID: uid, Name: name, Phone: phone, AuthType: "phone"}
 		d.Users[uid] = u
 		d.PhoneUsers[phone] = uid
-		d.Credentials[uid] = security.HashPassword(password)
+		d.Credentials[uid] = pwHash
 		token := domain.RandomID()
 		d.Sessions[token] = domain.Session{UserID: uid, Expires: now.Add(CustomerSessionTTL)}
 		return map[string]any{"token": token, "user": BuildUserView(u, d)}, nil
@@ -301,11 +302,27 @@ func (s *AuthService) CustomerLogin(limKey, phone, password string) (map[string]
 		s.limiter.RecordFailure(limKey)
 		return nil, domain.ErrInvalid("请输入正确的手机号和密码")
 	}
+	var uid, credHash string
+	_, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
+		u, ok := d.PhoneUsers[phone]
+		if !ok || d.Users[u] == nil {
+			return nil, nil
+		}
+		uid = u
+		credHash = d.Credentials[u]
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if uid == "" || credHash == "" || !security.VerifyPassword(password, credHash) {
+		s.limiter.RecordFailure(limKey)
+		return nil, domain.ErrUnauthorized("手机号或密码错误")
+	}
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		now := time.Now()
 		pruneExpiredCustomerSessions(d, now)
-		uid, ok := d.PhoneUsers[phone]
-		if !ok || d.Users[uid] == nil || !security.VerifyPassword(password, d.Credentials[uid]) {
+		if d.PhoneUsers[phone] != uid || d.Users[uid] == nil || d.Credentials[uid] != credHash {
 			return nil, domain.ErrUnauthorized("手机号或密码错误")
 		}
 		token := domain.RandomID()
@@ -331,11 +348,40 @@ func (s *AuthService) CustomerLogout(token string) (map[string]bool, error) {
 	return map[string]bool{"ok": true}, err
 }
 
+func (s *AuthService) BindCustomerPhoneTx(token, phone, password string) (domain.UserProfileView, error) {
+	if s.catalogOnly {
+		return domain.UserProfileView{}, domain.ErrForbidden("当前仅开放商品展示和咨询")
+	}
+	if _, ok := s.ResolveCustomer(token); !ok {
+		return domain.UserProfileView{}, domain.ErrUnauthorized("请重新登录")
+	}
+	domain.Trim(&phone, &password)
+	if !domain.MobileRegex.MatchString(phone) || !domain.Bounded(password, 6, 64) {
+		return domain.UserProfileView{}, domain.ErrInvalid("请填写有效的 11 位手机号和 6–64 位密码")
+	}
+	pwHash := security.HashPassword(password)
+	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
+		sess, ok := d.Sessions[token]
+		if !ok || time.Now().After(sess.Expires) || d.Users[sess.UserID] == nil {
+			return nil, domain.ErrUnauthorized("请重新登录")
+		}
+		return s.BindCustomerPhoneWithHash(d.Users[sess.UserID], d, phone, pwHash)
+	})
+	if err != nil {
+		return domain.UserProfileView{}, err
+	}
+	return res.(domain.UserProfileView), nil
+}
+
 func (s *AuthService) BindCustomerPhone(u *domain.User, d *repository.StoreData, phone, password string) (domain.UserProfileView, error) {
 	domain.Trim(&phone, &password)
 	if !domain.MobileRegex.MatchString(phone) || !domain.Bounded(password, 6, 64) {
 		return domain.UserProfileView{}, domain.ErrInvalid("请填写有效的 11 位手机号和 6–64 位密码")
 	}
+	return s.BindCustomerPhoneWithHash(u, d, phone, security.HashPassword(password))
+}
+
+func (s *AuthService) BindCustomerPhoneWithHash(u *domain.User, d *repository.StoreData, phone, pwHash string) (domain.UserProfileView, error) {
 	if existingUID, exists := d.PhoneUsers[phone]; exists && existingUID != u.ID {
 		return domain.UserProfileView{}, domain.ErrConflict("该手机号已被其他账号绑定")
 	}
@@ -344,7 +390,7 @@ func (s *AuthService) BindCustomerPhone(u *domain.User, d *repository.StoreData,
 	}
 	u.Phone = phone
 	d.PhoneUsers[phone] = u.ID
-	d.Credentials[u.ID] = security.HashPassword(password)
+	d.Credentials[u.ID] = pwHash
 	return BuildUserView(u, d), nil
 }
 
@@ -404,11 +450,29 @@ func (s *AuthService) MerchantAuthLogin(limKey, username, password, key string) 
 		s.limiter.RecordFailure(limKey)
 		return nil, domain.ErrInvalid("请输入正确的商家账号和密码")
 	}
+	var merchantID, pwHash string
+	var active bool
+	_, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
+		idx := slices.IndexFunc(d.Merchants, func(m domain.MerchantAccount) bool { return m.Username == uname })
+		if idx >= 0 {
+			merchantID = d.Merchants[idx].ID
+			pwHash = d.Merchants[idx].PasswordHash
+			active = d.Merchants[idx].Active
+		}
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if merchantID == "" || !active || !security.VerifyPassword(password, pwHash) {
+		s.limiter.RecordFailure(limKey)
+		return nil, domain.ErrUnauthorized("商家账号或密码错误")
+	}
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		now := time.Now()
 		pruneExpiredMerchantSessions(d, now)
-		idx := slices.IndexFunc(d.Merchants, func(m domain.MerchantAccount) bool { return m.Username == uname })
-		if idx < 0 || !d.Merchants[idx].Active || !security.VerifyPassword(password, d.Merchants[idx].PasswordHash) {
+		idx := slices.IndexFunc(d.Merchants, func(m domain.MerchantAccount) bool { return m.ID == merchantID })
+		if idx < 0 || !d.Merchants[idx].Active || d.Merchants[idx].PasswordHash != pwHash {
 			return nil, domain.ErrUnauthorized("商家账号或密码错误")
 		}
 		token := domain.RandomID()
@@ -450,15 +514,37 @@ func (s *AuthService) MerchantChangePassword(m *domain.MerchantAccount, limKey, 
 	if !domain.Bounded(newPwd, 6, 64) {
 		return nil, domain.ErrInvalid("新密码长度需为 6–64 位")
 	}
+	var curHash string
+	var found bool
+	_, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
+		idx := slices.IndexFunc(d.Merchants, func(acc domain.MerchantAccount) bool { return acc.ID == m.ID })
+		if idx >= 0 {
+			found = true
+			curHash = d.Merchants[idx].PasswordHash
+		}
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		s.limiter.RecordFailure(limKey)
+		return nil, domain.ErrNotFound("账号不存在")
+	}
+	if !security.VerifyPassword(oldPwd, curHash) {
+		s.limiter.RecordFailure(limKey)
+		return nil, domain.ErrForbidden("当前密码不正确")
+	}
+	newHash := security.HashPassword(newPwd)
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		idx := slices.IndexFunc(d.Merchants, func(acc domain.MerchantAccount) bool { return acc.ID == m.ID })
 		if idx < 0 {
 			return nil, domain.ErrNotFound("账号不存在")
 		}
-		if !security.VerifyPassword(oldPwd, d.Merchants[idx].PasswordHash) {
+		if d.Merchants[idx].PasswordHash != curHash {
 			return nil, domain.ErrForbidden("当前密码不正确")
 		}
-		d.Merchants[idx].PasswordHash = security.HashPassword(newPwd)
+		d.Merchants[idx].PasswordHash = newHash
 		for k, sess := range d.MerchantSessions {
 			if sess.MerchantID == m.ID {
 				delete(d.MerchantSessions, k)
@@ -546,6 +632,7 @@ func (s *AuthService) CreateStaff(username, name, password, role string) (domain
 	if role != "owner" && role != "staff" {
 		role = "staff"
 	}
+	pwHash := security.HashPassword(password)
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		if slices.ContainsFunc(d.Merchants, func(acc domain.MerchantAccount) bool { return acc.Username == username }) {
 			return nil, domain.ErrConflict("该商家账号已存在")
@@ -555,7 +642,7 @@ func (s *AuthService) CreateStaff(username, name, password, role string) (domain
 			Username:     username,
 			Name:         name,
 			Role:         role,
-			PasswordHash: security.HashPassword(password),
+			PasswordHash: pwHash,
 			Active:       true,
 			CreatedAt:    time.Now(),
 		}
