@@ -9,6 +9,7 @@ import (
 	"fruitmall/internal/pkg/security"
 	"fruitmall/internal/repository"
 	"fruitmall/internal/service"
+	"fruitmall/internal/transport/http/middleware"
 )
 
 type CustomerHandler struct {
@@ -148,11 +149,23 @@ func (h *CustomerHandler) SaveInquiry(c *gin.Context) {
 
 // CustomerUploadImage allows authenticated customers to upload review photos safely.
 func (h *CustomerHandler) CustomerUploadImage(c *gin.Context) {
-	if !h.limiter.Allow(security.ClientKey(c.Request, "cust-upload"), 30, 15*time.Minute) {
+	if h.catalogOnly {
+		Respond(c, nil, domain.ErrForbidden("当前仅开放商品展示和咨询"))
+		return
+	}
+	uid := c.GetString(middleware.ContextCustomerID)
+	if uid == "" {
+		Respond(c, nil, domain.ErrUnauthorized("请重新登录"))
+		return
+	}
+	if !h.limiter.Allow("cust-upload:user:"+uid, 30, 15*time.Minute) {
 		Respond(c, nil, domain.ErrRateLimit("图片上传过于频繁，请稍后再试"))
 		return
 	}
-	RunCustomerTx(c, h.store, h.catalogOnly, false, func(_ *domain.User, _ *repository.StoreData) (any, error) {
-		return DecodeUpload(c, h.media)
-	})
+	if !h.limiter.Allow(security.ClientKey(c.Request, "cust-upload-ip"), 300, 15*time.Minute) {
+		Respond(c, nil, domain.ErrRateLimit("图片上传过于频繁，请稍后再试"))
+		return
+	}
+	res, err := DecodeUpload(c, h.media)
+	Respond(c, res, err)
 }
