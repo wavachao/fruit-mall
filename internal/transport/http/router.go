@@ -24,6 +24,7 @@ type RouterDeps struct {
 	Reviews     *service.ReviewService
 	Demo        bool
 	CatalogOnly bool
+	Storage     string
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -58,12 +59,17 @@ func NewRouter(deps RouterDeps) http.Handler {
 	api.Use(middleware.APIDefaultHeaders())
 	{
 		// Health & Public Storefront
+		storage := deps.Storage
+		if storage == "" {
+			storage = "json"
+		}
 		api.GET("/health", func(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{
 				"ok":          true,
 				"demo":        deps.Demo,
 				"catalogOnly": deps.CatalogOnly,
 				"wechatLogin": deps.Auth.WeChatConfigured(),
+				"storage":     storage,
 			})
 		})
 		api.POST("/session", authH.SignInWeChat)
