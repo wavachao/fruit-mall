@@ -84,8 +84,8 @@ func DefaultCatalog() []domain.Product {
 func DefaultCampaigns() []domain.Campaign {
 	ends := time.Now().In(domain.CSTZone).Add(72 * time.Hour).Format("2006-01-02 15:04")
 	return []domain.Campaign{
-		{ID: "flash-strawberry", Kind: "flash", ProductID: "strawberry", SKUID: "strawberry-1", Title: "丹东红颜草莓 500g 限时秒杀", Badge: "直降 ¥10", Price: 2990, OriginalPrice: 3990, Active: true, EndsAt: ends},
-		{ID: "flash-blueberry", Kind: "flash", ProductID: "blueberry", SKUID: "blueberry-1", Title: "云南大果蓝莓 2 盒装特惠", Badge: "限时 8 折", Price: 2890, OriginalPrice: 3590, Active: true, EndsAt: ends},
+		{ID: "flash-strawberry", Kind: "flash", ProductID: "strawberry", SKUID: "strawberry-1", Title: "丹东红颜草莓 500g 限时秒杀", Badge: "立省 ¥10", Price: 2990, OriginalPrice: 3990, Active: true, EndsAt: ends},
+		{ID: "flash-blueberry", Kind: "flash", ProductID: "blueberry", SKUID: "blueberry-1", Title: "云南大果蓝莓 2 盒装特惠", Badge: "立省 ¥7", Price: 2890, OriginalPrice: 3590, Active: true, EndsAt: ends},
 		{ID: "group-grape", Kind: "group", ProductID: "grape", SKUID: "grape-2", Title: "阳光玫瑰青提 1kg 2人拼团", Badge: "2人成团省¥10", Price: 4590, OriginalPrice: 5590, TargetSize: 2, Active: true, EndsAt: ends},
 		{ID: "group-gift", Kind: "group", ProductID: "gift", SKUID: "gift-1", Title: "四季鲜果礼盒 3人团购价", Badge: "3人团立减¥20", Price: 10900, OriginalPrice: 12900, TargetSize: 3, Active: true, EndsAt: ends},
 	}
@@ -111,7 +111,7 @@ func DefaultStoreProfile() domain.StoreProfile {
 		Address:     config.Env("MALL_CONTACT_ADDRESS", ""),
 		Latitude:    config.Env("MALL_CONTACT_LATITUDE", ""),
 		Longitude:   config.Env("MALL_CONTACT_LONGITUDE", ""),
-		Notice:      "承接单位团购、企业采购、批发合作 · 每日现摘直发 · 满 ¥99 包邮 · 坏果包赔",
+		Notice:      "承接单位团购、企业采购、批发合作 · 每日现摘直发 · 坏果包赔",
 		Hours:          "每日 08:30 – 21:30",
 		Description:    name + "深耕社区、链接产地，精选时令水果、南北干货、湖南特产与精品礼盒，支持在线下单、社区团购及企业定制采购。",
 		DeliveryConfig: domain.DefaultDeliveryConfig(),
@@ -168,7 +168,7 @@ func SeedDefaults(d *StoreData, opts SeedOptions) bool {
 	} else {
 		d.Store.Customized = true
 		normCfg := domain.NormalizeDeliveryConfig(d.Store.DeliveryConfig)
-		if !d.Store.DeliveryConfig.Configured {
+		if !d.Store.DeliveryConfig.Configured || d.Store.DeliveryConfig.PickupNote != normCfg.PickupNote {
 			d.Store.DeliveryConfig = normCfg
 			changed = true
 		}

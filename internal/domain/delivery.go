@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -103,7 +105,7 @@ func DefaultDeliveryConfig() DeliveryConfig {
 		LocalBaseDistanceKM:  3,
 		LocalExtraFeePerKM:   200, // 超 3km 每公里 +¥2
 		PickupEnabled:        true,
-		PickupNote:           "凭 6 位取货码或下单手机号到门店前台核销取货",
+		PickupNote:           "到店后请向店员出示订单中的 6 位自提核销码",
 		ExpressEnabled:       true,
 		ExpressBaseFee:       StandardFreight,
 		ExpressFreeThreshold: FreeShippingThreshold,
@@ -152,7 +154,7 @@ func NormalizeDeliveryConfig(cfg DeliveryConfig) DeliveryConfig {
 		cfg.ExpressFreeThreshold = 0
 	}
 	cfg.PickupNote = strings.TrimSpace(cfg.PickupNote)
-	if cfg.PickupNote == "" {
+	if cfg.PickupNote == "" || cfg.PickupNote == "凭 6 位取货码或下单手机号到门店前台核销取货" {
 		cfg.PickupNote = def.PickupNote
 	}
 	cleanSlots := make([]string, 0, len(cfg.TimeSlots))
@@ -167,6 +169,58 @@ func NormalizeDeliveryConfig(cfg DeliveryConfig) DeliveryConfig {
 	}
 	cfg.TimeSlots = cleanSlots
 	return cfg
+}
+
+var deliverySlotTimeRangeRegex = regexp.MustCompile(`(\d{1,2})[:：](\d{2})\s*[-–—~至]\s*(\d{1,2})[:：](\d{2})`)
+
+// IsDeliverySlotExpired reports whether a same-day delivery/pickup slot has already passed in CST.
+func IsDeliverySlotExpired(slot string, now time.Time) bool {
+	s := strings.TrimSpace(slot)
+	if s == "" {
+		return false
+	}
+	if (!strings.Contains(s, "今日") && !strings.Contains(s, "今天")) ||
+		strings.Contains(s, "明日") || strings.Contains(s, "明天") || strings.Contains(s, "尽快") {
+		return false
+	}
+	matches := deliverySlotTimeRangeRegex.FindStringSubmatch(s)
+	if len(matches) != 5 {
+		return false
+	}
+	startH, err1 := strconv.Atoi(matches[1])
+	startM, err2 := strconv.Atoi(matches[2])
+	endH, err3 := strconv.Atoi(matches[3])
+	endM, err4 := strconv.Atoi(matches[4])
+	if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
+		return false
+	}
+	if startH < 0 || startH > 24 || startM < 0 || startM > 59 || endH < 0 || endH > 24 || endM < 0 || endM > 59 {
+		return false
+	}
+	if (startH == 24 && startM > 0) || (endH == 24 && endM > 0) {
+		return false
+	}
+	endMin := endH*60 + endM
+	nowCST := now.In(CSTZone)
+	nowMin := nowCST.Hour()*60 + nowCST.Minute()
+	return nowMin >= endMin
+}
+
+// ValidateDeliverySlot verifies that a chosen delivery/pickup slot belongs to the store's
+// configured timeSlots and, if it is a same-day slot, has not expired in CST.
+func ValidateDeliverySlot(cfg DeliveryConfig, slot string, now time.Time) error {
+	s := strings.TrimSpace(slot)
+	if s == "" {
+		return nil
+	}
+	cfg = NormalizeDeliveryConfig(cfg)
+	if !slices.Contains(cfg.TimeSlots, s) {
+		return ErrInvalid("所选预约时段不在门店配置范围内，请重新选择")
+	}
+	if IsDeliverySlotExpired(s, now) {
+		return ErrConflict("所选预约时段已过，请重新选择可用时段")
+	}
+	return nil
 }
 
 type DeliveryEvent struct {

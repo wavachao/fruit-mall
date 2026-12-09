@@ -305,4 +305,4 @@ Get-ChildItem -Recurse miniprogram, web/admin/js -Filter *.js | ForEach-Object {
 
 - **微信支付 V3 接入**：在 `internal/service/order_service.go` 对接微信支付 JSAPI 统一下单与异步验签通知回调。
 - **对象存储与 CDN 加速**：将商品与评价上传图片（`MALL_UPLOADS_DIR`）进一步对接对象存储（COS / OSS）与 CDN 加速分发。
-- **快递轨迹查询**：接入顺丰/快递鸟接口，在 `pkg-trade/pages/order-detail/` 展示实时物流轨迹节点。
+- **快递轨迹多通道冗余**：当前已集成快递100 实时轨迹查询（配置 `KUAIDI100_KEY` / `KUAIDI100_CUSTOMER` 即生效），后续可扩展接入顺丰官方直连、快递鸟或菜鸟物流作为多通道兜底。

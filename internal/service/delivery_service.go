@@ -109,8 +109,44 @@ func (s *DeliveryService) ResolveDistance(ctx context.Context, st domain.StorePr
 	return deliveryclient.HaversineDistanceMeters(storeLat, storeLng, addrLat, addrLng), "haversine", addrLat, addrLng
 }
 
+func unavailableLocalHint(cfg domain.DeliveryConfig) string {
+	switch {
+	case cfg.ExpressEnabled && cfg.PickupEnabled:
+		return "请在下方改选全国快递或到店自提"
+	case cfg.ExpressEnabled:
+		return "请在下方改选全国快递"
+	case cfg.PickupEnabled:
+		return "请在下方改选到店自提"
+	default:
+		return "当前暂无其他可用配送方式"
+	}
+}
+
+func deliveryMethodName(method string) string {
+	switch method {
+	case domain.DeliveryLocal:
+		return "同城配送"
+	case domain.DeliveryPickup:
+		return "到店自提"
+	case domain.DeliveryExpress:
+		return "全国快递"
+	default:
+		return method
+	}
+}
+
+func hasShippingAddress(addr domain.Address) bool {
+	return strings.TrimSpace(addr.Name) != "" && strings.TrimSpace(addr.Detail) != ""
+}
+
 // CalculateFreight enforces store-authoritative delivery eligibility and calculates freight in fen.
 func CalculateFreight(cfg domain.DeliveryConfig, method string, subtotal int, distanceM int) (int, error) {
+	return CalculateFreightWithDistance(cfg, method, subtotal, distanceM, distanceM > 0)
+}
+
+// CalculateFreightWithDistance enforces store-authoritative delivery eligibility and calculates
+// freight in fen, distinguishing a known 0m distance from an uncomputable distance.
+func CalculateFreightWithDistance(cfg domain.DeliveryConfig, method string, subtotal int, distanceM int, distanceKnown bool) (int, error) {
 	cfg = domain.NormalizeDeliveryConfig(cfg)
 	switch method {
 	case domain.DeliveryPickup:
@@ -125,17 +161,20 @@ func CalculateFreight(cfg domain.DeliveryConfig, method string, subtotal int, di
 		if cfg.LocalMinOrder > 0 && subtotal < cfg.LocalMinOrder {
 			return 0, domain.ErrConflict(fmt.Sprintf("同城配送满 ¥%s 起送，当前还差 ¥%s", domain.FormatYuan(cfg.LocalMinOrder), domain.FormatYuan(cfg.LocalMinOrder-subtotal)))
 		}
-		if cfg.LocalMaxRadiusKM > 0 && distanceM > 0 {
+		if cfg.LocalMaxRadiusKM > 0 {
+			if !distanceKnown || distanceM < 0 {
+				return 0, domain.ErrConflict(fmt.Sprintf("暂无法解析该地址距门店的距离（无法核验同城 %.1f km 配送范围），请检查收货地址详情；%s", cfg.LocalMaxRadiusKM, unavailableLocalHint(cfg)))
+			}
 			maxM := int(math.Round(cfg.LocalMaxRadiusKM * 1000))
 			if distanceM > maxM {
-				return 0, domain.ErrConflict(fmt.Sprintf("收货地址距门店 %.1f km，已超出同城 %.1f km 配送范围，请选择快递发货或到店自提", float64(distanceM)/1000.0, cfg.LocalMaxRadiusKM))
+				return 0, domain.ErrConflict(fmt.Sprintf("此地址距门店 %.1f km，已超出同城 %.1f km 配送范围，%s", float64(distanceM)/1000.0, cfg.LocalMaxRadiusKM, unavailableLocalHint(cfg)))
 			}
 		}
 		if cfg.LocalFreeThreshold > 0 && subtotal >= cfg.LocalFreeThreshold {
 			return 0, nil
 		}
 		fee := cfg.LocalBaseFee
-		if distanceM > 0 && cfg.LocalExtraFeePerKM > 0 {
+		if distanceKnown && distanceM > 0 && cfg.LocalExtraFeePerKM > 0 {
 			baseM := cfg.LocalBaseDistanceKM * 1000.0
 			if float64(distanceM) > baseM {
 				extraKM := int(math.Ceil((float64(distanceM) - baseM) / 1000.0))
@@ -307,15 +346,25 @@ func (s *DeliveryService) ShipOrder(ctx context.Context, orderID string, req dom
 		return nil, domain.ErrConflict("只有待发货状态的订单可以发货")
 	}
 
-	method := strings.TrimSpace(req.Method)
-	if method == "" && snap.order.Delivery != nil && snap.order.Delivery.Method != "" {
-		method = snap.order.Delivery.Method
+	origMethod := domain.DeliveryExpress
+	if snap.order.Delivery != nil && strings.TrimSpace(snap.order.Delivery.Method) != "" {
+		origMethod = strings.TrimSpace(snap.order.Delivery.Method)
 	}
-	if method == "" {
-		method = domain.DeliveryExpress
+	reqMethod := strings.TrimSpace(req.Method)
+	if reqMethod != "" {
+		if !domain.ValidDeliveryMethod(reqMethod) {
+			return nil, domain.ErrInvalid("配送方式无效")
+		}
+		if reqMethod != origMethod {
+			return nil, domain.ErrConflict(fmt.Sprintf("订单下单方式为「%s」，不支持发货时直接切换为「%s」", deliveryMethodName(origMethod), deliveryMethodName(reqMethod)))
+		}
 	}
+	method := origMethod
 	if !domain.ValidDeliveryMethod(method) {
 		return nil, domain.ErrInvalid("配送方式无效")
+	}
+	if (method == domain.DeliveryExpress || method == domain.DeliveryLocal) && !hasShippingAddress(snap.order.Address) {
+		return nil, domain.ErrConflict("该订单缺少收货地址，无法按快递或同城配送发货")
 	}
 
 	provider := strings.TrimSpace(req.Provider)
@@ -351,6 +400,19 @@ func (s *DeliveryService) ShipOrder(ctx context.Context, orderID string, req dom
 		}
 		if o.Status != domain.OrderPaid || o.Kind != "goods" {
 			return nil, domain.ErrConflict("此订单不能发货")
+		}
+		txOrigMethod := domain.DeliveryExpress
+		if o.Delivery != nil && strings.TrimSpace(o.Delivery.Method) != "" {
+			txOrigMethod = strings.TrimSpace(o.Delivery.Method)
+		}
+		if reqMethod != "" && reqMethod != txOrigMethod {
+			return nil, domain.ErrConflict(fmt.Sprintf("订单下单方式为「%s」，不支持发货时直接切换为「%s」", deliveryMethodName(txOrigMethod), deliveryMethodName(reqMethod)))
+		}
+		if txOrigMethod != method {
+			return nil, domain.ErrConflict(fmt.Sprintf("订单下单方式为「%s」，不支持发货时直接切换为「%s」", deliveryMethodName(txOrigMethod), deliveryMethodName(method)))
+		}
+		if (method == domain.DeliveryExpress || method == domain.DeliveryLocal) && !hasShippingAddress(o.Address) {
+			return nil, domain.ErrConflict("该订单缺少收货地址，无法按快递或同城配送发货")
 		}
 		if o.Delivery == nil {
 			o.Delivery = &domain.DeliveryInfo{Method: method}
