@@ -1,0 +1,99 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="stack">
+    <view wx:if="{{kind === 'goods'}}" class="panel row between" bindtap="chooseAddress" role="button">
+      <view wx:if="{{selectedAddress.id}}" class="grow">
+        <view class="strong">{{selectedAddress.name}}　{{selectedAddress.phone}}</view>
+        <view class="small muted">{{selectedAddress.region}} {{selectedAddress.detail}}</view>
+      </view>
+      <text wx:else class="strong">📍 添加或选择收货地址</text>
+      <view class="chevron"></view>
+    </view>
+    <view wx:if="{{quoteError}}" class="empty">{{quoteError}}<button class="link" bindtap="requote">重试</button></view>
+    <view wx:if="{{quote}}" class="panel stack">
+      <view class="row between checkout-items-head">
+        <text class="small strong">商品清单</text>
+        <text class="tiny muted">共 {{checkoutPieceCount}} 件</text>
+      </view>
+      <view wx:for="{{quote.items}}" wx:key="sku" class="rule row">
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" />
+        <view class="grow"><view class="strong">{{item.name}}</view><view class="small muted">{{item.label}} × {{item.qty}}</view></view>
+        <text class="price">¥{{item.lineTotal}}</text>
+      </view>
+      <view class="rule row between">
+        <text class="small muted">商品小计</text>
+        <text class="strong">¥{{quote.subtotalText}}</text>
+      </view>
+    </view>
+    <view wx:if="{{quote && kind === 'goods'}}" class="panel">
+      <view class="rule row between" bindtap="chooseCoupon">
+        <text>优惠券</text>
+        <view class="row">
+          <text wx:if="{{couponId && quote.discount}}" class="price">−¥{{quote.discountText}}</text>
+          <text wx:elif="{{eligibleCoupons.length}}" class="coupon-avail-hint">有 {{eligibleCoupons.length}} 张可用</text>
+          <text wx:else class="muted">暂无可用</text>
+          <view class="chevron"></view>
+        </view>
+      </view>
+      <view wx:if="{{profile.pass.active && profile.pass.balance}}" class="rule row between"><text>使用特权卡抵扣 (余 ¥{{profile.pass.balanceText}})</text><switch checked="{{usePass}}" color="#ff5d22" bindchange="togglePass" /></view>
+      <view class="rule row between">
+        <text>配送费</text>
+        <view class="row" style="gap:8rpx">
+          <text class="tiny {{quote.freight ? 'muted' : 'free-ship-tag'}}">{{quote.freight ? '满 ¥99 免运费' : '已满 ¥99 包邮'}}</text>
+          <text>{{quote.freight ? '¥' + quote.freightText : '免运费'}}</text>
+        </view>
+      </view>
+      <view wx:if="{{quote.discount}}" class="rule row between"><text>优惠券抵扣</text><text class="price">−¥{{quote.discountText}}</text></view>
+      <view wx:if="{{quote.passUsed}}" class="rule row between"><text>特权卡抵扣</text><text class="price">−¥{{quote.passText}}</text></view>
+      <view class="rule"><input placeholder="选填订单备注（如：希望送货时间）" maxlength="200" value="{{note}}" bindinput="noteInput" /></view>
+    </view>
+    <view class="fixed checkout-bottom-bar">
+      <view class="grow checkout-total-stack">
+        <view class="checkout-total-line">
+          <text>实付 </text>
+          <text wx:if="{{calculating}}" class="small muted">计算中...</text>
+          <text wx:elif="{{quote}}" class="price big">¥{{quote.totalText}}</text>
+        </view>
+        <text wx:if="{{!calculating && quote && quote.savedTotal > 0}}" class="saved-badge">已省 ¥{{quote.savedTotalText}}</text>
+      </view>
+      <button class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{sending || calculating || !quote}}" bindtap="createOrder">{{kind === 'goods' && !selectedAddress.id ? '先选收货地址' : '提交订单'}}</button>
+    </view>
+
+    <!-- COUPON PICKER SHEET -->
+    <view wx:if="{{couponSheet}}" class="overlay">
+      <view class="backdrop" bindtap="closeCouponSheet"></view>
+      <view class="sheet coupon-sheet stack">
+        <view class="row between">
+          <text class="heading">选择优惠券</text>
+          <button class="link small" bindtap="closeCouponSheet">关闭</button>
+        </view>
+        <scroll-view scroll-y class="coupon-sheet-list">
+          <view class="coupon-option row between {{!couponId ? 'selected' : ''}}" data-id="" data-title="" bindtap="selectCoupon">
+            <text class="strong">不使用优惠券</text>
+            <text class="coupon-check">{{!couponId ? '✓' : ''}}</text>
+          </view>
+          <view wx:for="{{eligibleCoupons}}" wx:key="id" class="coupon-option row between {{couponId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" data-title="{{item.title}}" bindtap="selectCoupon">
+            <view class="grow">
+              <view class="strong">{{item.title}}</view>
+              <text class="tiny muted">满 ¥{{item.minimumText}} 可用</text>
+            </view>
+            <view class="row" style="gap:12rpx">
+              <text class="price">−¥{{item.amountText}}</text>
+              <text class="coupon-check">{{couponId === item.id ? '✓' : ''}}</text>
+            </view>
+          </view>
+          <view wx:if="{{!eligibleCoupons.length}}" class="empty">当前订单暂无可用优惠券</view>
+        </scroll-view>
+      </view>
+    </view>
+  </view>
+</view>

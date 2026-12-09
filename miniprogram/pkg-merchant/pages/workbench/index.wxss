@@ -1,0 +1,91 @@
+@import "../../../styles/subpage.wxss";
+
+.merchant-hero { background: linear-gradient(135deg, #1b3b29, #2e6544); color: #ffffff; border: 0; }
+.m-stat-val { font-size: 38rpx; font-weight: 800; color: #fae39c; font-variant-numeric: tabular-nums; }
+.m-stat-lbl { color: #d3e9d8; }
+
+/* Merchant Product Editor — Cover Upload, Multi-Image Gallery & Multi-SKU */
+.prod-editor-panel {
+  border: 2rpx solid var(--orange-border);
+  background: var(--card);
+}
+.upload-cover-box {
+  padding: 18rpx; border-radius: 18rpx;
+  background: var(--surface-subtle); border: 1rpx dashed var(--line-strong);
+  gap: 18rpx;
+}
+.upload-cover-img {
+  width: 136rpx; height: 136rpx; flex: none;
+  border-radius: 16rpx; background: var(--surface-soft); display: block;
+}
+.upload-btn {
+  width: max-content !important; flex: none;
+  font-size: 24rpx; line-height: 58rpx; padding: 0 24rpx;
+}
+
+.upload-gallery-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14rpx;
+}
+.gallery-tile {
+  position: relative; aspect-ratio: 1 / 1; height: 196rpx;
+  border-radius: 16rpx; overflow: hidden;
+  background: var(--surface-soft); border: 1rpx solid var(--line);
+}
+.gallery-thumb { width: 100%; height: 100%; display: block; }
+.gallery-remove {
+  position: absolute; top: 8rpx; right: 8rpx;
+  width: 40rpx; height: 40rpx; border-radius: 50%;
+  background: rgba(16, 24, 18, 0.72); color: #ffffff;
+  font-size: 28rpx; font-weight: 700; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.gallery-cover-badge {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(135deg, rgba(42, 121, 69, 0.90), rgba(27, 82, 46, 0.90));
+  color: #ffffff; font-size: 20rpx; font-weight: 700;
+  text-align: center; padding: 6rpx 0;
+}
+.gallery-set-cover {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: rgba(16, 24, 18, 0.62); color: #f4f7f2;
+  font-size: 20rpx; font-weight: 600;
+  text-align: center; padding: 6rpx 0;
+}
+.gallery-add-tile {
+  height: 196rpx; border-radius: 16rpx;
+  border: 2rpx dashed var(--line-strong);
+  background: var(--surface-subtle);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rpx;
+}
+.gallery-add-plus { font-size: 48rpx; font-weight: 400; color: var(--muted); line-height: 1; }
+
+.sku-editor-list { gap: 16rpx; }
+.sku-editor-card {
+  padding: 20rpx; border-radius: 18rpx;
+  background: var(--surface-subtle); border: 1rpx solid var(--line-strong);
+  gap: 12rpx;
+}
+.sku-editor-card .field { margin-bottom: 4rpx; }
+.sku-editor-card .field input { background: var(--card); min-height: 72rpx; padding: 14rpx 18rpx; }
+.sku-add-btn { width: max-content !important; flex: none; font-size: 24rpx; line-height: 48rpx; padding: 0 12rpx; }
+.sku-del-btn { padding: 4rpx 12rpx; font-weight: 700; }
+
+.prod-switch-row {
+  padding: 14rpx 18rpx; border-radius: 16rpx;
+  background: var(--surface-subtle); border: 1rpx solid var(--line);
+}
+.prod-delete-btn { border-color: var(--danger); color: var(--danger); }
+
+/* Merchant Orders Notes, Tracking & Refund Box */
+.merchant-note-line {
+  padding: 10rpx 16rpx; border-radius: 12rpx;
+  background: var(--surface-soft); color: var(--ink-2);
+}
+.merchant-tracking-line {
+  padding: 10rpx 16rpx; border-radius: 12rpx;
+  background: var(--green-soft); color: var(--green); font-weight: 600;
+}
+.merchant-refund-box {
+  padding: 14rpx 18rpx; border-radius: 14rpx;
+  background: var(--danger-soft); border: 1rpx solid var(--danger);
+}

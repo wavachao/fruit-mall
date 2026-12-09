@@ -1,0 +1,169 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{product}}" class="stack">
+    <swiper wx:if="{{product.photos && product.photos.length > 1}}" class="product-swiper" indicator-dots circular>
+      <swiper-item wx:for="{{product.photos}}" wx:key="*this">
+        <image class="large-photo" src="{{item}}" mode="aspectFill" bindtap="zoom" data-url="{{item}}" aria-label="查看商品大图" />
+      </swiper-item>
+    </swiper>
+    <image wx:else class="large-photo" src="{{product.photo}}" mode="aspectFill" bindtap="zoom" data-url="{{product.photo}}" aria-label="查看商品大图" />
+
+    <view class="panel product-summary stack">
+      <view wx:if="{{!catalogOnly}}" class="row between">
+        <view class="row" style="align-items:baseline;gap:4rpx">
+          <text class="price-sym">¥</text>
+          <text class="price-int big">{{sku.shownPrice}}</text>
+          <text wx:if="{{sku.origText}}" class="orig-price">¥{{sku.origText}}</text>
+        </view>
+        <button class="share-mini" hover-class="spring-btn" hover-stay-time="60" open-type="share">分享</button>
+      </view>
+      <view class="row between" wx:if="{{!catalogOnly}}">
+        <text class="tiny muted">热度 {{product.views || 68}} · 已售 {{product.sold || 0}} 件</text>
+        <text wx:if="{{product.tag}}" class="tag tag-orange">{{product.tag}}</text>
+      </view>
+      <view>
+        <text wx:if="{{product.selfOperated}}" class="badge-self">自营</text>
+        <text class="title" style="font-size:36rpx">{{product.name}}</text>
+      </view>
+      <view class="guarantee-bar row between">
+        <text class="tiny">✓ 产地直发 · {{product.origin || '源头严选'}}</text>
+        <text class="tiny">✓ 坏果包赔</text>
+        <text wx:if="{{!catalogOnly}}" class="tiny">✓ 满¥99包邮</text>
+      </view>
+      <view wx:if="{{!catalogOnly}}" class="rule row between spec-selection" bindtap="openSheet" data-id="select" aria-role="button">
+        <view class="row grow spec-selection-info">
+          <text class="strong">已选规格：{{sku.label}}，{{qty}} 件</text>
+          <text wx:if="{{productCartQty > 0}}" class="incart-pill">已在购物车 ×{{productCartQty}}</text>
+        </view>
+        <view class="chevron"></view>
+      </view>
+    </view>
+
+    <!-- PRODUCT REVIEWS PREVIEW -->
+    <view class="panel stack" wx:if="{{!catalogOnly}}">
+      <view class="row between" bindtap="openProductReviews" role="button">
+        <view class="row" style="gap:10rpx">
+          <text class="heading">商品评价</text>
+          <text wx:if="{{reviewSummary.totalCount > 0}}" class="tiny muted">({{reviewSummary.totalCount}})</text>
+        </view>
+        <view class="row" style="gap:8rpx">
+          <text wx:if="{{reviewSummary.totalCount > 0}}" class="small" style="color:var(--orange);font-weight:700">好评率 {{reviewSummary.positiveRate}}%</text>
+          <text wx:else class="small muted">暂无评价</text>
+          <view class="chevron"></view>
+        </view>
+      </view>
+      <view wx:if="{{reviewSummary.topTags && reviewSummary.topTags.length}}" class="row wrap" style="gap:10rpx">
+        <text wx:for="{{reviewSummary.topTags}}" wx:key="tag" class="tag tag-green">{{item.tag}} {{item.count}}</text>
+      </view>
+      <block wx:if="{{productReviews.length}}">
+        <review-card wx:for="{{productReviews}}" wx:key="id" review="{{item}}" bind:helpful="onProductReviewHelpful" />
+        <button class="outline-muted" bindtap="openProductReviews">查看全部 {{reviewSummary.totalCount}} 条评价</button>
+      </block>
+      <view wx:else class="small muted">购后确认收货即可发表真实晒图评价</view>
+    </view>
+
+    <view class="panel stack">
+      <view class="row tabsline">
+        <button class="link {{detailTab === 'details' ? 'sort-active' : ''}}" data-id="details" bindtap="detailTab">商品详情</button>
+        <button class="link {{detailTab === 'specs' ? 'sort-active' : ''}}" data-id="specs" bindtap="detailTab">商品属性</button>
+      </view>
+      <view wx:if="{{detailTab === 'details'}}" class="detail-copy">{{product.description}}</view>
+      <view wx:else class="stack">
+        <view class="rule row between"><text class="muted">产地</text><text class="strong">{{product.origin || '产地严选'}}</text></view>
+        <view wx:for="{{specs}}" wx:key="id" class="rule row between">
+          <text class="muted">规格 {{item.label}}</text>
+          <text class="strong"><text wx:if="{{!catalogOnly}}">¥{{item.shownPrice}} · </text>库存 {{item.stock}} 件</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{catalogOnly}}" class="fixed catalog-footer">
+      <text class="grow muted small">向门店咨询实时报价与库存</text>
+      <button class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="productInquiry">咨询此商品</button>
+    </view>
+    <view wx:else class="fixed product-footer">
+      <button class="link compact" hover-class="spring-btn" hover-stay-time="60" bindtap="productInquiry"><image src="/assets/ui/chat.png" mode="aspectFit" /><text>客服</text></button>
+      <button class="link compact" hover-class="spring-btn" hover-stay-time="60" bindtap="home"><image src="/assets/ui/shop.png" mode="aspectFit" /><text>商城</text></button>
+      <button class="link compact {{favorite ? 'saved' : ''}} {{favBurst ? 'fav-bursting' : ''}}" hover-class="spring-btn" hover-stay-time="60" bindtap="favorite">
+        <view class="fav-icon-box">
+          <image src="/assets/ui/star.png" mode="aspectFit" />
+          <view wx:if="{{favBurst}}" class="fav-sparks">
+            <view class="fav-dot d1"></view>
+            <view class="fav-dot d2"></view>
+            <view class="fav-dot d3"></view>
+            <view class="fav-dot d4"></view>
+            <view class="fav-dot d5"></view>
+            <view class="fav-dot d6"></view>
+          </view>
+        </view>
+        <text>{{favorite ? '已收藏' : '收藏'}}</text>
+      </button>
+      <button class="link compact cart-compact {{cartBump ? 'cart-chip-bump' : ''}}" hover-class="spring-btn" hover-stay-time="60" data-mode="cart" bindtap="go">
+        <image src="/assets/ui/cart.png" mode="aspectFit" /><text>购物车</text>
+        <text wx:if="{{cartCount}}" class="mini-badge {{cartBump ? 'badge-bump' : ''}}">{{cartCount > 99 ? '99+' : cartCount}}</text>
+      </button>
+      <button class="grow add-cart-btn" hover-class="spring-btn" hover-stay-time="60" data-id="cart" bindtap="openSheet">加入购物车</button>
+      <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" data-id="buy" bindtap="openSheet">立即购买</button>
+    </view>
+
+    <!-- SKU SHEET -->
+    <view wx:if="{{sheet}}" class="overlay">
+      <view class="backdrop" bindtap="closeSheet"></view>
+      <view class="sheet stack">
+        <view class="row">
+          <image class="thumb" src="{{product.photo}}" mode="aspectFill" />
+          <view class="grow">
+            <view class="price big">¥{{sku.shownPrice}}</view>
+            <view class="muted small">库存 {{sku.stock}} 件 · 已选 {{sku.label}}</view>
+          </view>
+          <button class="link" bindtap="closeSheet">关闭</button>
+        </view>
+        <view class="strong">选择规格</view>
+        <view class="row wrap">
+          <button wx:for="{{specs}}" wx:key="id" class="chip sku-chip {{sku.id === item.id ? 'chosen' : ''}} {{!item.stock ? 'sku-soldout' : ''}}" hover-class="spring-btn" hover-stay-time="60" disabled="{{!item.stock}}" data-id="{{item.id}}" bindtap="chooseSKU">
+            <text>{{item.label}}</text>
+            <text wx:if="{{item.inCartQty > 0}}" class="sku-incart-tag">已加{{item.inCartQty}}</text>
+            <text wx:elif="{{!item.stock}}" class="sku-soldout-tag">售罄</text>
+          </button>
+        </view>
+        <view class="row between">
+          <text class="strong">购买数量</text>
+          <view class="stepper">
+            <button aria-label="减少数量" data-delta="-1" bindtap="quantity" disabled="{{qty <= 1}}">-</button>
+            <text>{{qty}}</text>
+            <button aria-label="增加数量" data-delta="1" bindtap="quantity" disabled="{{!sku || qty >= sku.stock}}">+</button>
+          </view>
+        </view>
+        <view wx:if="{{sheet === 'select'}}" class="row sheet-dual-actions">
+          <button class="grow add-cart-btn" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" data-action="cart" bindtap="confirmSKU">加入购物车</button>
+          <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" data-action="buy" bindtap="confirmSKU">立即购买</button>
+        </view>
+        <button wx:else class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" bindtap="confirmSKU">{{sheet === 'buy' ? '确认并去结算' : '确认加入购物车'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- ADD-TO-CART FLYING ORB OVERLAY -->
+  <view wx:if="{{flyOrbs.length}}" class="fly-orb-layer">
+    <view
+      wx:for="{{flyOrbs}}"
+      wx:key="id"
+      class="fly-orb-x"
+      style="left: {{item.sx}}px; top: {{item.sy}}px; transform: translate3d({{item.active ? item.dx : 0}}px, 0, 0);"
+    >
+      <view
+        class="fly-orb-y"
+        style="transform: translate3d(0, {{item.active ? item.dy : 0}}px, 0) scale({{item.active ? 0.45 : 1}}); opacity: {{item.active ? 0.72 : 1}};"
+      ></view>
+    </view>
+  </view>
+</view>

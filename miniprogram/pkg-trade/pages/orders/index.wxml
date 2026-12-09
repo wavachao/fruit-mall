@@ -1,0 +1,33 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="stack">
+    <scroll-view scroll-x class="chips">
+      <view class="chip-group">
+        <button wx:for="{{states}}" wx:key="id" class="chip {{status === item.id ? 'chosen' : ''}}" data-id="{{item.id}}" bindtap="orderTab">{{item.name}}</button>
+      </view>
+    </scroll-view>
+    <view wx:for="{{items}}" wx:key="id" wx:for-item="orderItem" class="panel" bindtap="go" data-mode="order" data-id="{{orderItem.id}}" role="button">
+      <view class="row between"><text class="small muted">{{orderItem.day}} · {{orderItem.number}}</text><text class="tag tag-orange">{{orderItem.label}}</text></view>
+      <view wx:for="{{orderItem.items}}" wx:key="sku" class="rule row">
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
+      </view>
+      <view class="row between"><text>实付 <text class="price">¥{{orderItem.totalText}}</text></text><view class="row small muted">查看详情<view class="chevron"></view></view></view>
+    </view>
+    <view wx:if="{{!items.length}}" class="empty empty-state">
+      <view class="empty-icon">📦</view>
+      <text class="empty-title">{{status ? '此状态下暂无订单' : '还没有下单记录'}}</text>
+      <text class="empty-desc">当季鲜果产地直发，满 ¥99 即享包邮</text>
+      <button wx:if="{{status}}" class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="resetOrdersFilter">查看全部订单</button>
+      <button wx:else class="primary empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
+    </view>
+  </view>
+</view>

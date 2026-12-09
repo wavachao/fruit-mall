@@ -1,0 +1,22 @@
+@import "../../../styles/subpage.wxss";
+
+.order-actions { justify-content: flex-end; }
+.order-number-row { margin-top: 10rpx; gap: 12rpx; }
+.copy-chip {
+  flex: none;
+  font-size: 22rpx; font-weight: 600; line-height: 1.4;
+  padding: 4rpx 16rpx; border-radius: 999rpx;
+  background: var(--surface-soft); color: var(--ink-2);
+  border: 1rpx solid var(--line-strong);
+}
+.copy-chip-light {
+  background: rgba(255, 255, 255, 0.18); color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.38);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  backdrop-filter: var(--glass-blur-sm);
+}
+.glass-off .copy-chip-light {
+  background: rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -1,0 +1,80 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <block wx:else>
+    <!-- FLASH SALE -->
+    <view wx:if="{{mode === 'flash'}}" class="stack">
+      <view class="flash-hero panel">
+        <view class="title" style="color:#fff">⚡ 今日限时抢购</view>
+        <text class="small" style="color:rgba(255,255,255,.88)">产地直发特惠价，下单自动享受秒杀折扣</text>
+      </view>
+      <view wx:for="{{campaigns}}" wx:key="id" class="panel row">
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" />
+        <view class="grow stack" style="gap:6rpx">
+          <view class="row campaign-badges">
+            <text class="tag tag-orange">{{item.badge || '限时秒杀'}}</text>
+            <text wx:if="{{item.savedCents > 0}}" class="saved-pill">立省 ¥{{item.savedText}}</text>
+          </view>
+          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}">{{item.title}}</view>
+          <text class="tiny muted">{{item.skuLabel}} · 剩余库存 {{item.stock}} 件{{item.endsText ? ' · 截止 ' + item.endsText : ''}}</text>
+          <view class="row between">
+            <view><text class="price" style="font-size:34rpx">¥{{item.priceText}}</text><text class="orig-price">¥{{item.origText}}</text></view>
+            <button class="{{item.stock > 0 ? 'primary' : 'outline-muted'}} mini" style="width:auto!important;padding:0 24rpx" disabled="{{item.stock <= 0 || sending}}" data-sku="{{item.skuId}}" data-campaign="{{item.id}}" bindtap="buyCampaign">{{item.stock > 0 ? '立即抢购' : '已抢光'}}</button>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{!campaigns.length}}" class="empty empty-state">
+        <view class="empty-icon">⚡</view>
+        <text class="empty-title">当前暂无进行中的限时抢购</text>
+        <text class="empty-desc">去商城看看今日热卖当季鲜果吧</text>
+        <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
+      </view>
+    </view>
+
+    <!-- GROUP BUY -->
+    <view wx:else class="stack">
+      <view class="group-hero panel">
+        <view class="title" style="color:#fff">🤝 超值拼团</view>
+        <text class="small" style="color:rgba(255,255,255,.88)">邀请邻里好友一起拼，直享源头团购价</text>
+      </view>
+      <view wx:if="{{groups.length}}" class="panel stack">
+        <view class="heading">正在拼单（可直接参团）</view>
+        <view wx:for="{{groups}}" wx:key="id" class="rule row between">
+          <view class="grow">
+            <view class="strong">{{item.productName}} · ¥{{item.priceText}}</view>
+            <text class="tiny muted">{{item.leaderName}} 发起 · {{item.status === 'completed' ? '已成团' : (item.joinedByMe ? ('等待成团 · 还差 ' + item.remaining + ' 人') : ('还差 ' + item.remaining + ' 人成团'))}}</text>
+          </view>
+          <button wx:if="{{item.status === 'open' && item.joinedByMe}}" class="secondary mini" style="width:auto!important;padding:0 22rpx" data-sku="{{item.skuId}}" data-campaign="{{item.campaignId}}" bindtap="buyCampaign">已参团 · 去下单</button>
+          <button wx:elif="{{item.status === 'open'}}" class="primary mini" style="width:auto!important;padding:0 22rpx" data-id="{{item.id}}" data-sku="{{item.skuId}}" data-campaign="{{item.campaignId}}" bindtap="joinGroup">去参团</button>
+          <text wx:else class="tag">已成团</text>
+        </view>
+      </view>
+      <view wx:for="{{campaigns}}" wx:key="id" class="panel row">
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" style="width:150rpx;height:150rpx" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}" />
+        <view class="grow stack" style="gap:6rpx">
+          <view><text class="tag">{{item.badge || (item.targetSize + '人团')}}</text></view>
+          <view class="strong" bindtap="go" data-mode="{{item.productId ? 'product' : ''}}" data-id="{{item.productId}}">{{item.title}}</view>
+          <text class="tiny muted">{{item.skuLabel}} · 剩余库存 {{item.stock}} 件</text>
+          <view class="row between">
+            <view><text class="price" style="font-size:34rpx">¥{{item.priceText}}</text><text class="orig-price">¥{{item.origText}}</text></view>
+            <button class="{{item.stock > 0 ? 'secondary' : 'outline-muted'}} mini" style="width:auto!important;padding:0 24rpx" disabled="{{item.stock <= 0 || sending}}" data-id="{{item.id}}" data-sku="{{item.skuId}}" bindtap="startGroup">{{item.stock > 0 ? '一键开团' : '已抢光'}}</button>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{!campaigns.length}}" class="empty empty-state">
+        <view class="empty-icon">🤝</view>
+        <text class="empty-title">暂无开放的拼团活动</text>
+        <text class="empty-desc">先逛逛商城挑选当季直采鲜果吧</text>
+        <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
+      </view>
+    </view>
+  </block>
+</view>

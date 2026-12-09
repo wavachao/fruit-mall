@@ -1,9 +1,40 @@
 {
   "pages": [
     "pages/home/index",
-    "pages/view/index",
-    "pages/reviews/index",
-    "pages/merchant-analytics/index"
+    "pages/catalog/index",
+    "pages/product/index",
+    "pages/cart/index",
+    "pages/reviews/index"
+  ],
+  "subPackages": [
+    {
+      "root": "pkg-trade",
+      "name": "trade",
+      "pages": [
+        "pages/checkout/index",
+        "pages/orders/index",
+        "pages/order-detail/index",
+        "pages/addresses/index",
+        "pages/address-edit/index"
+      ]
+    },
+    {
+      "root": "pkg-member",
+      "name": "member",
+      "pages": [
+        "pages/marketing/index",
+        "pages/benefits/index",
+        "pages/account/index"
+      ]
+    },
+    {
+      "root": "pkg-merchant",
+      "name": "merchant",
+      "pages": [
+        "pages/workbench/index",
+        "pages/analytics/index"
+      ]
+    }
   ],
   "darkmode": true,
   "themeLocation": "theme.json",

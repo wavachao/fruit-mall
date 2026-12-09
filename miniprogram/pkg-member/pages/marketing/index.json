@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "限时特惠",
+  "enablePullDownRefresh": true,
+  "navigationBarBackgroundColor": "@navBgColor",
+  "navigationBarTextStyle": "@navTxtStyle",
+  "backgroundColor": "@bgColor",
+  "backgroundTextStyle": "@bgTxtStyle"
+}

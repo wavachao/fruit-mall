@@ -1,0 +1,85 @@
+const http = require('./http')
+
+const DRAFT_KEY = 'fruitmall.checkout'
+
+function getCart() {
+  return http.account('/cart', 'GET')
+}
+
+function updateCartItem(skuId, payload) {
+  return http.account('/cart/' + encodeURIComponent(skuId), 'PUT', payload)
+}
+
+function quoteOrder(payload) {
+  return http.account('/quote', 'POST', payload)
+}
+
+function createOrder(payload) {
+  return http.account('/orders', 'POST', payload)
+}
+
+function listOrders(status = '') {
+  return http.account('/orders?status=' + encodeURIComponent(status || ''), 'GET')
+}
+
+function getOrder(id) {
+  return http.account('/orders/' + encodeURIComponent(id), 'GET')
+}
+
+function orderAction(id, action, body = {}) {
+  return http.account('/orders/' + encodeURIComponent(id) + '/' + encodeURIComponent(action), 'POST', body)
+}
+
+function saveAddress(id, payload) {
+  return http.account('/addresses/' + encodeURIComponent(id || 'new'), 'PUT', payload)
+}
+
+function deleteAddress(id) {
+  return http.account('/addresses/' + encodeURIComponent(id), 'DELETE')
+}
+
+function startGroup(campaignId) {
+  return http.account('/groups', 'POST', { campaignId })
+}
+
+function joinGroup(groupId) {
+  return http.account('/groups', 'POST', { groupId })
+}
+
+function getCheckoutDraft() {
+  try {
+    return wx.getStorageSync(DRAFT_KEY) || { kind: 'goods', items: [] }
+  } catch {
+    return { kind: 'goods', items: [] }
+  }
+}
+
+function setCheckoutDraft(draft) {
+  try {
+    wx.setStorageSync(DRAFT_KEY, draft)
+  } catch {}
+}
+
+function clearCheckoutDraft() {
+  try {
+    wx.removeStorageSync(DRAFT_KEY)
+  } catch {}
+}
+
+module.exports = {
+  DRAFT_KEY,
+  getCart,
+  updateCartItem,
+  quoteOrder,
+  createOrder,
+  listOrders,
+  getOrder,
+  orderAction,
+  saveAddress,
+  deleteAddress,
+  startGroup,
+  joinGroup,
+  getCheckoutDraft,
+  setCheckoutDraft,
+  clearCheckoutDraft
+}
