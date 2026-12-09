@@ -31,8 +31,8 @@ type Review struct {
 	ProductImage  string        `json:"productImage,omitempty"`
 	SKUID         string        `json:"skuId"`
 	SKULabel      string        `json:"skuLabel"`
-	OrderID       string        `json:"orderId"`
-	UserID        string        `json:"userId"`
+	OrderID       string        `json:"orderId,omitempty"`
+	UserID        string        `json:"userId,omitempty"`
 	AuthorName    string        `json:"authorName"`
 	AuthorAvatar  string        `json:"authorAvatar,omitempty"`
 	IsAnonymous   bool          `json:"isAnonymous"`

@@ -59,7 +59,12 @@ func sanitizePublicReview(r domain.Review, viewerUserID string) domain.Review {
 	out := cloneReview(r)
 	out.LikedByMe = viewerUserID != "" && slices.Contains(r.HelpfulUsers, viewerUserID)
 	out.HelpfulUsers = nil
+	out.OrderID = ""
 	out.UserID = ""
+	out.HideReason = ""
+	if out.Reply != nil {
+		out.Reply.MerchantID = ""
+	}
 	if out.IsAnonymous {
 		out.AuthorName = maskAuthorName(out.AuthorName)
 		out.AuthorAvatar = ""

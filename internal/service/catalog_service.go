@@ -30,6 +30,18 @@ func NewCatalogService(store repository.Store, limiter *security.Limiter, catalo
 	return &CatalogService{store: store, limiter: limiter, catalogOnly: catalogOnly}
 }
 
+func sanitizePublicProduct(p domain.Product) domain.Product {
+	if len(p.SKUs) > 0 {
+		skus := slices.Clone(p.SKUs)
+		for i := range skus {
+			skus[i].CostPrice = 0
+			skus[i].SafetyDays = 0
+		}
+		p.SKUs = skus
+	}
+	return p
+}
+
 func (s *CatalogService) ListCategories() ([]domain.Category, error) {
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
 		cats := repository.SortedCategories(d.Categories)
@@ -71,7 +83,7 @@ func (s *CatalogService) ListProducts(q ProductQuery) ([]domain.Product, error) 
 					p.ReviewCount = rs.Count
 					p.RatingAvg = math.Round((float64(rs.Sum)/float64(rs.Count))*10) / 10
 				}
-				result = append(result, p)
+				result = append(result, sanitizePublicProduct(p))
 			}
 		}
 		switch q.Sort {
@@ -108,7 +120,7 @@ func (s *CatalogService) GetProduct(id string) (domain.Product, error) {
 			p.ReviewCount = rs.Count
 			p.RatingAvg = math.Round((float64(rs.Sum)/float64(rs.Count))*10) / 10
 		}
-		return p, nil
+		return sanitizePublicProduct(p), nil
 	})
 	if err != nil {
 		return domain.Product{}, err

@@ -120,8 +120,35 @@ func NewOrderService(store repository.Store, demo bool) *OrderService {
 	return &OrderService{store: store, pricing: StandardPricingPolicy{}, demo: demo}
 }
 
+func sanitizeCustomerOrder(o *domain.Order) *domain.Order {
+	if o == nil {
+		return nil
+	}
+	cp := *o
+	if len(o.Items) > 0 {
+		items := slices.Clone(o.Items)
+		for i := range items {
+			items[i].CostPrice = 0
+		}
+		cp.Items = items
+	}
+	return &cp
+}
+
+func sanitizeCustomerOrders(list []*domain.Order) []*domain.Order {
+	out := make([]*domain.Order, len(list))
+	for i, o := range list {
+		out[i] = sanitizeCustomerOrder(o)
+	}
+	return out
+}
+
 func (s *OrderService) Quote(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
-	return s.pricing.Calculate(u, d, req)
+	o, err := s.pricing.Calculate(u, d, req)
+	if err != nil {
+		return nil, err
+	}
+	return sanitizeCustomerOrder(o), nil
 }
 
 func (s *OrderService) Create(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
@@ -130,7 +157,7 @@ func (s *OrderService) Create(u *domain.User, d *repository.StoreData, req domai
 	}
 	for _, existing := range d.Orders {
 		if existing.UserID == u.ID && existing.RequestID == req.RequestID {
-			return existing, nil
+			return sanitizeCustomerOrder(existing), nil
 		}
 	}
 	o, err := s.pricing.Calculate(u, d, req)
@@ -161,7 +188,7 @@ func (s *OrderService) Create(u *domain.User, d *repository.StoreData, req domai
 			})
 		}
 	}
-	return o, nil
+	return sanitizeCustomerOrder(o), nil
 }
 
 func FilterOrders(d *repository.StoreData, userID, status string) []*domain.Order {
@@ -179,12 +206,16 @@ func FilterOrders(d *repository.StoreData, userID, status string) []*domain.Orde
 	return list
 }
 
+func (s *OrderService) ListCustomerOrders(u *domain.User, d *repository.StoreData, status string) []*domain.Order {
+	return sanitizeCustomerOrders(FilterOrders(d, u.ID, status))
+}
+
 func (s *OrderService) GetCustomerOrder(u *domain.User, d *repository.StoreData, orderID string) (*domain.Order, error) {
 	o := d.Orders[orderID]
 	if o == nil || o.UserID != u.ID {
 		return nil, domain.ErrNotFound("订单不存在")
 	}
-	return o, nil
+	return sanitizeCustomerOrder(o), nil
 }
 
 func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, orderID, action, refundReason string) (*domain.Order, error) {
@@ -195,7 +226,7 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 	switch action {
 	case "pay":
 		if domain.IsPaidRevenueStatus(o.Status) {
-			return o, nil
+			return sanitizeCustomerOrder(o), nil
 		}
 		if o.Status != domain.OrderUnpaid {
 			return nil, domain.ErrConflict("此订单不能付款")
@@ -215,7 +246,7 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 		}
 	case "cancel":
 		if o.Status == domain.OrderCancelled {
-			return o, nil
+			return sanitizeCustomerOrder(o), nil
 		}
 		if o.Status != domain.OrderUnpaid {
 			return nil, domain.ErrConflict("只有待付款订单可以取消")
@@ -224,7 +255,7 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 		o.Status = domain.OrderCancelled
 	case "receive":
 		if o.Status == domain.OrderCompleted {
-			return o, nil
+			return sanitizeCustomerOrder(o), nil
 		}
 		if o.Status != domain.OrderShipped {
 			return nil, domain.ErrConflict("订单尚未发货")
@@ -232,7 +263,7 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 		o.Status = domain.OrderCompleted
 	case "refund":
 		if o.Status == domain.OrderRefunding || o.Status == domain.OrderRefunded {
-			return o, nil
+			return sanitizeCustomerOrder(o), nil
 		}
 		if o.Kind != "goods" || !domain.IsPaidRevenueStatus(o.Status) {
 			return nil, domain.ErrConflict("此订单当前不能申请售后")
@@ -245,7 +276,7 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 	default:
 		return nil, domain.ErrNotFound("找不到此订单操作")
 	}
-	return o, nil
+	return sanitizeCustomerOrder(o), nil
 }
 
 func (s *OrderService) StaffListOrders(status string) ([]*domain.Order, error) {

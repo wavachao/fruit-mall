@@ -1,9 +1,11 @@
 package service_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -500,4 +502,129 @@ func TestReviewServiceConcurrentRaceSafety(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestPublicReviewSanitizationOmitsInternalFields(t *testing.T) {
+	st, svc, user1, user2, productID, skuID := setupReviewFixture(t)
+
+	// Seed an anonymous review (user1) and a non-anonymous review (user2).
+	r1Raw, err := st.Run(true, func(d *repository.StoreData) (any, error) {
+		return svc.CreateReview(user1, d, domain.CreateReviewRequest{
+			OrderID:     "ord-completed",
+			SKUID:       skuID,
+			Rating:      5,
+			Content:     "匿名好评测试：新鲜多汁，包装很扎实！",
+			IsAnonymous: true,
+		})
+	})
+	if err != nil {
+		t.Fatalf("create anonymous review: %v", err)
+	}
+	r1 := r1Raw.(domain.Review)
+
+	r2Raw, err := st.Run(true, func(d *repository.StoreData) (any, error) {
+		return svc.CreateReview(user2, d, domain.CreateReviewRequest{
+			OrderID:     "ord-completed-u2",
+			SKUID:       skuID,
+			Rating:      4,
+			Content:     "实名评价测试：味道甜脆，物流速度很快！",
+			IsAnonymous: false,
+		})
+	})
+	if err != nil {
+		t.Fatalf("create non-anonymous review: %v", err)
+	}
+	r2 := r2Raw.(domain.Review)
+
+	// Add helpful vote and merchant replies (with MerchantID) on both reviews.
+	if _, err := st.Run(true, func(d *repository.StoreData) (any, error) {
+		return svc.ToggleHelpful(user2, d, r1.ID)
+	}); err != nil {
+		t.Fatalf("toggle helpful: %v", err)
+	}
+	merchant := &domain.MerchantAccount{ID: "m-boss", Name: "鲜果集店长", Role: "owner"}
+	for _, id := range []string{r1.ID, r2.ID} {
+		if _, err := svc.AdminReply(merchant, id, domain.MerchantReplyRequest{
+			Content: "感谢您的认可，欢迎再次光临！",
+		}); err != nil {
+			t.Fatalf("admin reply %s: %v", id, err)
+		}
+	}
+
+	// Verify serialized JSON of public ListProductReviews strips internal fields for both anonymous & non-anonymous reviews.
+	pubList, err := svc.ListProductReviews(productID, user2.ID, "all", "", "default", 1, 20)
+	if err != nil {
+		t.Fatalf("list product reviews: %v", err)
+	}
+	if len(pubList.Items) != 2 {
+		t.Fatalf("expected 2 public reviews, got %d", len(pubList.Items))
+	}
+	pubJSONBytes, err := json.Marshal(pubList)
+	if err != nil {
+		t.Fatalf("marshal public reviews: %v", err)
+	}
+	pubJSON := string(pubJSONBytes)
+	for _, forbidden := range []string{
+		`"orderId"`,
+		`"userId"`,
+		`"helpfulUsers"`,
+		`"hideReason"`,
+		`"merchantId"`,
+		"ord-completed",
+		"ord-completed-u2",
+		user1.ID,
+		user2.ID,
+		merchant.ID,
+	} {
+		if strings.Contains(pubJSON, forbidden) {
+			t.Fatalf("public review JSON leaked %q: %s", forbidden, pubJSON)
+		}
+	}
+	for _, item := range pubList.Items {
+		if item.Reply == nil || item.Reply.MerchantName != "鲜果集店长" || item.Reply.MerchantID != "" {
+			t.Fatalf("expected public reply with merchantName and stripped merchantId, got %+v", item.Reply)
+		}
+	}
+
+	// Verify ListMyReviews still includes OrderID for both owners.
+	for _, tc := range []struct {
+		u           *domain.User
+		wantOrderID string
+	}{
+		{user1, "ord-completed"},
+		{user2, "ord-completed-u2"},
+	} {
+		raw, err := st.Run(false, func(d *repository.StoreData) (any, error) {
+			return svc.ListMyReviews(tc.u, d), nil
+		})
+		if err != nil {
+			t.Fatalf("list my reviews for %s: %v", tc.u.ID, err)
+		}
+		mine := raw.([]domain.Review)
+		if len(mine) != 1 || mine[0].OrderID != tc.wantOrderID {
+			t.Fatalf("expected ListMyReviews to keep orderId=%q, got %+v", tc.wantOrderID, mine)
+		}
+	}
+
+	// Verify AdminListReviews still includes OrderID and Reply.MerchantID.
+	adminList, err := svc.AdminListReviews("all", "")
+	if err != nil {
+		t.Fatalf("admin list reviews: %v", err)
+	}
+	if len(adminList) != 2 {
+		t.Fatalf("expected 2 admin reviews, got %d", len(adminList))
+	}
+	seenOrders := map[string]bool{}
+	for _, item := range adminList {
+		if item.OrderID == "" {
+			t.Fatalf("expected AdminListReviews to retain OrderID, got %+v", item)
+		}
+		if item.Reply == nil || item.Reply.MerchantID != merchant.ID {
+			t.Fatalf("expected AdminListReviews to retain Reply.MerchantID=%q, got %+v", merchant.ID, item.Reply)
+		}
+		seenOrders[item.OrderID] = true
+	}
+	if !seenOrders["ord-completed"] || !seenOrders["ord-completed-u2"] {
+		t.Fatalf("missing expected orderIds in admin reviews: %+v", seenOrders)
+	}
 }

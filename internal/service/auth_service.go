@@ -90,7 +90,6 @@ func CartLines(u *domain.User, d *repository.StoreData) []domain.CartLine {
 					Label:     sku.Label,
 					Image:     p.Image,
 					Price:     sku.Price,
-					CostPrice: sku.CostPrice,
 				},
 				Stock: d.Stock[sku.ID],
 			})

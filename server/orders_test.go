@@ -7,10 +7,11 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
-func call[T any](t *testing.T, h http.Handler, token, method, path string, body any, status int) T {
+func callRaw(t *testing.T, h http.Handler, token, method, path string, body any, status int) []byte {
 	t.Helper()
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -25,8 +26,14 @@ func call[T any](t *testing.T, h http.Handler, token, method, path string, body 
 	if w.Code != status {
 		t.Fatalf("%s %s: expected %d, got %d (%s)", method, path, status, w.Code, w.Body)
 	}
+	return w.Body.Bytes()
+}
+
+func call[T any](t *testing.T, h http.Handler, token, method, path string, body any, status int) T {
+	t.Helper()
+	raw := callRaw(t, h, token, method, path, body, status)
 	var result T
-	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+	if err := json.Unmarshal(raw, &result); err != nil {
 		t.Fatalf("decode %s: %v", path, err)
 	}
 	return result
@@ -115,5 +122,89 @@ func TestCommerceFlow(t *testing.T) {
 	welcomeIdx = slices.IndexFunc(profile.Coupons, func(c coupon) bool { return c.ID == "welcome" })
 	if profile.Pass.Balance != 3000 || welcomeIdx < 0 || profile.Coupons[welcomeIdx].Used || len(profile.Pass.Records) != 3 {
 		t.Fatal("cancel failed to release benefit reservation")
+	}
+}
+
+func TestCustomerEndpointsStripCostPriceAndAnalyticsPreservesSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mall-privacy.json")
+	s, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&api{store: s, demo: true, adminKey: "staff-test"}).routes()
+	owner := call[map[string]string](t, h, "", "POST", "/api/session", map[string]string{"code": "local-demo"}, 200)["token"]
+
+	const skuID = "strawberry-1"
+	assertNoCostLeak := func(label string, raw []byte) {
+		t.Helper()
+		body := string(raw)
+		for _, forbidden := range []string{`"costPrice"`, `"safetyDays"`} {
+			if strings.Contains(body, forbidden) {
+				t.Fatalf("%s leaked %s: %s", label, forbidden, body)
+			}
+		}
+	}
+
+	assertNoCostLeak("GET /api/products", callRaw(t, h, "", "GET", "/api/products", nil, 200))
+	assertNoCostLeak("GET /api/products/strawberry", callRaw(t, h, "", "GET", "/api/products/strawberry", nil, 200))
+
+	addresses := call[[]address](t, h, owner, "PUT", "/api/addresses/new", address{
+		Name: "隐私测试收货人", Phone: "13800000000", Region: "广东省 深圳市 南山区", Detail: "科技园路1号",
+	}, 200)
+	call[user](t, h, owner, "POST", "/api/coupons", map[string]string{"id": "welcome"}, 200)
+
+	// Cart & /api/me must not leak costPrice or safetyDays.
+	assertNoCostLeak("PUT /api/cart/"+skuID, callRaw(t, h, owner, "PUT", "/api/cart/"+skuID, map[string]int{"delta": 2}, 200))
+	assertNoCostLeak("GET /api/cart", callRaw(t, h, owner, "GET", "/api/cart", nil, 200))
+	assertNoCostLeak("GET /api/me", callRaw(t, h, owner, "GET", "/api/me", nil, 200))
+
+	req := orderRequest{
+		RequestID: "privacy-order-1",
+		Kind:      "goods",
+		FromCart:  true,
+		Items:     []cartEntry{{SKU: skuID, Qty: 2}},
+		AddressID: addresses[0].ID,
+		CouponID:  "welcome",
+	}
+
+	// Quote, create (and idempotent retry), list, detail, pay (and idempotent retry) must not leak costPrice.
+	assertNoCostLeak("POST /api/quote", callRaw(t, h, owner, "POST", "/api/quote", req, 200))
+
+	createRaw := callRaw(t, h, owner, "POST", "/api/orders", req, 200)
+	assertNoCostLeak("POST /api/orders", createRaw)
+	var created order
+	if err := json.Unmarshal(createRaw, &created); err != nil {
+		t.Fatalf("decode created order: %v", err)
+	}
+	assertNoCostLeak("POST /api/orders (retry)", callRaw(t, h, owner, "POST", "/api/orders", req, 200))
+	assertNoCostLeak("GET /api/orders", callRaw(t, h, owner, "GET", "/api/orders", nil, 200))
+	assertNoCostLeak("GET /api/orders/:id", callRaw(t, h, owner, "GET", "/api/orders/"+created.ID, nil, 200))
+	assertNoCostLeak("POST /api/orders/:id/pay", callRaw(t, h, owner, "POST", "/api/orders/"+created.ID+"/pay", nil, 200))
+	assertNoCostLeak("POST /api/orders/:id/pay (repeat)", callRaw(t, h, owner, "POST", "/api/orders/"+created.ID+"/pay", nil, 200))
+
+	// Merchant admin endpoints must still receive costPrice.
+	adminProductsRaw := string(callRaw(t, h, "staff-test", "GET", "/api/admin/products", nil, 200))
+	if !strings.Contains(adminProductsRaw, `"costPrice":2600`) {
+		t.Fatalf("GET /api/admin/products missing expected costPrice snapshot: %s", adminProductsRaw)
+	}
+	adminOrdersRaw := string(callRaw(t, h, "staff-test", "GET", "/api/admin/orders", nil, 200))
+	if !strings.Contains(adminOrdersRaw, `"costPrice":2600`) {
+		t.Fatalf("GET /api/admin/orders missing expected costPrice snapshot: %s", adminOrdersRaw)
+	}
+
+	// Analytics overview must accurately calculate estimated net profit using persisted order CostPrice snapshot.
+	// strawberry-1: Price 3990 * 2 = 7980, Discount 500, Freight 800, Total 8280.
+	// Net goods revenue = 8280 - 800 = 7480; COGS = 2600 * 2 = 5200; Profit = 2280 (exact, not fallback).
+	var overview struct {
+		MonthlyRevenue          int  `json:"monthlyRevenue"`
+		EstimatedNetProfit      int  `json:"estimatedNetProfit"`
+		ProfitEstimatedByMargin bool `json:"profitEstimatedByMargin"`
+	}
+	overviewRaw := callRaw(t, h, "staff-test", "GET", "/api/admin/analytics/overview", nil, 200)
+	if err := json.Unmarshal(overviewRaw, &overview); err != nil {
+		t.Fatalf("decode analytics overview: %v", err)
+	}
+	if overview.MonthlyRevenue != 8280 || overview.EstimatedNetProfit != 2280 || overview.ProfitEstimatedByMargin {
+		t.Fatalf("analytics overview profit mismatch: got %+v (raw=%s)", overview, string(overviewRaw))
 	}
 }

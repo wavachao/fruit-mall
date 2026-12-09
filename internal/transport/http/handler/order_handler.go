@@ -43,7 +43,7 @@ func (h *OrderHandler) Create(c *gin.Context) {
 func (h *OrderHandler) List(c *gin.Context) {
 	status := c.Query("status")
 	RunCustomerTx(c, h.store, h.catalogOnly, false, func(u *domain.User, d *repository.StoreData) (any, error) {
-		return service.FilterOrders(d, u.ID, status), nil
+		return h.orders.ListCustomerOrders(u, d, status), nil
 	})
 }
 
