@@ -16,6 +16,7 @@
         <view wx:if="{{choose}}" class="row">选择<view class="chevron"></view></view>
       </view>
       <view class="row">
+        <button wx:if="{{!item.default}}" class="link small" data-id="{{item.id}}" disabled="{{sending}}" bindtap="setDefaultAddress">设为默认</button>
         <button class="link small" data-mode="address" data-id="{{item.id}}" bindtap="go">编辑</button>
         <button class="link small danger" data-id="{{item.id}}" bindtap="deleteAddress">删除</button>
       </view>

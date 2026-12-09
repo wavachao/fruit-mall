@@ -1,5 +1,6 @@
 const m = require('../../lib/mall')
 const pb = require('../../lib/page-base')
+const deliveryHelper = require('../../lib/delivery')
 const catalogService = require('../../services/catalog')
 const authService = require('../../services/auth')
 const tradeService = require('../../services/trade')
@@ -20,6 +21,8 @@ Page({
     cartCount: 0,
     productCartQty: 0,
     favorite: false,
+    shippingGuarantee: deliveryHelper.buildShippingGuaranteeText(null),
+    activeCampaign: null,
     productReviews: [],
     reviewSummary: { totalCount: 0, positiveRate: 0, topTags: [] },
     catalogOnly: m.config.catalogOnly,
@@ -89,7 +92,27 @@ Page({
     const show = data => { if (this.loadRevision === revision && !this._unloaded) this.setData(data) }
     show({ busy: true, error: '' })
     try {
-      const p = m.presentation(await catalogService.getProduct(id))
+      const campaignId = this.data.options && this.data.options.campaign
+      const [rawProduct, store, campaigns] = await Promise.all([
+        catalogService.getProduct(id),
+        catalogService.getStore().catch(() => ({})),
+        (!m.config.catalogOnly && campaignId)
+          ? catalogService.listCampaigns().catch(() => [])
+          : Promise.resolve([])
+      ])
+      const p = m.presentation(rawProduct)
+      const shippingGuarantee = deliveryHelper.buildShippingGuaranteeText(store && store.deliveryConfig)
+      let activeCampaign = null
+      if (!m.config.catalogOnly && campaignId && Array.isArray(campaigns)) {
+        const found = campaigns.find(c => c && c.id === campaignId && c.productId === p.id)
+        if (found) {
+          activeCampaign = {
+            ...found,
+            priceText: m.money(found.price),
+            origText: m.money(found.originalPrice)
+          }
+        }
+      }
       const baseSpecs = (p.skus || []).map(s => ({
         ...s,
         inCartQty: 0,
@@ -101,6 +124,8 @@ Page({
         product: p,
         specs: baseSpecs,
         sku,
+        shippingGuarantee,
+        activeCampaign,
         productCartQty: 0,
         qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)),
         productReviews: [],
@@ -171,6 +196,14 @@ Page({
   productInquiry() {
     if (!this.data.product) return
     m.open('inquiry', { product: this.data.product.id })
+  },
+
+  buyActiveCampaign() {
+    const c = this.data.activeCampaign
+    if (!c || !c.id || !c.skuId) return
+    if (Number(c.stock || 0) <= 0) return m.tip('活动库存已抢光')
+    if (!m.requireLogin(this.currentRoute())) return
+    m.open('checkout', { sku: c.skuId, qty: 1, campaign: c.id })
   },
 
   zoom(event) {

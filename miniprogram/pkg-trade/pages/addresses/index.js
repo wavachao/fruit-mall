@@ -82,6 +82,25 @@ Page({
     wx.navigateBack()
   },
 
+  setDefaultAddress(event) {
+    const id = event.currentTarget.dataset.id
+    const item = (this.data.addressList || []).find(a => a.id === id)
+    if (!item || item.default) return
+    pb.runSubmit(this, async () => {
+      await tradeService.saveAddress(item.id, {
+        name: item.name,
+        phone: item.phone,
+        region: item.region,
+        detail: item.detail,
+        latitude: Number(item.latitude || 0),
+        longitude: Number(item.longitude || 0),
+        default: true
+      })
+      await this.load()
+      m.tip('已设为默认地址')
+    }, { redirect: this.currentRoute() })
+  },
+
   async deleteAddress(event) {
     const id = event.currentTarget.dataset.id
     if (!await m.confirm('删除地址', '删除后下单时将无法选择该地址。')) return

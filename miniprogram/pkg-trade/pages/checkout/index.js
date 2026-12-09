@@ -1,5 +1,6 @@
 const m = require('../../../lib/mall')
 const pb = require('../../../lib/page-base')
+const deliveryHelper = require('../../../lib/delivery')
 const authService = require('../../../services/auth')
 const catalogService = require('../../../services/catalog')
 const tradeService = require('../../../services/trade')
@@ -17,11 +18,11 @@ function buildDeliveryModes(cfg) {
   const c = cfg || {}
   const modes = []
   if (c.localEnabled !== false) {
-    const minTxt = c.localMinOrder ? '满¥' + m.money(c.localMinOrder) + '起送' : '最快30分钟达'
+    const minTxt = c.localMinOrder ? '满¥' + m.money(c.localMinOrder) + '起送' : '支持同城配送'
     modes.push({ id: 'local', name: '同城配送', sub: minTxt })
   }
   if (c.pickupEnabled !== false) {
-    modes.push({ id: 'pickup', name: '到店自提', sub: '0 运费立取' })
+    modes.push({ id: 'pickup', name: '到店自提', sub: '免配送费' })
   }
   if (c.expressEnabled !== false) {
     const freeTxt = c.expressFreeThreshold ? '满¥' + m.money(c.expressFreeThreshold) + '包邮' : '全国直发'
@@ -32,16 +33,20 @@ function buildDeliveryModes(cfg) {
 
 function computeFreightHint(method, cfg, quote) {
   if (!quote) return ''
-  if (method === 'pickup') return '到店自提免运费'
+  if (method === 'pickup') return '到店自提免配送费'
   const c = cfg || {}
-  const threshold = method === 'local' ? Number(c.localFreeThreshold || 0) : Number(c.expressFreeThreshold || 0)
+  if (method === 'local') {
+    const threshold = Number(c.localFreeThreshold || 0)
+    if (!quote.freight) {
+      return threshold > 0 ? '已满 ¥' + m.money(threshold) + ' 免同城配送费' : '免同城配送费'
+    }
+    return threshold > 0 ? '满 ¥' + m.money(threshold) + ' 免同城配送费' : ''
+  }
+  const threshold = Number(c.expressFreeThreshold || 0)
   if (!quote.freight) {
     return threshold > 0 ? '已满 ¥' + m.money(threshold) + ' 包邮' : '免运费'
   }
-  if (threshold > 0) {
-    return '满 ¥' + m.money(threshold) + ' 免运费'
-  }
-  return ''
+  return threshold > 0 ? '满 ¥' + m.money(threshold) + ' 包邮' : ''
 }
 
 Page({
@@ -137,10 +142,14 @@ Page({
       const deliveryMethod = deliveryModes.some(x => x.id === curMethod)
         ? curMethod
         : (deliveryModes[0] ? deliveryModes[0].id : 'express')
-      const timeSlots = Array.isArray(deliveryConfig.timeSlots) && deliveryConfig.timeSlots.length
+      const rawSlots = Array.isArray(deliveryConfig.timeSlots) && deliveryConfig.timeSlots.length
         ? deliveryConfig.timeSlots
         : ['尽快送达（约 30–60 分钟）', '今日下午 14:00–18:00', '明日上午 09:00–12:00']
-      const deliverySlot = this.data.deliverySlot || timeSlots[0] || ''
+      const timeSlots = deliveryHelper.filterAvailableTimeSlots(rawSlots)
+      const prevSlot = this.data.deliverySlot
+      const prevIdx = prevSlot ? timeSlots.indexOf(prevSlot) : -1
+      const slotIndex = prevIdx >= 0 ? prevIdx : 0
+      const deliverySlot = timeSlots[slotIndex] || ''
       const pickupPhone = this.data.pickupPhone || profile.phone || (address && address.phone) || ''
 
       show({
@@ -150,6 +159,7 @@ Page({
         deliveryModes,
         deliveryMethod,
         timeSlots,
+        slotIndex,
         deliverySlot,
         pickupPhone,
         selectedAddress: address

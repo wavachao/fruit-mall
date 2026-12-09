@@ -11,10 +11,9 @@
   </view>
   <view wx:else class="stack">
     <block wx:if="{{items.length}}">
-      <view class="ship-bar {{freeShipReady ? 'ready' : ''}} {{freeShipJustReady ? 'ship-celebrate' : ''}}">
+      <view wx:if="{{showShipBar}}" class="ship-bar {{freeShipReady ? 'ready' : ''}} {{freeShipJustReady ? 'ship-celebrate' : ''}}">
         <view class="row between ship-head">
-          <text wx:if="{{freeShipReady}}">🎉 已满 ¥99，享免配送费</text>
-          <text wx:else>🚚 全场满 ¥99 包邮，再买 ¥{{freeShipGap}} 即可免 ¥8 运费</text>
+          <text>{{freeShipBarText}}</text>
           <text class="ship-pct">{{freeShipPercent}}%</text>
         </view>
         <view class="ship-track">
@@ -53,7 +52,7 @@
         </button>
         <view class="grow cart-total-stack">
           <view class="cart-total-line">合计 <text class="price cart-total-price">¥{{selectedTotal}}</text></view>
-          <text class="tiny muted cart-ship-sub">{{selectedPieceCount ? (freeShipReady ? '已享免运费' : '不含运费 ¥8') : '请选择结算商品'}}</text>
+          <text class="tiny muted cart-ship-sub">{{cartShipSub}}</text>
         </view>
         <button class="primary cart-checkout-btn" hover-class="spring-btn" hover-stay-time="60" disabled="{{!selectedPieceCount}}" bindtap="checkoutCart">去结算 ({{selectedPieceCount}})</button>
       </view>
@@ -61,7 +60,7 @@
     <view wx:else class="empty empty-state">
       <view class="empty-icon">🛒</view>
       <text class="empty-title">购物车还是空的</text>
-      <text class="empty-desc">满 ¥99 即享冷链免配送费</text>
+      <text class="empty-desc">{{emptyShippingTip}}</text>
       <button class="primary empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
     </view>
   </view>
