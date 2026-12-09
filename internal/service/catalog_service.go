@@ -157,6 +157,7 @@ func (s *CatalogService) GetStore() (domain.StoreProfile, error) {
 			}
 			st = def
 		}
+		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
 		return st, nil
 	})
 	if err != nil {

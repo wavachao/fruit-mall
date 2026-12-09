@@ -324,7 +324,7 @@ func TestDiffStoreDataNilAndFull(t *testing.T) {
 	if !ins.HasChanges() {
 		t.Fatal("DiffStoreData(nil, full) must have changes")
 	}
-	if !ins.StoreProfileChanged || ins.StoreProfile != full.Store {
+	if !ins.StoreProfileChanged || !storeProfileEqual(ins.StoreProfile, full.Store) {
 		t.Fatalf("expected StoreProfile upsert, got changed=%v profile=%+v", ins.StoreProfileChanged, ins.StoreProfile)
 	}
 	if len(ins.UpsertCategories) != 2 || len(ins.DeleteCategories) != 0 {
@@ -380,7 +380,7 @@ func TestDiffStoreDataNilAndFull(t *testing.T) {
 	if !del.HasChanges() {
 		t.Fatal("DiffStoreData(full, nil) must have changes")
 	}
-	if !del.StoreProfileChanged || del.StoreProfile != (domain.StoreProfile{}) {
+	if !del.StoreProfileChanged || !storeProfileEqual(del.StoreProfile, domain.StoreProfile{}) {
 		t.Fatalf("expected StoreProfile reset, got changed=%v profile=%+v", del.StoreProfileChanged, del.StoreProfile)
 	}
 	if !slices.Equal(del.DeleteCategories, []string{"fruit", "gift"}) ||

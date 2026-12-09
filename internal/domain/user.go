@@ -3,12 +3,14 @@ package domain
 import "time"
 
 type Address struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Phone   string `json:"phone"`
-	Region  string `json:"region"`
-	Detail  string `json:"detail"`
-	Default bool   `json:"default"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Phone     string  `json:"phone"`
+	Region    string  `json:"region"`
+	Detail    string  `json:"detail"`
+	Latitude  float64 `json:"latitude,omitempty"`
+	Longitude float64 `json:"longitude,omitempty"`
+	Default   bool    `json:"default"`
 }
 
 type Coupon struct {
@@ -45,12 +47,13 @@ type DrawResult struct {
 }
 
 type User struct {
-	ID        string      `json:"id"`
-	Name      string      `json:"name"`
-	Phone     string      `json:"phone,omitempty"`
-	Avatar    string      `json:"avatar,omitempty"`
-	AuthType  string      `json:"authType,omitempty"`
-	Cart      []CartEntry `json:"cart"`
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	Phone        string      `json:"phone,omitempty"`
+	Avatar       string      `json:"avatar,omitempty"`
+	AuthType     string      `json:"authType,omitempty"`
+	WeChatOpenID string      `json:"wechatOpenId,omitempty"`
+	Cart         []CartEntry `json:"cart"`
 	Addresses []Address   `json:"addresses"`
 	Favorites []string    `json:"favorites"`
 	History   []string    `json:"history"`

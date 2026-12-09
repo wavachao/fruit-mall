@@ -26,6 +26,10 @@ function getOrder(id) {
   return http.account('/orders/' + encodeURIComponent(id), 'GET')
 }
 
+function getOrderDelivery(id, refresh = false) {
+  return http.account('/orders/' + encodeURIComponent(id) + '/delivery' + (refresh ? '?refresh=1' : ''), 'GET')
+}
+
 function orderAction(id, action, body = {}) {
   return http.account('/orders/' + encodeURIComponent(id) + '/' + encodeURIComponent(action), 'POST', body)
 }
@@ -74,6 +78,7 @@ module.exports = {
   createOrder,
   listOrders,
   getOrder,
+  getOrderDelivery,
   orderAction,
   saveAddress,
   deleteAddress,

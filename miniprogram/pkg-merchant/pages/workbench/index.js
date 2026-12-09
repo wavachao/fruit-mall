@@ -580,12 +580,58 @@ Page({
 
   async merchantShip(event) {
     const id = event.currentTarget.dataset.id
-    const tracking = await m.confirm('订单发货', '请输入物流单号（如：顺丰 SF123456）', true)
+    const method = event.currentTarget.dataset.method || 'express'
+    if (method === 'pickup') {
+      const ok = await m.confirm('确认备货完成', '标记后顾客将收到到店自提提示，凭 6 位核销码取货。')
+      if (!ok) return
+      return pb.runSubmit(this, async () => {
+        await m.admin('/orders/' + id + '/ship', 'POST', { method: 'pickup' })
+        await this.load()
+        m.tip('已标记备货完成')
+      }, { merchant: true })
+    }
+    if (method === 'local') {
+      const riderInput = await m.confirm('同城自配派单', '请输入配送员姓名（留空默认「门店配送员」，也可前往 Web 后台呼叫第三方骑手）', true)
+      if (riderInput === false) return
+      return pb.runSubmit(this, async () => {
+        await m.admin('/orders/' + id + '/ship', 'POST', {
+          method: 'local',
+          provider: 'self',
+          riderName: String(riderInput || '').trim() || '门店配送员',
+          riderPhone: (this.data.merchantStore && this.data.merchantStore.phone) || ''
+        })
+        await this.load()
+        m.tip('已指派门店配送员出发')
+      }, { merchant: true })
+    }
+    const tracking = await m.confirm('快递发货', '请输入快递公司及单号（如：顺丰速运 SF123456）', true)
     if (!tracking) return
     pb.runSubmit(this, async () => {
-      await m.admin('/orders/' + id + '/ship', 'POST', { tracking })
+      await m.admin('/orders/' + id + '/ship', 'POST', { method: 'express', tracking })
       await this.load()
-      m.tip('已发货')
+      m.tip('已标记快递发货')
+    }, { merchant: true })
+  },
+
+  async merchantMarkDelivered(event) {
+    const id = event.currentTarget.dataset.id
+    const ok = await m.confirm('标记已送达', '确认该同城配送订单已送达顾客处？')
+    if (!ok) return
+    pb.runSubmit(this, async () => {
+      await m.admin('/orders/' + id + '/deliver', 'POST', {})
+      await this.load()
+      m.tip('已更新为送达状态')
+    }, { merchant: true })
+  },
+
+  async merchantVerifyPickup(event) {
+    const id = event.currentTarget.dataset.id
+    const code = await m.confirm('自提码核销', '请输入顾客出示的 6 位自提核销码', true)
+    if (!code) return
+    pb.runSubmit(this, async () => {
+      await m.admin('/orders/' + id + '/verify-pickup', 'POST', { pickupCode: String(code).trim() })
+      await this.load()
+      m.tip('自提核销成功，订单已完成')
     }, { merchant: true })
   },
 

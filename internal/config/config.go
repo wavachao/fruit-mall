@@ -11,20 +11,33 @@ import (
 
 // Config holds typed runtime settings loaded from environment variables.
 type Config struct {
-	ListenAddr   string
-	DataPath     string
-	DatabaseURL  string
-	UploadsDir   string
-	DBMaxConns   int32
-	DBMinConns   int32
-	Demo         bool
-	CatalogOnly  bool
-	WeChatAppID  string
-	WeChatSecret string
-	AdminKey     string
-	StoreName    string
-	BossUser     string
-	BossPass     string
+	ListenAddr                 string
+	DataPath                   string
+	DatabaseURL                string
+	UploadsDir                 string
+	DBMaxConns                 int32
+	DBMinConns                 int32
+	Demo                       bool
+	CatalogOnly                bool
+	WeChatAppID                string
+	WeChatSecret               string
+	WeChatAPIBase              string
+	WeChatInstantShopID        string
+	WeChatInstantAppSecret     string
+	WeChatInstantDeliveryID    string
+	WeChatInstantProviders     []string
+	WeChatInstantCallbackToken string
+	WeChatUploadShipping       bool
+	Kuaidi100Key               string
+	Kuaidi100Customer          string
+	Kuaidi100APIBase           string
+	TencentMapKey              string
+	TencentMapSK               string
+	TencentMapAPIBase          string
+	AdminKey                   string
+	StoreName                  string
+	BossUser                   string
+	BossPass                   string
 }
 
 // Load reads environment variables into a Config with safe defaults.
@@ -52,21 +65,49 @@ func Load() Config {
 	}
 	dbMaxConns := int32(EnvInt("MALL_DB_MAX_CONNS", 20, 1, 200))
 	dbMinConns := int32(EnvInt("MALL_DB_MIN_CONNS", 2, 0, int(dbMaxConns)))
+	instantDeliveryID := strings.ToUpper(strings.TrimSpace(os.Getenv("WECHAT_INSTANT_DELIVERY_ID")))
+	var instantProviders []string
+	if raw := strings.TrimSpace(os.Getenv("WECHAT_INSTANT_PROVIDERS")); raw != "" {
+		for _, item := range strings.Split(raw, ",") {
+			if v := strings.ToUpper(strings.TrimSpace(item)); v != "" {
+				instantProviders = append(instantProviders, v)
+			}
+		}
+	}
+	if len(instantProviders) == 0 && instantDeliveryID != "" {
+		instantProviders = []string{instantDeliveryID}
+	}
+	if instantDeliveryID == "" && len(instantProviders) > 0 {
+		instantDeliveryID = instantProviders[0]
+	}
 	return Config{
-		ListenAddr:   Env("MALL_LISTEN", "127.0.0.1:8787"),
-		DataPath:     Env("MALL_DATA", "data/store.json"),
-		DatabaseURL:  databaseURL,
-		UploadsDir:   strings.TrimSpace(os.Getenv("MALL_UPLOADS_DIR")),
-		DBMaxConns:   dbMaxConns,
-		DBMinConns:   dbMinConns,
-		Demo:         demo,
-		CatalogOnly:  os.Getenv("MALL_CATALOG_ONLY") == "1",
-		WeChatAppID:  strings.TrimSpace(os.Getenv("WECHAT_APP_ID")),
-		WeChatSecret: strings.TrimSpace(os.Getenv("WECHAT_APP_SECRET")),
-		AdminKey:     adminKey,
-		StoreName:    Env("MALL_STORE_NAME", "鲜果集"),
-		BossUser:     bossUser,
-		BossPass:     bossPass,
+		ListenAddr:                 Env("MALL_LISTEN", "127.0.0.1:8787"),
+		DataPath:                   Env("MALL_DATA", "data/store.json"),
+		DatabaseURL:                databaseURL,
+		UploadsDir:                 strings.TrimSpace(os.Getenv("MALL_UPLOADS_DIR")),
+		DBMaxConns:                 dbMaxConns,
+		DBMinConns:                 dbMinConns,
+		Demo:                       demo,
+		CatalogOnly:                os.Getenv("MALL_CATALOG_ONLY") == "1",
+		WeChatAppID:                strings.TrimSpace(os.Getenv("WECHAT_APP_ID")),
+		WeChatSecret:               strings.TrimSpace(os.Getenv("WECHAT_APP_SECRET")),
+		WeChatAPIBase:              strings.TrimRight(Env("WECHAT_API_BASE", "https://api.weixin.qq.com"), "/"),
+		WeChatInstantShopID:        strings.TrimSpace(os.Getenv("WECHAT_INSTANT_SHOP_ID")),
+		WeChatInstantAppSecret:     strings.TrimSpace(os.Getenv("WECHAT_INSTANT_APP_SECRET")),
+		WeChatInstantDeliveryID:    instantDeliveryID,
+		WeChatInstantProviders:     instantProviders,
+		WeChatInstantCallbackToken: strings.TrimSpace(os.Getenv("WECHAT_INSTANT_CALLBACK_TOKEN")),
+		WeChatUploadShipping:       os.Getenv("WECHAT_UPLOAD_SHIPPING") == "1",
+		Kuaidi100Key:               strings.TrimSpace(os.Getenv("KUAIDI100_KEY")),
+		Kuaidi100Customer:          strings.TrimSpace(os.Getenv("KUAIDI100_CUSTOMER")),
+		Kuaidi100APIBase:           strings.TrimRight(Env("KUAIDI100_API_BASE", "https://poll.kuaidi100.com"), "/"),
+		TencentMapKey:              strings.TrimSpace(os.Getenv("TENCENT_MAP_KEY")),
+		TencentMapSK:               strings.TrimSpace(os.Getenv("TENCENT_MAP_SK")),
+		TencentMapAPIBase:          strings.TrimRight(Env("TENCENT_MAP_API_BASE", "https://apis.map.qq.com"), "/"),
+		AdminKey:                   adminKey,
+		StoreName:                  Env("MALL_STORE_NAME", "鲜果集"),
+		BossUser:                   bossUser,
+		BossPass:                   bossPass,
 	}
 }
 

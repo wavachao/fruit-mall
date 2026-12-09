@@ -112,10 +112,11 @@ func DefaultStoreProfile() domain.StoreProfile {
 		Latitude:    config.Env("MALL_CONTACT_LATITUDE", ""),
 		Longitude:   config.Env("MALL_CONTACT_LONGITUDE", ""),
 		Notice:      "承接单位团购、企业采购、批发合作 · 每日现摘直发 · 满 ¥99 包邮 · 坏果包赔",
-		Hours:       "每日 08:30 – 21:30",
-		Description: name + "深耕社区、链接产地，精选时令水果、南北干货、湖南特产与精品礼盒，支持在线下单、社区团购及企业定制采购。",
-		Views:       411,
-		Likes:       86,
+		Hours:          "每日 08:30 – 21:30",
+		Description:    name + "深耕社区、链接产地，精选时令水果、南北干货、湖南特产与精品礼盒，支持在线下单、社区团购及企业定制采购。",
+		DeliveryConfig: domain.DefaultDeliveryConfig(),
+		Views:          411,
+		Likes:          86,
 	}
 }
 
@@ -166,6 +167,11 @@ func SeedDefaults(d *StoreData, opts SeedOptions) bool {
 		changed = true
 	} else {
 		d.Store.Customized = true
+		normCfg := domain.NormalizeDeliveryConfig(d.Store.DeliveryConfig)
+		if !d.Store.DeliveryConfig.Configured {
+			d.Store.DeliveryConfig = normCfg
+			changed = true
+		}
 	}
 
 	for i := range d.Products {

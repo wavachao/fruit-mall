@@ -1,7 +1,24 @@
 const m = require('../../../lib/mall')
 const pb = require('../../../lib/page-base')
+const catalogService = require('../../../services/catalog')
 const tradeService = require('../../../services/trade')
 const reviewService = require('../../../services/review')
+
+const TRACK_SOURCES = {
+  kuaidi100: '快递100 实时物流',
+  wechat_instant: '微信即时配送实时状态',
+  local_events: '门店履约时间轴'
+}
+
+function formatTraces(list) {
+  return (list || []).map(ev => {
+    const d = ev.time ? new Date(ev.time) : null
+    const timeText = d && !Number.isNaN(d.getTime())
+      ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      : String(ev.time || '').slice(0, 16).replace('T', ' ')
+    return { ...ev, timeText }
+  })
+}
 
 Page({
   data: {
@@ -10,6 +27,12 @@ Page({
     sending: false,
     error: '',
     order: null,
+    store: {},
+    liveTraces: [],
+    displayTraces: [],
+    trackSourceText: '',
+    trackNotice: '',
+    trackLoading: false,
     demo: m.config.demo,
     themeClass: 'theme-light',
     glassClass: 'glass-on'
@@ -58,7 +81,11 @@ Page({
     const show = data => { if (this.loadRevision === revision && !this._unloaded) this.setData(data) }
     show({ busy: true, error: '' })
     try {
-      const ord = m.bindOrder(await tradeService.getOrder(id))
+      const [rawOrder, store] = await Promise.all([
+        tradeService.getOrder(id),
+        catalogService.getStore().catch(() => ({}))
+      ])
+      const ord = m.bindOrder(rawOrder)
       if (ord.status === 'completed' && ord.kind === 'goods') {
         try {
           const statuses = await reviewService.getOrderReviewStatuses(ord.id)
@@ -72,7 +99,16 @@ Page({
           }))
         } catch {}
       }
-      show({ order: ord })
+      show({
+        order: ord,
+        store: store || {},
+        displayTraces: ord.deliveryEvents || [],
+        trackSourceText: '门店履约时间轴',
+        trackNotice: ''
+      })
+      if (ord.kind === 'goods' && (ord.status === 'shipped' || ord.status === 'completed')) {
+        this.fetchTrack(ord.id, false)
+      }
     } catch (error) {
       if (error && error.authRequired) {
         return wx.redirectTo({ url: m.route('login', { redirect: this.currentRoute() }) })
@@ -81,6 +117,54 @@ Page({
     } finally {
       show({ busy: false })
     }
+  },
+
+  async fetchTrack(orderId, refresh = false) {
+    if (!orderId || this.data.trackLoading) return
+    this.setData({ trackLoading: true })
+    try {
+      const view = await tradeService.getOrderDelivery(orderId, refresh)
+      if (this._unloaded) return
+      const traces = view && view.liveTraces && view.liveTraces.length
+        ? (view.source === 'kuaidi100' ? formatTraces(view.liveTraces) : formatTraces(view.liveTraces).reverse())
+        : (this.data.order && this.data.order.deliveryEvents) || []
+      this.setData({
+        liveTraces: traces,
+        displayTraces: traces,
+        trackSourceText: TRACK_SOURCES[view.source] || '履约进度追踪',
+        trackNotice: view.notice || ''
+      })
+      if (refresh) m.tip('轨迹已刷新')
+    } catch (err) {
+      if (refresh) m.tip((err && err.message) || '刷新轨迹失败')
+    } finally {
+      if (!this._unloaded) this.setData({ trackLoading: false })
+    }
+  },
+
+  refreshTrack() {
+    const ord = this.data.order
+    if (!ord || !ord.id) return
+    this.fetchTrack(ord.id, true)
+  },
+
+  callRider() {
+    const phone = this.data.order && this.data.order.riderPhone
+    if (!phone) return
+    wx.makePhoneCall({ phoneNumber: String(phone) })
+  },
+
+  openStoreMap() {
+    const st = this.data.store || {}
+    const lat = Number(st.latitude)
+    const lng = Number(st.longitude)
+    if (!lat || !lng) return m.tip('门店暂未配置地图坐标')
+    wx.openLocation({
+      latitude: lat,
+      longitude: lng,
+      name: st.name || '门店位置',
+      address: st.address || ''
+    })
   },
 
   copyText(event) {
@@ -102,7 +186,8 @@ Page({
     if (action === 'pay' && this.data.demo && !await m.confirm('模拟微信支付', '当前为演示环境，确认后立即完成模拟付款。')) return
     pb.runSubmit(this, async () => {
       const order = await tradeService.orderAction(this.data.order.id, action, body)
-      this.setData({ order: m.bindOrder(order) })
+      const bound = m.bindOrder(order)
+      this.setData({ order: bound, displayTraces: bound.deliveryEvents || [] })
       if (action === 'pay') m.tip('付款成功')
       if (action === 'refund') m.tip('已提交售后申请')
       if (action === 'receive') await this.load()

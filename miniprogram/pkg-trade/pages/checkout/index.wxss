@@ -48,3 +48,47 @@
   background: var(--orange-soft); color: var(--orange);
   border: 1rpx solid var(--orange-border);
 }
+
+/* Delivery Mode Switcher */
+.delivery-mode-bar {
+  display: flex;
+  gap: 12rpx;
+}
+.delivery-mode-tab {
+  flex: 1;
+  padding: 16rpx 12rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+.delivery-mode-tab.active {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+}
+.delivery-mode-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.delivery-mode-tab.active .delivery-mode-title {
+  color: var(--orange);
+}
+.delivery-mode-sub {
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+.pickup-store-box {
+  padding: 16rpx;
+  border-radius: 16rpx;
+  background: var(--surface-soft);
+}
+.pickup-phone-input {
+  text-align: right;
+  font-size: 26rpx;
+  flex: 1;
+  margin-left: 16rpx;
+}

@@ -221,7 +221,7 @@ async function refreshAll(manual = false) {
     const staffPromise = (state.currentMerchant && state.currentMerchant.role === 'owner')
       ? api('/admin/staff').catch(err => { staffError = err.message || '账号列表加载失败'; return []; })
       : Promise.resolve([]);
-    const [stats, categories, products, orders, campaigns, coupons, store, inquiries, staff] = await Promise.all([
+    const [stats, categories, products, orders, campaigns, coupons, store, inquiries, staff, deliveryCapabilities] = await Promise.all([
       api('/admin/stats'),
       api('/admin/categories'),
       api('/admin/products'),
@@ -230,9 +230,10 @@ async function refreshAll(manual = false) {
       api('/admin/coupons'),
       api('/admin/store'),
       api('/admin/inquiries'),
-      staffPromise
+      staffPromise,
+      api('/admin/delivery/capabilities').catch(() => null)
     ]);
-    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff, staffError });
+    Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff, staffError, deliveryCapabilities });
     await Promise.all([
       loadOverview().catch(() => {}),
       loadReplenishment().catch(() => {}),
@@ -362,7 +363,7 @@ function bindEvents() {
       return;
     }
     if (e.key !== 'Escape') return;
-    const order = ['confirmModal', 'shipModal', 'couponModal', 'campaignModal', 'categoryModal', 'productModal'];
+    const order = ['confirmModal', 'trackModal', 'shipModal', 'couponModal', 'campaignModal', 'categoryModal', 'productModal'];
     for (const id of order) {
       if (document.getElementById(id)?.classList.contains('open')) {
         closeModal(id);

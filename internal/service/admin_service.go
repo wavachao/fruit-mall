@@ -373,7 +373,9 @@ func (s *AdminService) DeleteCategory(cid string) ([]domain.Category, error) {
 
 func (s *AdminService) GetStore() (domain.StoreProfile, error) {
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
-		return d.Store, nil
+		st := d.Store
+		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
+		return st, nil
 	})
 	if err != nil {
 		return domain.StoreProfile{}, err
@@ -403,6 +405,18 @@ func (s *AdminService) UpdateStore(req domain.StoreProfile) (domain.StoreProfile
 		}
 		if req.Contact == "" {
 			req.Contact = req.BossName
+		}
+		if !req.DeliveryConfig.Configured &&
+			!req.DeliveryConfig.LocalEnabled && !req.DeliveryConfig.PickupEnabled && !req.DeliveryConfig.ExpressEnabled &&
+			req.DeliveryConfig.LocalMinOrder == 0 && req.DeliveryConfig.LocalBaseFee == 0 && req.DeliveryConfig.ExpressBaseFee == 0 &&
+			len(req.DeliveryConfig.TimeSlots) == 0 && strings.TrimSpace(req.DeliveryConfig.PickupNote) == "" {
+			req.DeliveryConfig = domain.NormalizeDeliveryConfig(d.Store.DeliveryConfig)
+		} else {
+			req.DeliveryConfig.Configured = true
+			req.DeliveryConfig = domain.NormalizeDeliveryConfig(req.DeliveryConfig)
+			if !req.DeliveryConfig.LocalEnabled && !req.DeliveryConfig.PickupEnabled && !req.DeliveryConfig.ExpressEnabled {
+				return nil, domain.ErrInvalid("请至少开启一种履约方式（同城配送、到店自提或快递发货）")
+			}
 		}
 		d.Store = req
 		return d.Store, nil

@@ -100,7 +100,7 @@ func loadRevision(ctx context.Context, q ExecQuerier) (int64, error) {
 func loadStoreProfile(ctx context.Context, q ExecQuerier, d *repository.StoreData) error {
 	rows, err := q.Query(ctx, `
 		SELECT name, boss_name, boss_title, contact, phone, wechat, address,
-		       latitude, longitude, notice, hours, description, views, likes, customized
+		       latitude, longitude, notice, hours, description, delivery_config, views, likes, customized
 		FROM store_profile
 		WHERE id = 1`)
 	if err != nil {
@@ -109,13 +109,22 @@ func loadStoreProfile(ctx context.Context, q ExecQuerier, d *repository.StoreDat
 	defer rows.Close()
 
 	if rows.Next() {
-		var p domain.StoreProfile
+		var (
+			p                 domain.StoreProfile
+			deliveryConfigRaw []byte
+		)
 		if err := rows.Scan(
 			&p.Name, &p.BossName, &p.BossTitle, &p.Contact, &p.Phone, &p.WeChat, &p.Address,
-			&p.Latitude, &p.Longitude, &p.Notice, &p.Hours, &p.Description, &p.Views, &p.Likes, &p.Customized,
+			&p.Latitude, &p.Longitude, &p.Notice, &p.Hours, &p.Description, &deliveryConfigRaw, &p.Views, &p.Likes, &p.Customized,
 		); err != nil {
 			return fmt.Errorf("scan store_profile: %w", err)
 		}
+		if isPresentJSON(deliveryConfigRaw) {
+			if err := json.Unmarshal(deliveryConfigRaw, &p.DeliveryConfig); err != nil {
+				return fmt.Errorf("unmarshal store_profile delivery_config: %w", err)
+			}
+		}
+		p.DeliveryConfig = domain.NormalizeDeliveryConfig(p.DeliveryConfig)
 		d.Store = p
 	}
 	if err := rows.Err(); err != nil {
@@ -345,7 +354,7 @@ func loadMerchantSessions(ctx context.Context, q ExecQuerier, d *repository.Stor
 
 func loadUsers(ctx context.Context, q ExecQuerier, d *repository.StoreData) error {
 	rows, err := q.Query(ctx, `
-		SELECT id, name, phone, avatar, auth_type, password_hash,
+		SELECT id, name, phone, avatar, auth_type, wechat_openid, password_hash,
 		       cart, addresses, favorites, history, follow, points, check_in,
 		       coupons, pass, prizes
 		FROM users`)
@@ -371,7 +380,7 @@ func loadUsers(ctx context.Context, q ExecQuerier, d *repository.StoreData) erro
 			prizesRaw    []byte
 		)
 		if err := rows.Scan(
-			&u.ID, &u.Name, &u.Phone, &u.Avatar, &u.AuthType, &passwordHash,
+			&u.ID, &u.Name, &u.Phone, &u.Avatar, &u.AuthType, &u.WeChatOpenID, &passwordHash,
 			&cartRaw, &addressesRaw, &favoritesRaw, &historyRaw, &u.Follow, &u.Points, &u.CheckIn,
 			&couponsRaw, &passRaw, &prizesRaw,
 		); err != nil {
@@ -446,7 +455,7 @@ func loadOrders(ctx context.Context, q ExecQuerier, d *repository.StoreData) err
 	rows, err := q.Query(ctx, `
 		SELECT id, user_id, request_id, status, kind, campaign_id, items, address, note,
 		       subtotal, freight, coupon_id, discount, pass_used, applied_pass, total,
-		       tracking, refund_reason, previous_state, created_at
+		       tracking, delivery, refund_reason, previous_state, created_at
 		FROM orders`)
 	if err != nil {
 		return fmt.Errorf("query orders: %w", err)
@@ -456,14 +465,15 @@ func loadOrders(ctx context.Context, q ExecQuerier, d *repository.StoreData) err
 	d.Orders = make(map[string]*domain.Order)
 	for rows.Next() {
 		var (
-			o          domain.Order
-			itemsRaw   []byte
-			addressRaw []byte
+			o           domain.Order
+			itemsRaw    []byte
+			addressRaw  []byte
+			deliveryRaw []byte
 		)
 		if err := rows.Scan(
 			&o.ID, &o.UserID, &o.RequestID, &o.Status, &o.Kind, &o.CampaignID, &itemsRaw, &addressRaw, &o.Note,
 			&o.Subtotal, &o.Freight, &o.CouponID, &o.Discount, &o.PassUsed, &o.AppliedPass, &o.Total,
-			&o.Tracking, &o.RefundReason, &o.PreviousState, &o.CreatedAt,
+			&o.Tracking, &deliveryRaw, &o.RefundReason, &o.PreviousState, &o.CreatedAt,
 		); err != nil {
 			return fmt.Errorf("scan order: %w", err)
 		}
@@ -474,6 +484,13 @@ func loadOrders(ctx context.Context, q ExecQuerier, d *repository.StoreData) err
 			if err := json.Unmarshal(addressRaw, &o.Address); err != nil {
 				return fmt.Errorf("unmarshal order %s address: %w", o.ID, err)
 			}
+		}
+		if isPresentJSON(deliveryRaw) {
+			var del domain.DeliveryInfo
+			if err := json.Unmarshal(deliveryRaw, &del); err != nil {
+				return fmt.Errorf("unmarshal order %s delivery: %w", o.ID, err)
+			}
+			o.Delivery = &del
 		}
 		orderCopy := o
 		d.Orders[o.ID] = &orderCopy
@@ -606,13 +623,17 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 	// 1. StoreProfile
 	if diff.StoreProfileChanged {
 		p := diff.StoreProfile
+		deliveryCfgJSON, err := json.Marshal(domain.NormalizeDeliveryConfig(p.DeliveryConfig))
+		if err != nil {
+			return nil, 0, fmt.Errorf("marshal store_profile delivery_config: %w", err)
+		}
 		batch.Queue(`
 			INSERT INTO store_profile (
 				id, name, boss_name, boss_title, contact, phone, wechat, address,
-				latitude, longitude, notice, hours, description, views, likes, customized
+				latitude, longitude, notice, hours, description, delivery_config, views, likes, customized
 			) VALUES (
 				1, $1, $2, $3, $4, $5, $6, $7,
-				$8, $9, $10, $11, $12, $13, $14, $15
+				$8, $9, $10, $11, $12, $13, $14, $15, $16
 			)
 			ON CONFLICT (id) DO UPDATE SET
 				name = EXCLUDED.name,
@@ -627,11 +648,12 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				notice = EXCLUDED.notice,
 				hours = EXCLUDED.hours,
 				description = EXCLUDED.description,
+				delivery_config = EXCLUDED.delivery_config,
 				views = EXCLUDED.views,
 				likes = EXCLUDED.likes,
 				customized = EXCLUDED.customized`,
 			p.Name, p.BossName, p.BossTitle, p.Contact, p.Phone, p.WeChat, p.Address,
-			p.Latitude, p.Longitude, p.Notice, p.Hours, p.Description, p.Views, p.Likes, p.Customized,
+			p.Latitude, p.Longitude, p.Notice, p.Hours, p.Description, deliveryCfgJSON, p.Views, p.Likes, p.Customized,
 		)
 	}
 
@@ -880,19 +902,20 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 		}
 		batch.Queue(`
 			INSERT INTO users (
-				id, name, phone, avatar, auth_type, password_hash,
+				id, name, phone, avatar, auth_type, wechat_openid, password_hash,
 				cart, addresses, favorites, history, follow, points, check_in,
 				coupons, pass, prizes
 			) VALUES (
-				$1, $2, $3, $4, $5, $6,
-				$7, $8, $9, $10, $11, $12, $13,
-				$14, $15, $16
+				$1, $2, $3, $4, $5, $6, $7,
+				$8, $9, $10, $11, $12, $13, $14,
+				$15, $16, $17
 			)
 			ON CONFLICT (id) DO UPDATE SET
 				name = EXCLUDED.name,
 				phone = EXCLUDED.phone,
 				avatar = EXCLUDED.avatar,
 				auth_type = EXCLUDED.auth_type,
+				wechat_openid = EXCLUDED.wechat_openid,
 				password_hash = EXCLUDED.password_hash,
 				cart = EXCLUDED.cart,
 				addresses = EXCLUDED.addresses,
@@ -904,7 +927,7 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				coupons = EXCLUDED.coupons,
 				pass = EXCLUDED.pass,
 				prizes = EXCLUDED.prizes`,
-			u.ID, u.Name, u.Phone, u.Avatar, u.AuthType, row.PasswordHash,
+			u.ID, u.Name, u.Phone, u.Avatar, u.AuthType, u.WeChatOpenID, row.PasswordHash,
 			cartJSON, addressesJSON, favoritesJSON, historyJSON, u.Follow, u.Points, u.CheckIn,
 			couponsJSON, passJSON, prizesJSON,
 		)
@@ -944,15 +967,19 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 		if err != nil {
 			return nil, 0, fmt.Errorf("marshal order %s address: %w", o.ID, err)
 		}
+		deliveryJSON, err := marshalNullableJSON(o.Delivery)
+		if err != nil {
+			return nil, 0, fmt.Errorf("marshal order %s delivery: %w", o.ID, err)
+		}
 		batch.Queue(`
 			INSERT INTO orders (
 				id, user_id, request_id, status, kind, campaign_id, items, address, note,
 				subtotal, freight, coupon_id, discount, pass_used, applied_pass, total,
-				tracking, refund_reason, previous_state, created_at
+				tracking, delivery, refund_reason, previous_state, created_at
 			) VALUES (
 				$1, $2, $3, $4, $5, $6, $7, $8, $9,
 				$10, $11, $12, $13, $14, $15, $16,
-				$17, $18, $19, $20
+				$17, $18, $19, $20, $21
 			)
 			ON CONFLICT (id) DO UPDATE SET
 				user_id = EXCLUDED.user_id,
@@ -971,12 +998,13 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				applied_pass = EXCLUDED.applied_pass,
 				total = EXCLUDED.total,
 				tracking = EXCLUDED.tracking,
+				delivery = EXCLUDED.delivery,
 				refund_reason = EXCLUDED.refund_reason,
 				previous_state = EXCLUDED.previous_state,
 				created_at = EXCLUDED.created_at`,
 			o.ID, o.UserID, o.RequestID, o.Status, o.Kind, o.CampaignID, itemsJSON, addressJSON, o.Note,
 			o.Subtotal, o.Freight, o.CouponID, o.Discount, o.PassUsed, o.AppliedPass, o.Total,
-			o.Tracking, o.RefundReason, o.PreviousState, o.CreatedAt,
+			o.Tracking, deliveryJSON, o.RefundReason, o.PreviousState, o.CreatedAt,
 		)
 	}
 

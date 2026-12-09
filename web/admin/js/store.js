@@ -17,6 +17,7 @@ export const state = {
   campaigns: [],
   coupons: [],
   store: {},
+  deliveryCapabilities: null,
   inquiries: [],
   staff: [],
   staffError: '',

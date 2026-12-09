@@ -113,6 +113,33 @@ Page({
     })
   },
 
+  pickLocation() {
+    if (typeof wx.chooseLocation !== 'function') {
+      return m.tip('当前环境不支持地图选点，请直接填写详细地址')
+    }
+    this._skipNextShow = true
+    wx.chooseLocation({
+      success: loc => {
+        const cur = this.data.address || {}
+        const detail = [loc.name, loc.address].filter(Boolean).join(' ')
+        this.setData({
+          address: {
+            ...cur,
+            detail: cur.detail ? cur.detail : detail.slice(0, 150),
+            latitude: Number(loc.latitude || 0),
+            longitude: Number(loc.longitude || 0)
+          }
+        })
+        m.tip('已获取精准坐标')
+      },
+      fail: err => {
+        if (err && err.errMsg && err.errMsg.includes('cancel')) return
+        m.tip('地图选点未开通或被取消，可直接填地址保存')
+      },
+      complete: () => { setTimeout(() => { this._skipNextShow = false }, 1000) }
+    })
+  },
+
   saveAddress() {
     const address = this.data.address || {}
     const name = String(address.name || '').trim()

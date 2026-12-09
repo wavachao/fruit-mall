@@ -177,20 +177,30 @@
           </view>
         </scroll-view>
         <view wx:for="{{filteredMerchantOrders}}" wx:key="id" class="panel stack">
-          <view class="row between"><text class="strong">#{{item.number}}</text><text class="tag tag-orange">{{item.label}}</text></view>
+          <view class="row between">
+            <view class="row" style="gap:10rpx">
+              <text class="strong">#{{item.number}}</text>
+              <text wx:if="{{item.deliveryMethodLabel}}" class="tag">{{item.deliveryMethodLabel}}</text>
+            </view>
+            <text class="tag tag-orange">{{item.label}}</text>
+          </view>
           <view wx:for="{{item.items}}" wx:for-item="line" wx:key="sku" class="small">{{line.name}} ({{line.label}}) × {{line.qty}} · ¥{{line.lineTotal}}</view>
-          <view wx:if="{{item.address.name}}" class="tiny muted">收货：{{item.address.name}} {{item.address.phone}} · {{item.address.region}} {{item.address.detail}}</view>
+          <view wx:if="{{item.deliveryMethod === 'pickup'}}" class="tiny muted">自提{{item.pickupPhone ? ' · 手机 ' + item.pickupPhone : ''}}{{item.deliverySlot ? ' · ' + item.deliverySlot : ''}}{{item.pickupCode ? ' · 核销码 ' + item.pickupCode : ''}}</view>
+          <view wx:elif="{{item.address.name}}" class="tiny muted">收货：{{item.address.name}} {{item.address.phone}} · {{item.address.region}} {{item.address.detail}}{{item.distanceText ? '（距门店 ' + item.distanceText + '）' : ''}}</view>
           <view wx:if="{{item.note}}" class="tiny merchant-note-line">备注：{{item.note}}</view>
-          <view wx:if="{{item.tracking}}" class="tiny merchant-tracking-line">🚚 物流单号：{{item.tracking}}</view>
+          <view wx:if="{{item.tracking}}" class="tiny merchant-tracking-line">🚚 {{item.tracking}}</view>
           <view wx:if="{{item.refundReason}}" class="merchant-refund-box">
             <text class="small danger strong">售后原因：{{item.refundReason}}</text>
           </view>
           <view class="row between">
             <text class="price">实付 ¥{{item.totalText}}</text>
-            <view class="row">
-              <button wx:if="{{item.status==='paid'}}" class="primary mini" style="width:auto!important;padding:0 22rpx" data-id="{{item.id}}" bindtap="merchantShip">发货</button>
-              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="secondary mini" style="width:auto!important;padding:0 18rpx" data-id="{{item.id}}" data-act="approve-refund" bindtap="merchantRefundAction">同意退款</button>
-              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="outline-muted mini" style="width:auto!important;padding:0 18rpx" data-id="{{item.id}}" data-act="reject-refund" bindtap="merchantRefundAction">驳回</button>
+            <view class="row" style="gap:10rpx">
+              <button wx:if="{{item.status==='paid' && item.deliveryMethod==='pickup'}}" class="secondary mini" style="width:max-content!important;flex:none;padding:0 20rpx" data-id="{{item.id}}" data-code="{{item.pickupCode}}" bindtap="merchantVerifyPickup">核销自提</button>
+              <button wx:if="{{item.status==='paid'}}" class="primary mini" style="width:max-content!important;flex:none;padding:0 22rpx" data-id="{{item.id}}" data-method="{{item.deliveryMethod}}" bindtap="merchantShip">{{item.deliveryMethod==='pickup' ? '备货完成' : (item.deliveryMethod==='local' ? '同城派单' : '发货')}}</button>
+              <button wx:if="{{item.status==='shipped' && item.deliveryMethod==='pickup'}}" class="secondary mini" style="width:max-content!important;flex:none;padding:0 20rpx" data-id="{{item.id}}" data-code="{{item.pickupCode}}" bindtap="merchantVerifyPickup">核销自提码</button>
+              <button wx:if="{{item.status==='shipped' && item.deliveryMethod==='local' && item.delivery && item.delivery.status !== 'delivered'}}" class="secondary mini" style="width:max-content!important;flex:none;padding:0 20rpx" data-id="{{item.id}}" bindtap="merchantMarkDelivered">标记送达</button>
+              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="secondary mini" style="width:max-content!important;flex:none;padding:0 18rpx" data-id="{{item.id}}" data-act="approve-refund" bindtap="merchantRefundAction">同意退款</button>
+              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="outline-muted mini" style="width:max-content!important;flex:none;padding:0 18rpx" data-id="{{item.id}}" data-act="reject-refund" bindtap="merchantRefundAction">驳回</button>
             </view>
           </view>
         </view>

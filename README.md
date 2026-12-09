@@ -58,7 +58,8 @@
 | **智能补货清单** | ✅ | ✅ | 基于近 30/180 天动销速度预测断货天数（DOS），按「缺货 / 紧急 / 不足」分级预警，自动汇总半月缺口与预计补货资金，支持一键快速补货入库 |
 | **评价审核与回复** | ✅ | — | 待回复提醒、中差评预警筛选、官方回复、精选置顶、违规评价软隐藏（保留审计记录） |
 | **商品、成本与多图画廊** | ✅ | ✅ | 多图拖拽/粘贴上传（JPG/PNG/WebP ≤ 5MB）、SKU 多规格售价/原价/进货成本(`costPrice`)/库存配置、一键上下架与分类管理 |
-| **订单发货与售后审核** | ✅ | ✅ | 录入物流单号发货；审核退款自动返还库存、优惠券与特权卡余额 |
+| **全形态配送与履约管理** | ✅ | ✅ | 支持**同城配送（门店自配 / 微信即时配送呼叫骑手）**、**到店自提（6 位核销码）**、**全国快递（结构化承运商 + 快递100 实时轨迹）**；后台可配起送价、配送半径、阶梯运费、满额包邮与预约时段 |
+| **订单发货与售后审核** | ✅ | ✅ | 快递发货、同城派单/标记送达/取消外部骑手、到店自提核销、查看实时轨迹；审核退款自动返还库存、优惠券与特权卡余额 |
 | **营销活动与优惠券** | ✅ | — | 配置首页「限时抢购」「超值拼团」与免费/积分兑换门店满减券 |
 | **店铺与名片实时配置** | ✅ | ✅ | 修改店名、店长姓名/头衔、电话、地址、经纬度、营业时间、首页公告条与品牌介绍 |
 | **商家与店员权限管理** | ✅ | 改密码 / 微信绑定 | 双轨隔离鉴权、PBKDF2-HMAC-SHA256 哈希、限流防爆破、改密踢出旧设备、店主管理店员子账号 |
@@ -67,8 +68,8 @@
 ### 2. 顾客端：完整生鲜购物、评论与营销闭环
 - **商品浏览与检索**：果园风导购首页、公告条、自营分类、双栏分类页（支持搜索、销量/价格排序、仅看自营、仅看有货）、商品多图与规格表。
 - **购后真实评论系统**：仅限本人已签收实物订单的已购 SKU 发表评价（防刷防重），支持 1–5 星总评 + 新鲜度/甜度口感/包装物流子评分、快捷生鲜标签、顾客安全晒图上传（最多 6 张）、匿名脱敏、1 次追评（「购买 N 天后追评」）、「有用」去重点赞，以及商品详情页好评率/标签/星级筛选。
-- **购物车与下单**：内联步进器一键加购、满 ¥99 自动免 ¥8 运费进度条、收货地址管理（支持微信导入）、优惠券 + 特权卡组合抵扣、服务端统一算价与请求幂等防重下单。
-- **订单与售后**：待付款（支付 / 取消自动释放库存与卡券）→ 待发货 → 待收货（物流单号 / 确认收货）→ 已完成（去评价 / 追加评价 / 申请售后）。
+- **购物车与多形态下单**：内联步进器一键加购、动态包邮进度条、收货地址管理（支持微信导入与地图选点）、结算页自由切换**同城配送（腾讯位置服务真实骑行算距 + 预约时段） / 到店自提（0 运费 + 门店导航） / 全国快递**、优惠券 + 特权卡组合抵扣、服务端统一算价与请求幂等防重下单。
+- **订单履约与售后**：待付款（支付 / 取消自动释放库存与卡券）→ 待发货 / 待自提（自动生成 6 位自提核销码）→ 配送中（同城骑手一键拨号 / 实时快递轨迹刷新 / 完整时间轴）→ 已完成（去评价 / 追加评价 / 申请售后）。
 - **营销互动**：每日签到（+10 积分）、积分换券、领券中心、幸运大转盘、限时秒杀、超值拼团、鲜果特权卡、电子名片一键拨号/分享/存通讯录/点赞。
 - **双模式部署**：支持完整电商模式（`MALL_CATALOG_ONLY=0`）与免登录展示咨询模式（`MALL_CATALOG_ONLY=1`）。
 
@@ -215,6 +216,8 @@ PostgreSQL 相关环境变量：
 | | `POST /api/uploads` · `GET /api/uploads/:name` | 顾客评价晒图安全上传（限流 + MIME 嗅探 ≤ 5MB）与图片访问 |
 | | `POST /api/reviews` · `POST /api/reviews/:id/append` · `POST /api/reviews/:id/helpful` · `GET /api/reviews/mine` · `GET /api/orders/:id/review-status` | 购后核验评价、追评、有用点赞、我的评价与订单待评状态 |
 | | `POST /api/check-in` · `POST /api/coupons` · `POST /api/draw` · `POST /api/groups` · `POST /api/inquiries` | 签到、领券、抽奖、拼团与咨询留言 |
+| | `GET /api/orders/:id/delivery` · `GET /api/delivery/couriers` | 顾客实时物流/同城骑手轨迹查询与承运商列表 |
+| | `POST /api/webhooks/wechat/instant-delivery` | 微信即时配送骑手状态异步回调（SHA1 验签 + 幂等落库） |
 | **商家管理与 BI** | `POST /api/admin/auth/login` · `GET /api/admin/auth/me` · `POST /api/admin/auth/{logout\|password\|bind-user\|unbind-user}` | 商家鉴权、改密吊销旧会话与绑定微信 |
 | (`Bearer <Merchant Token>`) | `GET/POST/DELETE /api/admin/staff` | 店主管理店员子账号 |
 | | `GET /api/admin/stats` | 实时核心 KPI 概览 |
@@ -223,7 +226,8 @@ PostgreSQL 相关环境变量：
 | | `GET /api/admin/reviews` · `POST /api/admin/reviews/:id/reply` · `PUT /api/admin/reviews/:id/{feature\|visibility}` | 评价管理、商家官方回复、精选置顶与软隐藏 |
 | | `GET/POST/PUT/DELETE /api/admin/products` · `/api/admin/categories` · `POST /api/admin/upload` | 商品（含 `costPrice`）、分类与图片管理 |
 | | `GET/POST/DELETE /api/admin/campaigns` · `/api/admin/coupons` · `GET/PUT /api/admin/store` | 营销活动、优惠券与店铺配置 |
-| | `GET /api/admin/orders` · `POST /api/admin/orders/:id/{ship\|approve-refund\|reject-refund}` · `GET/POST /api/admin/inquiries` | 订单发货/售后审批与留言跟进 |
+| | `GET /api/admin/orders` · `POST /api/admin/orders/:id/{ship\|deliver\|verify-pickup\|cancel-delivery\|approve-refund\|reject-refund}` · `GET /api/admin/orders/:id/delivery` · `POST /api/admin/orders/:id/delivery/quote` · `GET /api/admin/delivery/capabilities` | 全形态履约派单、即时配询价/取消、自提核销、实时轨迹、售后审批与运力能力自检 |
+| | `GET/POST /api/admin/inquiries` | 客户与企采留言跟进 |
 
 ---
 
@@ -242,6 +246,9 @@ PostgreSQL 相关环境变量：
 | `MALL_CATALOG_ONLY` | `0` | 设为 `1` 开启免登录展示与咨询模式（禁用账户与下单接口） |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | — | 生产环境微信小程序登录凭证 |
 | `MALL_STORE_NAME` / `MALL_CONTACT_*` | — | 首次启动时的默认店铺名、联系人、电话、地址与经纬度 |
+| `TENCENT_MAP_KEY` / `TENCENT_MAP_SK` | — | 腾讯位置服务 WebService Key 与可选签名校验 SK（用于地址解析与骑行算距，未配自动降级 Haversine 球面距离） |
+| `KUAIDI100_KEY` / `KUAIDI100_CUSTOMER` | — | 快递100 实时物流查询 API 密钥与客户编号（可选，内置 5 分钟缓存） |
+| `WECHAT_INSTANT_*` / `WECHAT_UPLOAD_SHIPPING` | — | 微信即时配送商户配置（`SHOP_ID` / `APP_SECRET` / `DELIVERY_ID` / `PROVIDERS` / `CALLBACK_TOKEN`）与微信发货信息管理合规上报开关 |
 
 ---
 

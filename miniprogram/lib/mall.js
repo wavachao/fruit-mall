@@ -215,18 +215,63 @@ const statuses = {
   cancelled: '已取消', refunding: '售后审核中', refunded: '已退款'
 }
 
+const deliveryMethodLabels = {
+  local: '同城配送',
+  pickup: '到店自提',
+  express: '全国快递'
+}
+
+const deliveryStatusLabels = {
+  pending: '待备货',
+  ready: '待取货 / 待接单',
+  assigned: '骑手已接单',
+  picked_up: '已取货 / 揽收',
+  delivering: '配送中',
+  delivered: '已送达 / 已核销',
+  cancelled: '已取消'
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 16).replace('T', ' ')
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 function bindOrder(order) {
+  const del = order.delivery || null
+  const method = (del && del.method) || (order.kind === 'goods' ? 'express' : '')
+  const events = ((del && del.events) || []).map(ev => ({
+    ...ev,
+    timeText: formatDateTime(ev.time)
+  })).reverse()
+  const distanceText = del && del.distanceM > 0
+    ? (del.distanceM >= 1000 ? (del.distanceM / 1000).toFixed(1) + ' km' : del.distanceM + ' m')
+    : ''
   return {
     ...order,
     items: (order.items || []).map(bindLine),
-    label: statuses[order.status] || order.status,
+    label: order.status === 'shipped' && method === 'pickup' ? '待到店自提' : (statuses[order.status] || order.status),
     number: (order.id || '').slice(-12).toUpperCase(),
     day: date(order.createdAt),
     totalText: money(order.total),
     subtotalText: money(order.subtotal),
     discountText: money(order.discount),
     freightText: money(order.freight),
-    passText: money(order.passUsed)
+    passText: money(order.passUsed),
+    deliveryMethod: method,
+    deliveryMethodLabel: deliveryMethodLabels[method] || '',
+    deliveryStatusLabel: (del && deliveryStatusLabels[del.status]) || '',
+    deliverySlot: (del && del.slot) || '',
+    distanceText,
+    pickupCode: (del && del.pickupCode) || '',
+    pickupPhone: (del && del.pickupPhone) || '',
+    riderName: (del && del.riderName) || '',
+    riderPhone: (del && del.riderPhone) || '',
+    carrierName: (del && del.carrierName) || '',
+    trackingNo: (del && del.trackingNo) || '',
+    deliveryEvents: events
   }
 }
 

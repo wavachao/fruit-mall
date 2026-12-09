@@ -3,6 +3,7 @@ package repository
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"fruitmall/internal/domain"
 )
@@ -157,8 +158,8 @@ func DiffStoreData(before, after *StoreData) StoreDiff {
 
 	var diff StoreDiff
 
-	// 1. StoreProfile (includes Customized)
-	if before.Store != after.Store {
+	// 1. StoreProfile (includes Customized & DeliveryConfig)
+	if !storeProfileEqual(before.Store, after.Store) {
 		diff.StoreProfileChanged = true
 		diff.StoreProfile = after.Store
 	}
@@ -502,6 +503,7 @@ func userEqual(a, b *domain.User) bool {
 		a.Phone == b.Phone &&
 		a.Avatar == b.Avatar &&
 		a.AuthType == b.AuthType &&
+		a.WeChatOpenID == b.WeChatOpenID &&
 		a.Follow == b.Follow &&
 		a.Points == b.Points &&
 		a.CheckIn == b.CheckIn &&
@@ -512,6 +514,84 @@ func userEqual(a, b *domain.User) bool {
 		slices.Equal(a.Coupons, b.Coupons) &&
 		passEqual(a.Pass, b.Pass) &&
 		slices.EqualFunc(a.Prizes, b.Prizes, prizeEqual)
+}
+
+func deliveryConfigEqual(a, b domain.DeliveryConfig) bool {
+	return a.Configured == b.Configured &&
+		a.LocalEnabled == b.LocalEnabled &&
+		a.LocalMinOrder == b.LocalMinOrder &&
+		a.LocalBaseFee == b.LocalBaseFee &&
+		a.LocalFreeThreshold == b.LocalFreeThreshold &&
+		a.LocalMaxRadiusKM == b.LocalMaxRadiusKM &&
+		a.LocalBaseDistanceKM == b.LocalBaseDistanceKM &&
+		a.LocalExtraFeePerKM == b.LocalExtraFeePerKM &&
+		a.PickupEnabled == b.PickupEnabled &&
+		a.PickupNote == b.PickupNote &&
+		a.ExpressEnabled == b.ExpressEnabled &&
+		a.ExpressBaseFee == b.ExpressBaseFee &&
+		a.ExpressFreeThreshold == b.ExpressFreeThreshold &&
+		slices.Equal(a.TimeSlots, b.TimeSlots)
+}
+
+func storeProfileEqual(a, b domain.StoreProfile) bool {
+	return a.Name == b.Name &&
+		a.BossName == b.BossName &&
+		a.BossTitle == b.BossTitle &&
+		a.Contact == b.Contact &&
+		a.Phone == b.Phone &&
+		a.WeChat == b.WeChat &&
+		a.Address == b.Address &&
+		a.Latitude == b.Latitude &&
+		a.Longitude == b.Longitude &&
+		a.Notice == b.Notice &&
+		a.Hours == b.Hours &&
+		a.Description == b.Description &&
+		a.Views == b.Views &&
+		a.Likes == b.Likes &&
+		a.Customized == b.Customized &&
+		deliveryConfigEqual(a.DeliveryConfig, b.DeliveryConfig)
+}
+
+func timePtrEqual(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
+func deliveryEventEqual(a, b domain.DeliveryEvent) bool {
+	return a.Time.Equal(b.Time) &&
+		a.Status == b.Status &&
+		a.Title == b.Title &&
+		a.Detail == b.Detail &&
+		a.Location == b.Location
+}
+
+func deliveryInfoEqual(a, b *domain.DeliveryInfo) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Method == b.Method &&
+		a.Status == b.Status &&
+		a.Provider == b.Provider &&
+		a.DeliveryID == b.DeliveryID &&
+		a.Slot == b.Slot &&
+		a.DistanceM == b.DistanceM &&
+		a.DistanceSource == b.DistanceSource &&
+		a.CarrierCode == b.CarrierCode &&
+		a.CarrierName == b.CarrierName &&
+		a.TrackingNo == b.TrackingNo &&
+		a.RiderName == b.RiderName &&
+		a.RiderPhone == b.RiderPhone &&
+		a.PickupCode == b.PickupCode &&
+		a.PickupPhone == b.PickupPhone &&
+		a.ExternalOrderID == b.ExternalOrderID &&
+		a.ExternalFee == b.ExternalFee &&
+		a.WeChatUploaded == b.WeChatUploaded &&
+		timePtrEqual(a.ShippedAt, b.ShippedAt) &&
+		timePtrEqual(a.DeliveredAt, b.DeliveredAt) &&
+		timePtrEqual(a.UpdatedAt, b.UpdatedAt) &&
+		slices.EqualFunc(a.Events, b.Events, deliveryEventEqual)
 }
 
 func orderEqual(a, b *domain.Order) bool {
@@ -534,6 +614,7 @@ func orderEqual(a, b *domain.Order) bool {
 		a.AppliedPass == b.AppliedPass &&
 		a.Total == b.Total &&
 		a.Tracking == b.Tracking &&
+		deliveryInfoEqual(a.Delivery, b.Delivery) &&
 		a.RefundReason == b.RefundReason &&
 		a.PreviousState == b.PreviousState &&
 		a.CreatedAt.Equal(b.CreatedAt) &&

@@ -118,21 +118,22 @@ type GroupSession struct {
 }
 
 type StoreProfile struct {
-	Name        string `json:"name"`
-	BossName    string `json:"bossName"`
-	BossTitle   string `json:"bossTitle"`
-	Contact     string `json:"contact"`
-	Phone       string `json:"phone"`
-	WeChat      string `json:"wechat"`
-	Address     string `json:"address"`
-	Latitude    string `json:"latitude"`
-	Longitude   string `json:"longitude"`
-	Notice      string `json:"notice"`
-	Hours       string `json:"hours"`
-	Description string `json:"description"`
-	Views       int    `json:"views"`
-	Likes       int    `json:"likes"`
-	Customized  bool   `json:"-"`
+	Name           string         `json:"name"`
+	BossName       string         `json:"bossName"`
+	BossTitle      string         `json:"bossTitle"`
+	Contact        string         `json:"contact"`
+	Phone          string         `json:"phone"`
+	WeChat         string         `json:"wechat"`
+	Address        string         `json:"address"`
+	Latitude       string         `json:"latitude"`
+	Longitude      string         `json:"longitude"`
+	Notice         string         `json:"notice"`
+	Hours          string         `json:"hours"`
+	Description    string         `json:"description"`
+	DeliveryConfig DeliveryConfig `json:"deliveryConfig"`
+	Views          int            `json:"views"`
+	Likes          int            `json:"likes"`
+	Customized     bool           `json:"-"`
 }
 
 type Benefit struct {

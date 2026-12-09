@@ -14,14 +14,15 @@ import (
 
 type CustomerHandler struct {
 	customer    *service.CustomerService
+	delivery    *service.DeliveryService
 	media       *service.MediaService
 	limiter     *security.Limiter
 	store       repository.Store
 	catalogOnly bool
 }
 
-func NewCustomerHandler(customer *service.CustomerService, media *service.MediaService, limiter *security.Limiter, store repository.Store, catalogOnly bool) *CustomerHandler {
-	return &CustomerHandler{customer: customer, media: media, limiter: limiter, store: store, catalogOnly: catalogOnly}
+func NewCustomerHandler(customer *service.CustomerService, delivery *service.DeliveryService, media *service.MediaService, limiter *security.Limiter, store repository.Store, catalogOnly bool) *CustomerHandler {
+	return &CustomerHandler{customer: customer, delivery: delivery, media: media, limiter: limiter, store: store, catalogOnly: catalogOnly}
 }
 
 func (h *CustomerHandler) Me(c *gin.Context) {
@@ -96,6 +97,9 @@ func (h *CustomerHandler) EditAddress(c *gin.Context) {
 	if err := DecodeJSON(c, &req); err != nil {
 		Respond(c, nil, err)
 		return
+	}
+	if h.delivery != nil {
+		req = h.delivery.EnrichAddressCoordinates(c.Request.Context(), req)
 	}
 	key := c.Param("id")
 	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, _ *repository.StoreData) (any, error) {

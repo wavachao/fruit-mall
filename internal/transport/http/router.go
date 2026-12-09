@@ -18,6 +18,7 @@ type RouterDeps struct {
 	Catalog     *service.CatalogService
 	Customer    *service.CustomerService
 	Orders      *service.OrderService
+	Delivery    *service.DeliveryService
 	Admin       *service.AdminService
 	Media       *service.MediaService
 	Analytics   *service.AnalyticsService
@@ -35,8 +36,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	authH := handler.NewAuthHandler(deps.Auth, deps.Store, deps.CatalogOnly)
 	catalogH := handler.NewCatalogHandler(deps.Catalog, deps.Store, deps.CatalogOnly)
-	customerH := handler.NewCustomerHandler(deps.Customer, deps.Media, deps.Auth.Limiter(), deps.Store, deps.CatalogOnly)
-	orderH := handler.NewOrderHandler(deps.Orders, deps.Store, deps.CatalogOnly)
+	customerH := handler.NewCustomerHandler(deps.Customer, deps.Delivery, deps.Media, deps.Auth.Limiter(), deps.Store, deps.CatalogOnly)
+	orderH := handler.NewOrderHandler(deps.Orders, deps.Delivery, deps.Store, deps.CatalogOnly)
+	deliveryH := handler.NewDeliveryHandler(deps.Delivery, deps.CatalogOnly)
 	adminH := handler.NewAdminHandler(deps.Admin, deps.Media)
 	analyticsH := handler.NewAnalyticsHandler(deps.Analytics)
 	reviewH := handler.NewReviewHandler(deps.Reviews, deps.Store, deps.CatalogOnly)
@@ -64,14 +66,27 @@ func NewRouter(deps RouterDeps) http.Handler {
 			storage = "json"
 		}
 		api.GET("/health", func(c *gin.Context) {
-			c.JSON(http.StatusOK, gin.H{
+			resp := gin.H{
 				"ok":          true,
 				"demo":        deps.Demo,
 				"catalogOnly": deps.CatalogOnly,
 				"wechatLogin": deps.Auth.WeChatConfigured(),
 				"storage":     storage,
-			})
+			}
+			if deps.Delivery != nil {
+				caps := deps.Delivery.Capabilities()
+				resp["delivery"] = gin.H{
+					"wechatInstant":  caps.WeChatInstantReady,
+					"kuaidi100":      caps.Kuaidi100Ready,
+					"tencentLbs":     caps.TencentLBSReady,
+					"distanceEngine": caps.DistanceEngine,
+				}
+			}
+			c.JSON(http.StatusOK, resp)
 		})
+		api.GET("/delivery/couriers", deliveryH.PublicCouriers)
+		api.GET("/webhooks/wechat/instant-delivery", deliveryH.WeChatInstantCallbackVerify)
+		api.POST("/webhooks/wechat/instant-delivery", deliveryH.WeChatInstantCallback)
 		api.POST("/session", authH.SignInWeChat)
 		api.POST("/auth/register", authH.CustomerRegister)
 		api.POST("/auth/login", authH.CustomerLogin)
@@ -114,6 +129,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 			cust.POST("/orders", orderH.Create)
 			cust.GET("/orders", orderH.List)
 			cust.GET("/orders/:id", orderH.Get)
+			cust.GET("/orders/:id/delivery", deliveryH.CustomerTrack)
 			cust.GET("/orders/:id/review-status", reviewH.OrderReviewStatuses)
 			cust.POST("/orders/:id/:action", orderH.Action)
 			cust.POST("/uploads", customerH.CustomerUploadImage)
@@ -192,7 +208,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 			adminOps.POST("/coupons", adminH.SaveCoupon)
 			adminOps.DELETE("/coupons/:id", adminH.DeleteCoupon)
 			adminOps.GET("/orders", orderH.StaffList)
+			adminOps.GET("/orders/:id/delivery", deliveryH.AdminTrack)
+			adminOps.POST("/orders/:id/delivery/quote", deliveryH.AdminPreQuoteInstant)
 			adminOps.POST("/orders/:id/:action", orderH.StaffAction)
+			adminOps.GET("/delivery/capabilities", deliveryH.AdminCapabilities)
 			adminOps.GET("/inquiries", adminH.ListInquiries)
 			adminOps.POST("/inquiries/:id/resolve", adminH.ResolveInquiry)
 		}

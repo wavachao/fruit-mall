@@ -282,7 +282,7 @@ func (t *mockTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.Comm
 			t.store.appliedSet[v] = true
 			t.store.applied = append(t.store.applied, v)
 		}
-	case strings.Contains(sql, "CREATE TABLE IF NOT EXISTS store_meta"):
+	case strings.Contains(sql, "CREATE TABLE IF NOT EXISTS store_meta"), strings.Contains(sql, "ALTER TABLE store_profile"):
 		if len(args) != 0 {
 			return pgconn.CommandTag{}, fmt.Errorf("migration DDL must run with 0 args for simple protocol, got %d", len(args))
 		}
@@ -302,26 +302,31 @@ func (t *mockTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, 
 func TestMigrateRunnerIdempotent(t *testing.T) {
 	ctx := context.Background()
 	store := newMockMigrationStore()
+	allMigrations, err := Migrations()
+	if err != nil {
+		t.Fatalf("Migrations() error = %v", err)
+	}
+	wantCount := len(allMigrations)
 
-	// First run: applies 001_init.sql and records it in schema_migrations.
+	// First run: applies all migrations and records them in schema_migrations.
 	applied, err := Migrate(ctx, store)
 	if err != nil {
 		t.Fatalf("first Migrate() error = %v", err)
 	}
-	if applied != 1 {
-		t.Fatalf("first Migrate() applied = %d, want 1", applied)
+	if applied != wantCount {
+		t.Fatalf("first Migrate() applied = %d, want %d", applied, wantCount)
 	}
 	if store.lockCalls != 1 {
 		t.Fatalf("lockCalls = %d, want 1", store.lockCalls)
 	}
-	if store.ddlCalls != 1 {
-		t.Fatalf("ddlCalls = %d, want 1", store.ddlCalls)
+	if store.ddlCalls != wantCount {
+		t.Fatalf("ddlCalls = %d, want %d", store.ddlCalls, wantCount)
 	}
 	if store.commits != 1 || store.rollbacks != 0 {
 		t.Fatalf("commits=%d rollbacks=%d, want 1/0", store.commits, store.rollbacks)
 	}
-	if !store.appliedSet["001_init.sql"] {
-		t.Fatal("expected 001_init.sql to be recorded in schema_migrations")
+	if !store.appliedSet["001_init.sql"] || !store.appliedSet["002_delivery.sql"] {
+		t.Fatal("expected 001_init.sql and 002_delivery.sql to be recorded in schema_migrations")
 	}
 
 	// Second run: skips already-applied migrations.
@@ -335,8 +340,8 @@ func TestMigrateRunnerIdempotent(t *testing.T) {
 	if store.lockCalls != 2 {
 		t.Fatalf("lockCalls = %d, want 2", store.lockCalls)
 	}
-	if store.ddlCalls != 1 {
-		t.Fatalf("ddlCalls = %d, want 1 (should not re-run 001_init.sql)", store.ddlCalls)
+	if store.ddlCalls != wantCount {
+		t.Fatalf("ddlCalls = %d, want %d (should not re-run applied migrations)", store.ddlCalls, wantCount)
 	}
 	if store.commits != 2 || store.rollbacks != 0 {
 		t.Fatalf("commits=%d rollbacks=%d, want 2/0", store.commits, store.rollbacks)

@@ -10,15 +10,79 @@
     </view>
   </view>
   <view wx:else class="stack">
-    <view wx:if="{{kind === 'goods'}}" class="panel row between" bindtap="chooseAddress" role="button">
-      <view wx:if="{{selectedAddress.id}}" class="grow">
-        <view class="strong">{{selectedAddress.name}}　{{selectedAddress.phone}}</view>
-        <view class="small muted">{{selectedAddress.region}} {{selectedAddress.detail}}</view>
+    <!-- DELIVERY METHOD SWITCHER -->
+    <view wx:if="{{kind === 'goods' && deliveryModes.length}}" class="panel stack" style="gap:16rpx">
+      <view class="delivery-mode-bar">
+        <view
+          wx:for="{{deliveryModes}}"
+          wx:key="id"
+          class="delivery-mode-tab {{deliveryMethod === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectDeliveryMethod"
+        >
+          <text class="delivery-mode-title">{{item.name}}</text>
+          <text class="delivery-mode-sub">{{item.sub}}</text>
+        </view>
       </view>
-      <text wx:else class="strong">📍 添加或选择收货地址</text>
-      <view class="chevron"></view>
+
+      <!-- Pickup Mode Store Info -->
+      <view wx:if="{{deliveryMethod === 'pickup'}}" class="stack" style="gap:14rpx">
+        <view class="pickup-store-box stack" style="gap:8rpx">
+          <view class="row between">
+            <text class="strong">🏪 {{store.name || '鲜果集门店'}}</text>
+            <button wx:if="{{store.latitude && store.longitude}}" class="chip" style="width:max-content !important;flex:none" bindtap="openStoreMap">导航到店</button>
+          </view>
+          <text class="small muted">{{store.address || '请联系门店确认具体取货地址'}}</text>
+          <text wx:if="{{store.hours}}" class="tiny muted">营业时间：{{store.hours}}</text>
+          <text wx:if="{{deliveryConfig.pickupNote}}" class="tiny free-ship-tag" style="align-self:flex-start">{{deliveryConfig.pickupNote}}</text>
+        </view>
+        <view class="rule row between">
+          <text class="small strong">自提联系电话</text>
+          <input class="pickup-phone-input" type="number" maxlength="11" placeholder="11 位手机号（选填）" value="{{pickupPhone}}" bindinput="pickupPhoneInput" />
+        </view>
+        <picker wx:if="{{timeSlots.length}}" mode="selector" range="{{timeSlots}}" value="{{slotIndex}}" bindchange="pickTimeSlot">
+          <view class="rule row between">
+            <text class="small strong">预约自提时间</text>
+            <view class="row">
+              <text class="small muted">{{deliverySlot || timeSlots[0]}}</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+        </picker>
+      </view>
+
+      <!-- Address Card (Local & Express) -->
+      <view wx:else class="stack" style="gap:12rpx">
+        <view class="row between" bindtap="chooseAddress" role="button">
+          <view wx:if="{{selectedAddress.id}}" class="grow">
+            <view class="strong">{{selectedAddress.name}}　{{selectedAddress.phone}}</view>
+            <view class="small muted">{{selectedAddress.region}} {{selectedAddress.detail}}</view>
+            <view wx:if="{{deliveryMethod === 'local' && quote && quote.distanceText}}" class="tiny muted" style="margin-top:4rpx">距门店约 {{quote.distanceText}}</view>
+          </view>
+          <text wx:else class="strong">📍 添加或选择收货地址</text>
+          <view class="chevron"></view>
+        </view>
+        <picker wx:if="{{deliveryMethod === 'local' && timeSlots.length}}" mode="selector" range="{{timeSlots}}" value="{{slotIndex}}" bindchange="pickTimeSlot">
+          <view class="rule row between">
+            <text class="small strong">送达时段</text>
+            <view class="row">
+              <text class="small muted">{{deliverySlot || timeSlots[0]}}</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+        </picker>
+      </view>
     </view>
-    <view wx:if="{{quoteError}}" class="empty">{{quoteError}}<button class="link" bindtap="requote">重试</button></view>
+
+    <view wx:if="{{quoteError}}" class="empty stack" style="gap:12rpx">
+      <text>{{quoteError}}</text>
+      <view class="row" style="justify-content:center;gap:16rpx">
+        <button class="link" bindtap="requote">重新试算</button>
+        <button wx:if="{{deliveryMethod === 'local' && deliveryConfig.expressEnabled}}" class="link" data-id="express" bindtap="selectDeliveryMethod">改用全国快递</button>
+        <button wx:if="{{deliveryMethod !== 'pickup' && deliveryConfig.pickupEnabled}}" class="link" data-id="pickup" bindtap="selectDeliveryMethod">改用到店自提</button>
+      </view>
+    </view>
+
     <view wx:if="{{quote}}" class="panel stack">
       <view class="row between checkout-items-head">
         <text class="small strong">商品清单</text>
@@ -34,6 +98,7 @@
         <text class="strong">¥{{quote.subtotalText}}</text>
       </view>
     </view>
+
     <view wx:if="{{quote && kind === 'goods'}}" class="panel">
       <view class="rule row between" bindtap="chooseCoupon">
         <text>优惠券</text>
@@ -46,16 +111,17 @@
       </view>
       <view wx:if="{{profile.pass.active && profile.pass.balance}}" class="rule row between"><text>使用特权卡抵扣 (余 ¥{{profile.pass.balanceText}})</text><switch checked="{{usePass}}" color="#ff5d22" bindchange="togglePass" /></view>
       <view class="rule row between">
-        <text>配送费</text>
+        <text>{{deliveryMethod === 'pickup' ? '自提费用' : (deliveryMethod === 'local' ? '同城配送费' : '快递运费')}}</text>
         <view class="row" style="gap:8rpx">
-          <text class="tiny {{quote.freight ? 'muted' : 'free-ship-tag'}}">{{quote.freight ? '满 ¥99 免运费' : '已满 ¥99 包邮'}}</text>
+          <text wx:if="{{freightHint}}" class="tiny {{quote.freight ? 'muted' : 'free-ship-tag'}}">{{freightHint}}</text>
           <text>{{quote.freight ? '¥' + quote.freightText : '免运费'}}</text>
         </view>
       </view>
       <view wx:if="{{quote.discount}}" class="rule row between"><text>优惠券抵扣</text><text class="price">−¥{{quote.discountText}}</text></view>
       <view wx:if="{{quote.passUsed}}" class="rule row between"><text>特权卡抵扣</text><text class="price">−¥{{quote.passText}}</text></view>
-      <view class="rule"><input placeholder="选填订单备注（如：希望送货时间）" maxlength="200" value="{{note}}" bindinput="noteInput" /></view>
+      <view class="rule"><input placeholder="选填订单备注（如：放门口 / 挑选偏硬一点的）" maxlength="200" value="{{note}}" bindinput="noteInput" /></view>
     </view>
+
     <view class="fixed checkout-bottom-bar">
       <view class="grow checkout-total-stack">
         <view class="checkout-total-line">
@@ -65,7 +131,7 @@
         </view>
         <text wx:if="{{!calculating && quote && quote.savedTotal > 0}}" class="saved-badge">已省 ¥{{quote.savedTotalText}}</text>
       </view>
-      <button class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{sending || calculating || !quote}}" bindtap="createOrder">{{kind === 'goods' && !selectedAddress.id ? '先选收货地址' : '提交订单'}}</button>
+      <button class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{sending || calculating || !quote}}" bindtap="createOrder">{{kind === 'goods' && deliveryMethod !== 'pickup' && !selectedAddress.id ? '先选收货地址' : '提交订单'}}</button>
     </view>
 
     <!-- COUPON PICKER SHEET -->

@@ -131,6 +131,9 @@ func (s *CustomerService) EditAddress(u *domain.User, key string, req domain.Add
 		!domain.Bounded(req.Region, 2, 100) || !domain.Bounded(req.Detail, 2, 150) {
 		return nil, domain.ErrInvalid("请填写收货人、11 位手机号、地区和详细地址")
 	}
+	if req.Latitude < -90 || req.Latitude > 90 || req.Longitude < -180 || req.Longitude > 180 {
+		return nil, domain.ErrInvalid("收货地址经纬度坐标无效")
+	}
 	if key == "new" {
 		if len(u.Addresses) >= 30 {
 			return nil, domain.ErrConflict("收货地址已达上限")

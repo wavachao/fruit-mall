@@ -1,6 +1,7 @@
 const m = require('../../../lib/mall')
 const pb = require('../../../lib/page-base')
 const authService = require('../../../services/auth')
+const catalogService = require('../../../services/catalog')
 const tradeService = require('../../../services/trade')
 
 function isCouponUnavailableError(error) {
@@ -12,6 +13,37 @@ function isCouponUnavailableError(error) {
   )
 }
 
+function buildDeliveryModes(cfg) {
+  const c = cfg || {}
+  const modes = []
+  if (c.localEnabled !== false) {
+    const minTxt = c.localMinOrder ? '满¥' + m.money(c.localMinOrder) + '起送' : '最快30分钟达'
+    modes.push({ id: 'local', name: '同城配送', sub: minTxt })
+  }
+  if (c.pickupEnabled !== false) {
+    modes.push({ id: 'pickup', name: '到店自提', sub: '0 运费立取' })
+  }
+  if (c.expressEnabled !== false) {
+    const freeTxt = c.expressFreeThreshold ? '满¥' + m.money(c.expressFreeThreshold) + '包邮' : '全国直发'
+    modes.push({ id: 'express', name: '全国快递', sub: freeTxt })
+  }
+  return modes
+}
+
+function computeFreightHint(method, cfg, quote) {
+  if (!quote) return ''
+  if (method === 'pickup') return '到店自提免运费'
+  const c = cfg || {}
+  const threshold = method === 'local' ? Number(c.localFreeThreshold || 0) : Number(c.expressFreeThreshold || 0)
+  if (!quote.freight) {
+    return threshold > 0 ? '已满 ¥' + m.money(threshold) + ' 包邮' : '免运费'
+  }
+  if (threshold > 0) {
+    return '满 ¥' + m.money(threshold) + ' 免运费'
+  }
+  return ''
+}
+
 Page({
   data: {
     options: {},
@@ -19,9 +51,18 @@ Page({
     sending: false,
     error: '',
     profile: {},
+    store: {},
+    deliveryConfig: {},
+    deliveryModes: [],
+    deliveryMethod: 'local',
+    timeSlots: [],
+    slotIndex: 0,
+    deliverySlot: '',
+    pickupPhone: '',
     selectedAddress: {},
     kind: 'goods',
     quote: null,
+    freightHint: '',
     calculating: false,
     quoteError: '',
     checkoutPieceCount: 0,
@@ -83,10 +124,36 @@ Page({
     const show = data => { if (this.loadRevision === revision && !this._unloaded) this.setData(data) }
     show({ busy: true, error: '' })
     try {
-      const profile = m.bindProfile(await authService.getProfile())
+      const [rawProfile, store] = await Promise.all([
+        authService.getProfile(),
+        catalogService.getStore().catch(() => ({}))
+      ])
+      const profile = m.bindProfile(rawProfile)
       const list = profile.addresses || []
       const address = list.find(a => a.id === this.data.selectedAddress.id) || list.find(a => a.default) || list[0] || {}
-      show({ profile, selectedAddress: address })
+      const deliveryConfig = (store && store.deliveryConfig) || {}
+      const deliveryModes = buildDeliveryModes(deliveryConfig)
+      const curMethod = this.data.deliveryMethod
+      const deliveryMethod = deliveryModes.some(x => x.id === curMethod)
+        ? curMethod
+        : (deliveryModes[0] ? deliveryModes[0].id : 'express')
+      const timeSlots = Array.isArray(deliveryConfig.timeSlots) && deliveryConfig.timeSlots.length
+        ? deliveryConfig.timeSlots
+        : ['尽快送达（约 30–60 分钟）', '今日下午 14:00–18:00', '明日上午 09:00–12:00']
+      const deliverySlot = this.data.deliverySlot || timeSlots[0] || ''
+      const pickupPhone = this.data.pickupPhone || profile.phone || (address && address.phone) || ''
+
+      show({
+        profile,
+        store: store || {},
+        deliveryConfig,
+        deliveryModes,
+        deliveryMethod,
+        timeSlots,
+        deliverySlot,
+        pickupPhone,
+        selectedAddress: address
+      })
       if (this.loadRevision === revision) await this.requote()
     } catch (error) {
       if (error && error.authRequired) {
@@ -99,10 +166,14 @@ Page({
   },
 
   orderRequest() {
+    const method = this.data.deliveryMethod || 'express'
     return {
       requestId: this.requestID,
       ...this.draft,
-      addressId: this.data.selectedAddress.id || '',
+      addressId: method === 'pickup' ? '' : (this.data.selectedAddress.id || ''),
+      deliveryMethod: method,
+      deliverySlot: method === 'express' ? '' : (this.data.deliverySlot || ''),
+      pickupPhone: method === 'pickup' ? String(this.data.pickupPhone || '').trim() : '',
       couponId: this.data.couponId || '',
       usePass: this.data.usePass,
       note: this.data.note
@@ -124,6 +195,7 @@ Page({
       const checkoutPieceCount = (boundQuote.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0)
       this.setData({
         quote: boundQuote,
+        freightHint: computeFreightHint(this.data.deliveryMethod, this.data.deliveryConfig, boundQuote),
         checkoutPieceCount,
         eligibleCoupons: (this.data.profile.coupons || []).filter(c => !c.used && c.minimum <= quote.subtotal)
       })
@@ -143,10 +215,45 @@ Page({
     }
   },
 
+  selectDeliveryMethod(event) {
+    const id = event.currentTarget.dataset.id
+    if (!id || id === this.data.deliveryMethod) return
+    this.setData({ deliveryMethod: id })
+    this.requote()
+  },
+
+  pickTimeSlot(event) {
+    const idx = Number(event.detail.value || 0)
+    const slot = (this.data.timeSlots || [])[idx] || ''
+    this.setData({ slotIndex: idx, deliverySlot: slot })
+  },
+
+  pickupPhoneInput(event) {
+    this.setData({ pickupPhone: event.detail.value })
+  },
+
+  openStoreMap() {
+    const st = this.data.store || {}
+    const lat = Number(st.latitude)
+    const lng = Number(st.longitude)
+    if (!lat || !lng) return m.tip('门店暂未配置地图坐标')
+    wx.openLocation({
+      latitude: lat,
+      longitude: lng,
+      name: st.name || '门店位置',
+      address: st.address || ''
+    })
+  },
+
   chooseAddress() {
     wx.navigateTo({
       url: m.route('addresses', { choose: 1 }),
-      events: { addressChosen: address => this.setData({ selectedAddress: address }) }
+      events: {
+        addressChosen: address => {
+          this.setData({ selectedAddress: address })
+          this.requote()
+        }
+      }
     })
   },
 
@@ -174,7 +281,11 @@ Page({
   },
 
   createOrder() {
-    if (this.data.kind !== 'pass' && !this.data.selectedAddress.id) return this.chooseAddress()
+    const isPickup = this.data.deliveryMethod === 'pickup'
+    if (this.data.kind !== 'pass' && !isPickup && !this.data.selectedAddress.id) return this.chooseAddress()
+    if (isPickup && this.data.pickupPhone && !/^1\d{10}$/.test(String(this.data.pickupPhone).trim())) {
+      return m.tip('请填写正确的 11 位自提联系电话')
+    }
     if (this.data.calculating || this.data.quoteError) return
     pb.runSubmit(this, async () => {
       const order = await tradeService.createOrder(this.orderRequest())

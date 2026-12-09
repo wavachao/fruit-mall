@@ -7,6 +7,22 @@ import {
 
 let eventsBound = false;
 
+const METHOD_META = {
+  local: ['同城配送', 'pill-green'],
+  pickup: ['到店自提', 'pill-orange'],
+  express: ['全国快递', 'pill-gray']
+};
+
+const DELIVERY_STATUS_MAP = {
+  pending: '待发货',
+  ready: '待取货 / 待接单',
+  assigned: '骑手已接单',
+  picked_up: '已取货 / 揽收',
+  delivering: '配送中',
+  delivered: '已送达 / 已核销',
+  cancelled: '已取消'
+};
+
 export async function loadOrders() {
   try {
     const [orders, stats] = await Promise.all([
@@ -47,8 +63,10 @@ export function renderOrders() {
   const list = (state.orders || []).filter(o => {
     if (state.orderStatus && o.status !== state.orderStatus) return false;
     if (!q) return true;
+    const del = o.delivery || {};
     const hay = [
       o.id || '', o.tracking || '', o.note || '',
+      del.pickupCode || '', del.trackingNo || '', del.riderName || '', del.pickupPhone || '',
       o.address?.name || '', o.address?.phone || '',
       ...(o.items || []).map(i => i.name || '')
     ].join(' ').toLowerCase();
@@ -65,65 +83,289 @@ export function renderOrders() {
 
   document.getElementById('orderList').innerHTML = list.map(o => {
     const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
+    const del = o.delivery || {};
+    const method = del.method || (o.kind === 'goods' ? 'express' : '');
+    const [mLbl, mCls] = METHOD_META[method] || ['', ''];
+    const delStatusLbl = del.status ? (DELIVERY_STATUS_MAP[del.status] || del.status) : '';
+
     const items = (o.items || []).map(i => `
       <div class="row between" style="padding:6px 0;border-bottom:1px dashed var(--line)">
         <span>${esc(i.name)} <span style="color:var(--muted)">(${esc(i.label)} × ${Number(i.qty || 0)})</span></span>
         <span class="price">¥${yuan((i.price || 0) * (i.qty || 0))}</span>
       </div>
     `).join('');
-    const addr = o.address && o.address.name
-      ? `${esc(o.address.name)} ${esc(o.address.phone)} · ${esc(o.address.region)} ${esc(o.address.detail)}`
-      : '虚拟卡券 / 无收货地址';
+
+    let addrLine = '';
+    if (method === 'pickup') {
+      addrLine = `到店自提${del.pickupPhone ? ` · 联系手机 ${esc(del.pickupPhone)}` : ''}${del.slot ? ` · 预约 ${esc(del.slot)}` : ''}`;
+    } else if (o.address && o.address.name) {
+      const distText = del.distanceM ? ` · 距门店 ${(del.distanceM / 1000).toFixed(1)} km` : '';
+      const slotText = del.slot ? ` · ${esc(del.slot)}` : '';
+      addrLine = `${esc(o.address.name)} ${esc(o.address.phone)} · ${esc(o.address.region)} ${esc(o.address.detail)}${distText}${slotText}`;
+    } else {
+      addrLine = '虚拟卡券 / 无收货地址';
+    }
+
+    const deliveryDetailLines = [];
+    if (method === 'pickup' && del.pickupCode) {
+      deliveryDetailLines.push(`<div style="font-size:13px;color:var(--accent-ink, #c2410c);margin-top:4px;font-weight:700">自提核销码：${esc(del.pickupCode)}</div>`);
+    }
+    if (del.riderName) {
+      deliveryDetailLines.push(`<div style="font-size:13px;color:var(--green-ink);margin-top:3px;font-weight:600">同城配送员：${esc(del.riderName)} ${esc(del.riderPhone || '')}${del.externalOrderId ? ` · 运单 ${esc(del.externalOrderId)}` : ''}</div>`);
+    } else if (o.tracking) {
+      deliveryDetailLines.push(`<div style="font-size:13px;color:var(--green-ink);margin-top:3px;font-weight:600">履约信息：${esc(o.tracking)}</div>`);
+    }
+    if (del.wechatUploaded) {
+      deliveryDetailLines.push(`<div style="font-size:12px;color:var(--muted);margin-top:2px">✓ 已同步上报微信发货信息管理</div>`);
+    }
+
+    const actions = [];
+    if (o.status === 'paid' && o.kind === 'goods') {
+      if (method === 'pickup') {
+        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}" data-code="${esc(del.pickupCode || '')}">核销自提完成</button>`);
+        actions.push(`<button type="button" class="btn-ghost btn-sm" data-action="open-ship-modal" data-id="${esc(o.id)}">标记备货完成</button>`);
+      } else {
+        actions.push(`<button type="button" class="btn-primary btn-sm" data-action="open-ship-modal" data-id="${esc(o.id)}">${method === 'local' ? '同城派单发货' : '填写单号发货'}</button>`);
+      }
+    }
+    if (o.status === 'shipped' && o.kind === 'goods') {
+      actions.push(`<button type="button" class="btn-ghost btn-sm" data-action="view-track" data-id="${esc(o.id)}">查看轨迹</button>`);
+      if (method === 'pickup') {
+        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}" data-code="${esc(del.pickupCode || '')}">核销自提码</button>`);
+      } else if (method === 'local' && del.status !== 'delivered') {
+        actions.push(`<button type="button" class="btn-green btn-sm" data-action="mark-delivered" data-id="${esc(o.id)}">标记已送达</button>`);
+      }
+      if (del.provider === 'wechat_instant' && del.externalOrderId && del.status !== 'delivered') {
+        actions.push(`<button type="button" class="btn-danger btn-sm" data-action="cancel-instant" data-id="${esc(o.id)}">取消外部骑手</button>`);
+      }
+    } else if (o.status === 'completed' && o.kind === 'goods' && (o.tracking || (del.events && del.events.length))) {
+      actions.push(`<button type="button" class="btn-ghost btn-sm" data-action="view-track" data-id="${esc(o.id)}">履约记录</button>`);
+    }
+    if (o.status === 'refunding') {
+      actions.push(`<button type="button" class="btn-green btn-sm" data-action="order-act" data-id="${esc(o.id)}" data-act="approve-refund">同意退款</button>`);
+      actions.push(`<button type="button" class="btn-danger btn-sm" data-action="order-act" data-id="${esc(o.id)}" data-act="reject-refund">驳回售后</button>`);
+    }
+
     return `<div class="card">
       <div class="row between" style="margin-bottom:10px">
-        <div class="row" style="gap:8px">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
           <b>订单 #${esc(shortOrderId(o.id))}</b>
           <span class="pill ${esc(cls)}">${esc(lbl)}</span>
+          ${mLbl ? `<span class="pill ${esc(mCls)}">${esc(mLbl)}</span>` : ''}
+          ${delStatusLbl && o.status === 'shipped' ? `<span class="pill pill-gray">${esc(delStatusLbl)}</span>` : ''}
         </div>
         <div style="font-size:12px;color:var(--muted)">${esc((o.createdAt || '').slice(0, 19).replace('T', ' '))}</div>
       </div>
       ${items}
-      <div style="margin-top:10px;font-size:13px;color:var(--muted)">收货：${addr}</div>
+      <div style="margin-top:10px;font-size:13px;color:var(--muted)">履约：${addrLine}</div>
       ${o.note ? `<div style="font-size:13px;color:var(--muted);margin-top:3px">备注：${esc(o.note)}</div>` : ''}
-      ${o.tracking ? `<div style="font-size:13px;color:var(--green-ink);margin-top:3px;font-weight:600">物流单号：${esc(o.tracking)}</div>` : ''}
+      ${deliveryDetailLines.join('')}
       ${o.refundReason ? `<div style="font-size:13px;color:var(--danger-ink);margin-top:3px">售后原因：${esc(o.refundReason)}</div>` : ''}
-      <div class="row between" style="margin-top:14px">
+      <div class="row between" style="margin-top:14px;flex-wrap:wrap;gap:10px">
         <div>实付 <b class="price" style="font-size:18px">¥${yuan(o.total)}</b> <span style="font-size:12px;color:var(--muted)">(含运费 ¥${yuan(o.freight)}${o.discount ? `，券减 ¥${yuan(o.discount)}` : ''}${o.passUsed ? `，卡抵 ¥${yuan(o.passUsed)}` : ''})</span></div>
-        <div class="row" style="gap:8px">
-          ${o.status === 'paid' ? `<button type="button" class="btn-primary btn-sm" data-action="open-ship-modal" data-id="${esc(o.id)}">填写单号发货</button>` : ''}
-          ${o.status === 'refunding' ? `<button type="button" class="btn-green btn-sm" data-action="order-act" data-id="${esc(o.id)}" data-act="approve-refund">同意退款</button><button type="button" class="btn-danger btn-sm" data-action="order-act" data-id="${esc(o.id)}" data-act="reject-refund">驳回售后</button>` : ''}
-        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${actions.join('')}</div>
       </div>
     </div>`;
   }).join('') || emptyOrdersHtml;
 }
 
+function syncShipModalFields() {
+  const method = document.getElementById('shipMethod')?.value || 'express';
+  const provider = document.getElementById('shipLocalProvider')?.value || 'self';
+  document.getElementById('shipExpressFields')?.classList.toggle('hidden', method !== 'express');
+  document.getElementById('shipLocalFields')?.classList.toggle('hidden', method !== 'local');
+  document.getElementById('shipPickupFields')?.classList.toggle('hidden', method !== 'pickup');
+  document.getElementById('shipSelfRiderFields')?.classList.toggle('hidden', provider !== 'self');
+  document.getElementById('shipInstantFields')?.classList.toggle('hidden', provider !== 'wechat_instant');
+
+  const btn = document.getElementById('shipSubmitBtn');
+  if (btn) {
+    if (method === 'pickup') btn.textContent = '确认备货完成';
+    else if (method === 'local' && provider === 'wechat_instant') btn.textContent = '呼叫骑手并派单';
+    else if (method === 'local') btn.textContent = '确认门店自配出发';
+    else btn.textContent = '确认快递发货';
+  }
+}
+
 export function openShipModal(id) {
   const o = state.orders.find(x => x.id === id);
+  const del = o?.delivery || {};
+  const method = del.method || 'express';
   document.getElementById('shipOrderId').value = id;
+  document.getElementById('shipMethod').value = method;
   document.getElementById('shipTracking').value = '';
-  const addr = o && o.address?.name ? `${o.address.name} (${o.address.phone}) · ${o.address.region} ${o.address.detail}` : '无收货地址';
-  document.getElementById('shipOrderMeta').textContent = `订单 #${shortOrderId(id)} · 收货人：${addr}`;
+  document.getElementById('shipRiderName').value = '';
+  document.getElementById('shipRiderPhone').value = (state.store && state.store.phone) || '';
+  document.getElementById('shipNote').value = '';
+  const quoteEl = document.getElementById('shipInstantQuoteText');
+  if (quoteEl) {
+    const ready = !!state.deliveryCapabilities?.wechatInstantReady;
+    quoteEl.textContent = ready
+      ? '微信即时配送已就绪，可先点击查询实时运力报价'
+      : '提示：未配置 WECHAT_INSTANT_* 密钥，目前请使用「门店自配」';
+  }
+  const providerSel = document.getElementById('shipLocalProvider');
+  if (providerSel) {
+    providerSel.value = state.deliveryCapabilities?.wechatInstantReady ? 'wechat_instant' : 'self';
+  }
+  const addr = method === 'pickup'
+    ? `到店自提（核销码 ${del.pickupCode || '自动生成'}）`
+    : (o && o.address?.name ? `${o.address.name} (${o.address.phone}) · ${o.address.region} ${o.address.detail}` : '无收货地址');
+  document.getElementById('shipOrderMeta').textContent = `订单 #${shortOrderId(id)} · ${addr}`;
+  syncShipModalFields();
   openModal('shipModal');
-  setTimeout(() => document.getElementById('shipTracking').focus(), 120);
+  if (method === 'express') {
+    setTimeout(() => document.getElementById('shipTracking')?.focus(), 120);
+  }
+}
+
+export async function quoteInstantDelivery() {
+  const id = document.getElementById('shipOrderId').value;
+  const deliveryId = document.getElementById('shipInstantDeliveryId').value;
+  const btn = document.getElementById('shipQuoteBtn');
+  const out = document.getElementById('shipInstantQuoteText');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  out.textContent = '正在向微信即时配送询价…';
+  try {
+    const res = await api(`/admin/orders/${id}/delivery/quote`, 'POST', { deliveryId });
+    out.textContent = `实时报价：¥${yuan(res.fee)} · 预计 ${res.dispatchMin || 30} 分钟送达${res.distanceM ? ` · 约 ${(res.distanceM / 1000).toFixed(1)} km` : ''}`;
+  } catch (e) {
+    out.textContent = e.message;
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 export async function confirmShip() {
   const id = document.getElementById('shipOrderId').value;
-  const tracking = document.getElementById('shipTracking').value.trim();
-  if (!tracking) return toast('请填写快递公司及物流单号', 'error');
+  const method = document.getElementById('shipMethod').value;
+  const note = document.getElementById('shipNote').value.trim();
+  const payload = { method, note };
+
+  if (method === 'express') {
+    const carrierSel = document.getElementById('shipCarrier');
+    const carrierCode = carrierSel.value;
+    const carrierName = carrierSel.options[carrierSel.selectedIndex]?.text || '';
+    const trackingNo = document.getElementById('shipTracking').value.trim();
+    if (!trackingNo) return toast('请填写快递单号', 'error');
+    payload.carrierCode = carrierCode;
+    payload.carrierName = carrierName;
+    payload.trackingNo = trackingNo;
+    payload.tracking = `${carrierName} ${trackingNo}`.trim();
+  } else if (method === 'local') {
+    const provider = document.getElementById('shipLocalProvider').value;
+    payload.provider = provider;
+    if (provider === 'wechat_instant') {
+      payload.deliveryId = document.getElementById('shipInstantDeliveryId').value;
+      payload.cargoWeightG = Number(document.getElementById('shipCargoWeight').value) || 1500;
+    } else {
+      payload.riderName = document.getElementById('shipRiderName').value.trim();
+      payload.riderPhone = document.getElementById('shipRiderPhone').value.trim();
+    }
+  }
+
   const btn = document.getElementById('shipSubmitBtn');
   if (btn.disabled) return;
   btn.disabled = true;
   try {
-    await api(`/admin/orders/${id}/ship`, 'POST', { tracking });
+    await api(`/admin/orders/${id}/ship`, 'POST', payload);
     closeModal('shipModal');
-    toast('订单已标记发货', 'success');
+    toast(method === 'pickup' ? '已通知顾客到店自提' : '订单已派单发货', 'success');
     appHooks.refreshAll();
   } catch (e) {
     toast(e.message, 'error');
   } finally {
     btn.disabled = false;
+  }
+}
+
+export async function markDelivered(id) {
+  const ok = await askConfirm({
+    title: '确认同城已送达',
+    message: `确定标记订单 #${shortOrderId(id)} 已送达顾客处？系统将写入送达时间轴并通知顾客确认收货。`,
+    okText: '确认已送达',
+    danger: false
+  });
+  if (!ok) return;
+  try {
+    await api(`/admin/orders/${id}/deliver`, 'POST', {});
+    toast('已更新为送达状态', 'success');
+    appHooks.refreshAll();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+export async function verifyPickupOrder(id, presetCode) {
+  const code = window.prompt(`请输入顾客出示的 6 位自提核销码（订单 #${shortOrderId(id)}）：`, presetCode || '');
+  if (code == null) return;
+  const trimmed = code.trim();
+  if (!trimmed) return toast('请输入核销码', 'error');
+  try {
+    await api(`/admin/orders/${id}/verify-pickup`, 'POST', { pickupCode: trimmed });
+    toast('自提核销成功，订单已完成', 'success');
+    appHooks.refreshAll();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+export async function cancelInstant(id) {
+  const ok = await askConfirm({
+    title: '取消外部骑手派单',
+    message: `确定取消订单 #${shortOrderId(id)} 的微信即时配送骑手？取消后订单将回退至待发货状态，可重新指派门店自配或再次呼叫骑手。`,
+    okText: '确认取消骑手',
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    await api(`/admin/orders/${id}/cancel-delivery`, 'POST', { reason: '商家取消外部骑手' });
+    toast('已取消外部骑手派单', 'success');
+    appHooks.refreshAll();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+export async function viewTrack(id) {
+  const body = document.getElementById('trackModalBody');
+  body.innerHTML = '<div class="hint">正在查询实时物流与履约轨迹…</div>';
+  openModal('trackModal');
+  try {
+    const view = await api(`/admin/orders/${id}/delivery?refresh=1`);
+    const del = view.delivery || {};
+    const traces = (view.liveTraces && view.liveTraces.length ? view.liveTraces : (del.events || []));
+    const sourceMap = { kuaidi100: '快递100 实时轨迹', wechat_instant: '微信即时配送实时状态', local_events: '门店履约记录' };
+    const summaryParts = [];
+    if (del.carrierName || del.trackingNo) summaryParts.push(`快递：${esc(del.carrierName || '')} ${esc(del.trackingNo || '')}`);
+    if (del.riderName) summaryParts.push(`配送员：${esc(del.riderName)} ${esc(del.riderPhone || '')}`);
+    if (del.pickupCode) summaryParts.push(`核销码：${esc(del.pickupCode)}`);
+
+    const rowsHtml = traces.length
+      ? traces.slice().reverse().map(ev => `
+          <div style="padding:10px 0;border-bottom:1px dashed var(--line)">
+            <div class="row between">
+              <strong style="font-size:13.5px">${esc(ev.title || ev.status || '状态更新')}</strong>
+              <span style="font-size:12px;color:var(--muted)">${esc((ev.time || '').slice(0, 19).replace('T', ' '))}</span>
+            </div>
+            ${ev.detail ? `<div style="font-size:13px;color:var(--muted);margin-top:3px">${esc(ev.detail)}</div>` : ''}
+            ${ev.location ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(ev.location)}</div>` : ''}
+          </div>
+        `).join('')
+      : '<div class="empty-state">暂无物流轨迹节点</div>';
+
+    body.innerHTML = `
+      <div class="row between" style="margin-bottom:10px">
+        <span class="pill pill-green">${esc(sourceMap[view.source] || view.source)}</span>
+        <span style="font-size:12px;color:var(--muted)">${summaryParts.join(' · ')}</span>
+      </div>
+      ${view.notice ? `<div class="hint" style="margin-top:0;margin-bottom:10px">${esc(view.notice)}</div>` : ''}
+      <div style="max-height:360px;overflow:auto">${rowsHtml}</div>
+    `;
+  } catch (e) {
+    body.innerHTML = `<div class="hint" style="color:var(--danger-ink)">${esc(e.message)}</div>`;
   }
 }
 
@@ -166,16 +408,23 @@ export function handleOrdersAction(act, btn) {
     case 'open-ship-modal':
       openShipModal(btn.dataset.id);
       return true;
-    case 'ship-preset': {
-      const inp = document.getElementById('shipTracking');
-      if (inp) {
-        inp.value = btn.dataset.val + inp.value.replace(/^(顺丰速运|京东物流|中通快递|同城闪送)\s*/, '');
-        inp.focus();
-      }
+    case 'quote-instant-delivery':
+      quoteInstantDelivery();
       return true;
-    }
     case 'confirm-ship':
       confirmShip();
+      return true;
+    case 'mark-delivered':
+      markDelivered(btn.dataset.id);
+      return true;
+    case 'verify-pickup-order':
+      verifyPickupOrder(btn.dataset.id, btn.dataset.code);
+      return true;
+    case 'cancel-instant':
+      cancelInstant(btn.dataset.id);
+      return true;
+    case 'view-track':
+      viewTrack(btn.dataset.id);
       return true;
     case 'order-act':
       orderAct(btn.dataset.id, btn.dataset.act);
@@ -190,6 +439,8 @@ export function bindOrdersEvents() {
   eventsBound = true;
 
   document.getElementById('orderSearch')?.addEventListener('input', renderOrders);
+  document.getElementById('shipMethod')?.addEventListener('change', syncShipModalFields);
+  document.getElementById('shipLocalProvider')?.addEventListener('change', syncShipModalFields);
   document.getElementById('shipTracking')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') confirmShip();
   });

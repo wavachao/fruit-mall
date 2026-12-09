@@ -121,8 +121,10 @@ func BuildUserView(u *domain.User, d *repository.StoreData) domain.UserProfileVi
 			counts.Refunding++
 		}
 	}
+	pubUser := *u
+	pubUser.WeChatOpenID = ""
 	v := domain.UserProfileView{
-		User:        u,
+		User:        &pubUser,
 		OrderCounts: counts,
 		CartCount:   cartCount,
 		CartItems:   items,
@@ -185,14 +187,14 @@ func (s *AuthService) SignInWeChat(ctx context.Context, code string) (map[string
 	if s.catalogOnly {
 		return nil, domain.ErrForbidden("浏览和咨询无需登录")
 	}
-	var userID, authType string
+	var userID, openID, authType string
 	switch {
 	case s.demo && code == "local-demo":
 		userID = "demo-" + domain.RandomID()
 		authType = "demo"
 	case s.appID != "" && s.secret != "" && code != "" && len(code) <= 256:
 		var err error
-		userID, err = s.wechatUser(ctx, code)
+		userID, openID, err = s.wechatUser(ctx, code)
 		if err != nil {
 			return nil, err
 		}
@@ -205,9 +207,14 @@ func (s *AuthService) SignInWeChat(ctx context.Context, code string) (map[string
 		now := time.Now()
 		pruneExpiredCustomerSessions(d, now)
 		if d.Users[userID] == nil {
-			d.Users[userID] = &domain.User{ID: userID, Name: "微信用户", AuthType: authType}
-		} else if d.Users[userID].AuthType == "" {
-			d.Users[userID].AuthType = authType
+			d.Users[userID] = &domain.User{ID: userID, Name: "微信用户", AuthType: authType, WeChatOpenID: openID}
+		} else {
+			if d.Users[userID].AuthType == "" {
+				d.Users[userID].AuthType = authType
+			}
+			if openID != "" {
+				d.Users[userID].WeChatOpenID = openID
+			}
 		}
 		d.Sessions[token] = domain.Session{UserID: userID, Expires: now.Add(CustomerSessionTTL)}
 		return map[string]string{"token": token}, nil
@@ -218,7 +225,7 @@ func (s *AuthService) SignInWeChat(ctx context.Context, code string) (map[string
 	return res.(map[string]string), nil
 }
 
-func (s *AuthService) wechatUser(ctx context.Context, code string) (string, error) {
+func (s *AuthService) wechatUser(ctx context.Context, code string) (string, string, error) {
 	params := url.Values{
 		"appid":      {s.appID},
 		"secret":     {s.secret},
@@ -227,11 +234,11 @@ func (s *AuthService) wechatUser(ctx context.Context, code string) (string, erro
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.weixin.qq.com/sns/jscode2session?"+params.Encode(), nil)
 	if err != nil {
-		return "", domain.ErrBadGateway("微信登录暂不可用")
+		return "", "", domain.ErrBadGateway("微信登录暂不可用")
 	}
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return "", domain.ErrBadGateway("微信登录暂不可用")
+		return "", "", domain.ErrBadGateway("微信登录暂不可用")
 	}
 	defer resp.Body.Close()
 	var reply struct {
@@ -239,13 +246,13 @@ func (s *AuthService) wechatUser(ctx context.Context, code string) (string, erro
 		ErrCode int    `json:"errcode"`
 	}
 	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&reply) != nil {
-		return "", domain.ErrBadGateway("微信登录暂不可用")
+		return "", "", domain.ErrBadGateway("微信登录暂不可用")
 	}
 	if reply.ErrCode != 0 || reply.OpenID == "" {
-		return "", domain.ErrUnauthorized("微信登录凭证无效")
+		return "", "", domain.ErrUnauthorized("微信登录凭证无效")
 	}
 	sum := sha256.Sum256([]byte(s.appID + ":" + reply.OpenID))
-	return hex.EncodeToString(sum[:]), nil
+	return hex.EncodeToString(sum[:]), reply.OpenID, nil
 }
 
 func (s *AuthService) CustomerRegister(limKey, phone, password, name string) (map[string]any, error) {

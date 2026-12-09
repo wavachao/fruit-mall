@@ -23,6 +23,7 @@ func (d *StoreData) Clone() StoreData {
 		Inquiries:  slices.Clone(d.Inquiries),
 	}
 	out.Store.Customized = d.Store.Customized
+	out.Store.DeliveryConfig.TimeSlots = slices.Clone(d.Store.DeliveryConfig.TimeSlots)
 
 	if d.Products != nil {
 		out.Products = make([]domain.Product, len(d.Products))
@@ -130,5 +131,22 @@ func cloneOrder(o *domain.Order) *domain.Order {
 	}
 	cp := *o
 	cp.Items = slices.Clone(o.Items)
+	if o.Delivery != nil {
+		del := *o.Delivery
+		del.Events = slices.Clone(o.Delivery.Events)
+		if o.Delivery.ShippedAt != nil {
+			t := *o.Delivery.ShippedAt
+			del.ShippedAt = &t
+		}
+		if o.Delivery.DeliveredAt != nil {
+			t := *o.Delivery.DeliveredAt
+			del.DeliveredAt = &t
+		}
+		if o.Delivery.UpdatedAt != nil {
+			t := *o.Delivery.UpdatedAt
+			del.UpdatedAt = &t
+		}
+		cp.Delivery = &del
+	}
 	return &cp
 }

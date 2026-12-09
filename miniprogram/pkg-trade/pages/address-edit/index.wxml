@@ -15,6 +15,13 @@
       <view class="field"><text class="strong small">手机号</text><input value="{{address.phone}}" data-id="phone" bindinput="addressInput" type="number" placeholder="11 位手机号" maxlength="11" /></view>
       <view class="field"><text class="strong small">所在地区</text><picker mode="region" value="{{addrRegion}}" bindchange="regionInput">{{address.region || '点击选择省 / 市 / 区'}}</picker></view>
       <view class="field"><text class="strong small">详细地址</text><textarea value="{{address.detail}}" data-id="detail" bindinput="addressInput" placeholder="街道、小区、门牌号" maxlength="150" /></view>
+      <view class="row between" style="padding:12rpx 0">
+        <view class="grow">
+          <view class="strong small">同城定位坐标</view>
+          <text class="tiny muted">{{address.latitude && address.longitude ? '已定位（用于同城配送精准算距）' : '选填 · 用于同城配送自动算距，未选时保存后由服务端自动解析'}}</text>
+        </view>
+        <button class="chip" style="width:max-content !important;flex:none" bindtap="pickLocation">{{address.latitude ? '重新选点' : '地图选点'}}</button>
+      </view>
       <view class="row between"><text>设为默认地址</text><switch data-id="default" checked="{{address.default}}" color="#ff5d22" bindchange="addressInput" /></view>
     </view>
     <button class="outline-muted" bindtap="importAddress">读取微信收货地址</button>

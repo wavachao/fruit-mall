@@ -52,23 +52,27 @@ type Order struct {
 	Discount      int         `json:"discount"`
 	PassUsed      int         `json:"passUsed"`
 	AppliedPass   string      `json:"appliedPass,omitempty"`
-	Total         int         `json:"total"`
-	Tracking      string      `json:"tracking"`
-	RefundReason  string      `json:"refundReason"`
-	PreviousState string      `json:"previousState,omitempty"`
-	CreatedAt     time.Time   `json:"createdAt"`
+	Total         int           `json:"total"`
+	Tracking      string        `json:"tracking"`
+	Delivery      *DeliveryInfo `json:"delivery,omitempty"`
+	RefundReason  string        `json:"refundReason"`
+	PreviousState string        `json:"previousState,omitempty"`
+	CreatedAt     time.Time     `json:"createdAt"`
 }
 
 type OrderRequest struct {
-	RequestID  string      `json:"requestId"`
-	Kind       string      `json:"kind"`
-	CampaignID string      `json:"campaignId,omitempty"`
-	FromCart   bool        `json:"fromCart"`
-	Items      []CartEntry `json:"items"`
-	AddressID  string      `json:"addressId"`
-	CouponID   string      `json:"couponId"`
-	UsePass    bool        `json:"usePass"`
-	Note       string      `json:"note"`
+	RequestID      string      `json:"requestId"`
+	Kind           string      `json:"kind"`
+	CampaignID     string      `json:"campaignId,omitempty"`
+	FromCart       bool        `json:"fromCart"`
+	Items          []CartEntry `json:"items"`
+	AddressID      string      `json:"addressId"`
+	DeliveryMethod string      `json:"deliveryMethod,omitempty"`
+	DeliverySlot   string      `json:"deliverySlot,omitempty"`
+	PickupPhone    string      `json:"pickupPhone,omitempty"`
+	CouponID       string      `json:"couponId"`
+	UsePass        bool        `json:"usePass"`
+	Note           string      `json:"note"`
 }
 
 type OrderCounts struct {

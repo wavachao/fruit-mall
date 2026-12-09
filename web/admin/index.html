@@ -364,6 +364,33 @@
         <div class="field"><label for="stNotice">首页顶部公告条文案</label><input id="stNotice" placeholder="承接单位团购、企业采购..."></div>
         <div class="field" style="margin-bottom:0"><label for="stDesc">品牌 / 官网介绍</label><textarea id="stDesc"></textarea></div>
       </div>
+
+      <div class="card">
+        <div class="card-title">
+          <div class="card-title-left">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></div>
+            <span>配送与履约规则（同城配送 / 到店自提 / 快递发货）</span>
+          </div>
+        </div>
+        <div id="deliveryCapBadges" class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+        <div class="row" style="gap:18px;flex-wrap:wrap;margin-bottom:14px">
+          <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="dlLocalEnabled" checked> 开启同城配送</label>
+          <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="dlPickupEnabled" checked> 开启到店自提</label>
+          <label class="row" style="gap:6px;cursor:pointer;margin:0"><input type="checkbox" id="dlExpressEnabled" checked> 开启全国快递</label>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="dlLocalMin">同城起送价 (元)</label><input id="dlLocalMin" type="number" step="0.01" min="0" value="29"></div>
+          <div class="field"><label for="dlLocalBaseFee">同城基础配送费 (元)</label><input id="dlLocalBaseFee" type="number" step="0.01" min="0" value="5"></div>
+          <div class="field"><label for="dlLocalFree">同城满额包邮 (元，0=不免邮)</label><input id="dlLocalFree" type="number" step="0.01" min="0" value="99"></div>
+          <div class="field"><label for="dlLocalMaxRadius">同城最大配送半径 (公里，0=不限)</label><input id="dlLocalMaxRadius" type="number" step="0.5" min="0" value="5"></div>
+          <div class="field"><label for="dlLocalBaseDist">基础运费包含距离 (公里)</label><input id="dlLocalBaseDist" type="number" step="0.5" min="0" value="3"></div>
+          <div class="field"><label for="dlLocalExtraFee">超出基础距离每公里加价 (元)</label><input id="dlLocalExtraFee" type="number" step="0.01" min="0" value="2"></div>
+          <div class="field"><label for="dlExpressFee">全国快递基础运费 (元)</label><input id="dlExpressFee" type="number" step="0.01" min="0" value="8"></div>
+          <div class="field"><label for="dlExpressFree">全国快递满额包邮 (元，0=不免邮)</label><input id="dlExpressFree" type="number" step="0.01" min="0" value="99"></div>
+        </div>
+        <div class="field"><label for="dlPickupNote">到店自提取货指引</label><input id="dlPickupNote" placeholder="凭 6 位取货码或下单手机号到门店前台核销取货"></div>
+        <div class="field" style="margin-bottom:0"><label for="dlTimeSlots">可选配送 / 自提时段（每行一个时段）</label><textarea id="dlTimeSlots" rows="4" placeholder="尽快送达（约 30–60 分钟）&#10;今日下午 14:00–18:00"></textarea></div>
+      </div>
     </section>
 
     <!-- INQUIRIES -->
@@ -579,27 +606,106 @@
 
 <!-- SHIP ORDER MODAL -->
 <div id="shipModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
-  <div class="modal modal-sm">
+  <div class="modal modal-md">
     <div class="card-title">
-      <span id="shipModalTitle">订单发货</span>
+      <span id="shipModalTitle">订单发货 / 履约派单</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="shipModal">关闭</button>
     </div>
     <input type="hidden" id="shipOrderId">
     <div class="hint" id="shipOrderMeta" style="margin-top:0;margin-bottom:14px"></div>
     <div class="field">
-      <label for="shipTracking">快递公司及物流单号 *</label>
-      <input id="shipTracking" placeholder="如：顺丰速运 SF1234567890">
-      <div class="preset-bar" style="margin-top:8px">
-        <button type="button" class="preset-chip" data-action="ship-preset" data-val="顺丰速运 ">顺丰速运</button>
-        <button type="button" class="preset-chip" data-action="ship-preset" data-val="京东物流 ">京东物流</button>
-        <button type="button" class="preset-chip" data-action="ship-preset" data-val="中通快递 ">中通快递</button>
-        <button type="button" class="preset-chip" data-action="ship-preset" data-val="同城闪送 ">同城闪送</button>
+      <label for="shipMethod">履约方式</label>
+      <select id="shipMethod">
+        <option value="express">全国快递发货</option>
+        <option value="local">同城配送（门店自配 / 微信即时配送）</option>
+        <option value="pickup">到店自提（标记备货完成）</option>
+      </select>
+    </div>
+
+    <!-- Express fields -->
+    <div id="shipExpressFields">
+      <div class="grid-2">
+        <div class="field">
+          <label for="shipCarrier">快递公司 *</label>
+          <select id="shipCarrier">
+            <option value="shunfeng">顺丰速运</option>
+            <option value="jd">京东物流</option>
+            <option value="zhongtong">中通快递</option>
+            <option value="yuantong">圆通速递</option>
+            <option value="yunda">韵达快递</option>
+            <option value="shentong">申通快递</option>
+            <option value="ems">EMS邮政</option>
+            <option value="jtexpress">极兔速递</option>
+            <option value="debangkuaidi">德邦快递</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="shipTracking">快递单号 *</label>
+          <input id="shipTracking" placeholder="如：SF1234567890">
+        </div>
       </div>
+    </div>
+
+    <!-- Local delivery fields -->
+    <div id="shipLocalFields" class="hidden">
+      <div class="field">
+        <label for="shipLocalProvider">同城配送运力</label>
+        <select id="shipLocalProvider">
+          <option value="self">门店自配（指派店员 / 自有配送员）</option>
+          <option value="wechat_instant">微信即时配送（呼叫第三方骑手）</option>
+        </select>
+      </div>
+      <div id="shipSelfRiderFields" class="grid-2">
+        <div class="field"><label for="shipRiderName">配送员姓名</label><input id="shipRiderName" placeholder="如：王师傅（默认：门店配送员）"></div>
+        <div class="field"><label for="shipRiderPhone">配送员手机号</label><input id="shipRiderPhone" placeholder="留空默认门店电话"></div>
+      </div>
+      <div id="shipInstantFields" class="hidden">
+        <div class="grid-2">
+          <div class="field">
+            <label for="shipInstantDeliveryId">即时配送平台</label>
+            <select id="shipInstantDeliveryId">
+              <option value="SFTC">顺丰同城 (SFTC)</option>
+              <option value="DADA">达达快送 (DADA)</option>
+              <option value="SANS">闪送 (SANS)</option>
+              <option value="MTPS">美团配送 (MTPS)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="shipCargoWeight">商品预估重量 (克)</label>
+            <input id="shipCargoWeight" type="number" min="100" step="100" value="1500">
+          </div>
+        </div>
+        <div class="row between" style="margin-bottom:12px">
+          <div id="shipInstantQuoteText" class="hint" style="margin:0">点击右侧按钮可实时向微信即时配送询价</div>
+          <button type="button" id="shipQuoteBtn" class="btn-ghost btn-sm" data-action="quote-instant-delivery">查询实时运力报价</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pickup fields -->
+    <div id="shipPickupFields" class="hidden">
+      <div class="hint" style="margin-top:0;margin-bottom:12px">确认备货完成后，顾客订单页将提示可到店出示 6 位取货核销码取货。</div>
+    </div>
+
+    <div class="field">
+      <label for="shipNote">发货备注（选填）</label>
+      <input id="shipNote" placeholder="如：已放冰袋保温 / 已通知自提">
     </div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="btn-ghost" data-action="close-modal" data-modal="shipModal">取消</button>
       <button type="button" id="shipSubmitBtn" class="btn-primary" data-action="confirm-ship">确认发货</button>
     </div>
+  </div>
+</div>
+
+<!-- TRACKING TIMELINE MODAL -->
+<div id="trackModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="trackModalTitle">
+  <div class="modal modal-md">
+    <div class="card-title">
+      <span id="trackModalTitle">实时物流与配送轨迹</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="trackModal">关闭</button>
+    </div>
+    <div id="trackModalBody"></div>
   </div>
 </div>
 

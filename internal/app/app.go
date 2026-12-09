@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"fruitmall/internal/config"
+	"fruitmall/internal/pkg/deliveryclient"
 	"fruitmall/internal/pkg/security"
 	"fruitmall/internal/repository"
 	"fruitmall/internal/repository/jsonstore"
@@ -31,6 +32,7 @@ type App struct {
 	Catalog        *service.CatalogService
 	Customer       *service.CustomerService
 	Orders         *service.OrderService
+	Delivery       *service.DeliveryService
 	Admin          *service.AdminService
 	Media          *service.MediaService
 	Analytics      *service.AnalyticsService
@@ -95,6 +97,21 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 	catalogSvc := service.NewCatalogService(store, limiter, cfg.CatalogOnly)
 	customerSvc := service.NewCustomerService(store, cfg.Demo)
 	orderSvc := service.NewOrderService(store, cfg.Demo)
+	lbsClient := deliveryclient.NewTencentLBSClient(cfg.TencentMapAPIBase, cfg.TencentMapKey, cfg.TencentMapSK, httpClient)
+	kuaidiClient := deliveryclient.NewKuaidi100Client(cfg.Kuaidi100APIBase, cfg.Kuaidi100Key, cfg.Kuaidi100Customer, httpClient)
+	wechatDeliveryClient := deliveryclient.NewWeChatDeliveryClient(deliveryclient.WeChatDeliveryOptions{
+		APIBase:        cfg.WeChatAPIBase,
+		AppID:          cfg.WeChatAppID,
+		AppSecret:      cfg.WeChatSecret,
+		ShopID:         cfg.WeChatInstantShopID,
+		InstantSecret:  cfg.WeChatInstantAppSecret,
+		DefaultID:      cfg.WeChatInstantDeliveryID,
+		Providers:      cfg.WeChatInstantProviders,
+		CallbackToken:  cfg.WeChatInstantCallbackToken,
+		UploadShipping: cfg.WeChatUploadShipping,
+		HTTPClient:     httpClient,
+	})
+	deliverySvc := service.NewDeliveryService(store, lbsClient, kuaidiClient, wechatDeliveryClient)
 	adminSvc := service.NewAdminService(store)
 	mediaSvc := service.NewMediaService(store)
 	analyticsSvc := service.NewAnalyticsService(store)
@@ -106,6 +123,7 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 		Catalog:     catalogSvc,
 		Customer:    customerSvc,
 		Orders:      orderSvc,
+		Delivery:    deliverySvc,
 		Admin:       adminSvc,
 		Media:       mediaSvc,
 		Analytics:   analyticsSvc,
@@ -123,6 +141,7 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 		Catalog:        catalogSvc,
 		Customer:       customerSvc,
 		Orders:         orderSvc,
+		Delivery:       deliverySvc,
 		Admin:          adminSvc,
 		Media:          mediaSvc,
 		Analytics:      analyticsSvc,

@@ -9,6 +9,14 @@ import (
 	"fruitmall/internal/repository"
 )
 
+// QuoteMeta carries pre-resolved external LBS measurements computed outside store write locks.
+type QuoteMeta struct {
+	DistanceM      int
+	DistanceSource string
+	AddrLat        float64
+	AddrLng        float64
+}
+
 // PricingPolicy implements Strategy pattern for server-authoritative order calculation.
 type PricingPolicy interface {
 	Calculate(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error)
@@ -16,7 +24,11 @@ type PricingPolicy interface {
 
 type StandardPricingPolicy struct{}
 
-func (StandardPricingPolicy) Calculate(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
+func (p StandardPricingPolicy) Calculate(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
+	return p.CalculateWithMeta(u, d, req, QuoteMeta{})
+}
+
+func (StandardPricingPolicy) CalculateWithMeta(u *domain.User, d *repository.StoreData, req domain.OrderRequest, meta QuoteMeta) (*domain.Order, error) {
 	o := &domain.Order{
 		Kind:       req.Kind,
 		CampaignID: req.CampaignID,
@@ -85,15 +97,61 @@ func (StandardPricingPolicy) Calculate(u *domain.User, d *repository.StoreData, 
 		})
 		o.Subtotal += unitPrice * line.Qty
 	}
+	method := strings.TrimSpace(req.DeliveryMethod)
+	if method == "" {
+		method = domain.DeliveryExpress
+	}
+	if !domain.ValidDeliveryMethod(method) {
+		return nil, domain.ErrInvalid("请选择有效的配送方式")
+	}
+	slot := strings.TrimSpace(req.DeliverySlot)
+	if !domain.Bounded(slot, 0, 60) {
+		return nil, domain.ErrInvalid("配送时段过长")
+	}
+	pickupPhone := strings.TrimSpace(req.PickupPhone)
+	if pickupPhone != "" && !domain.MobileRegex.MatchString(pickupPhone) {
+		return nil, domain.ErrInvalid("请填写有效的 11 位自提联系电话")
+	}
 	if req.AddressID != "" {
 		i := slices.IndexFunc(u.Addresses, func(a domain.Address) bool { return a.ID == req.AddressID })
 		if i < 0 {
 			return nil, domain.ErrNotFound("收货地址不存在")
 		}
 		o.Address = u.Addresses[i]
+		if o.Address.Latitude == 0 && o.Address.Longitude == 0 && meta.AddrLat != 0 && meta.AddrLng != 0 {
+			o.Address.Latitude = meta.AddrLat
+			o.Address.Longitude = meta.AddrLng
+		}
 	}
-	if o.Subtotal < domain.FreeShippingThreshold {
-		o.Freight = domain.StandardFreight
+	if method == domain.DeliveryPickup && pickupPhone == "" {
+		if o.Address.Phone != "" {
+			pickupPhone = o.Address.Phone
+		} else if domain.MobileRegex.MatchString(u.Phone) {
+			pickupPhone = u.Phone
+		}
+	}
+
+	distM := meta.DistanceM
+	distSrc := meta.DistanceSource
+	if method == domain.DeliveryLocal && distM <= 0 && o.Address.ID != "" {
+		storeLat, storeLng := parseStoreCoords(d.Store)
+		if storeLat != 0 && storeLng != 0 && o.Address.Latitude != 0 && o.Address.Longitude != 0 {
+			distM, distSrc, _, _ = (*DeliveryService)(nil).ResolveDistance(nil, d.Store, o.Address)
+		}
+	}
+
+	freight, err := CalculateFreight(d.Store.DeliveryConfig, method, o.Subtotal, distM)
+	if err != nil {
+		return nil, err
+	}
+	o.Freight = freight
+	o.Delivery = &domain.DeliveryInfo{
+		Method:         method,
+		Status:         domain.DeliveryStatusPending,
+		Slot:           slot,
+		DistanceM:      distM,
+		DistanceSource: distSrc,
+		PickupPhone:    pickupPhone,
 	}
 	if req.CouponID != "" {
 		i := slices.IndexFunc(u.Coupons, func(c domain.Coupon) bool { return c.ID == req.CouponID })
@@ -144,7 +202,19 @@ func sanitizeCustomerOrders(list []*domain.Order) []*domain.Order {
 }
 
 func (s *OrderService) Quote(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
-	o, err := s.pricing.Calculate(u, d, req)
+	return s.QuoteWithMeta(u, d, req, QuoteMeta{})
+}
+
+func (s *OrderService) QuoteWithMeta(u *domain.User, d *repository.StoreData, req domain.OrderRequest, meta QuoteMeta) (*domain.Order, error) {
+	var (
+		o   *domain.Order
+		err error
+	)
+	if sp, ok := s.pricing.(StandardPricingPolicy); ok {
+		o, err = sp.CalculateWithMeta(u, d, req, meta)
+	} else {
+		o, err = s.pricing.Calculate(u, d, req)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +222,10 @@ func (s *OrderService) Quote(u *domain.User, d *repository.StoreData, req domain
 }
 
 func (s *OrderService) Create(u *domain.User, d *repository.StoreData, req domain.OrderRequest) (*domain.Order, error) {
+	return s.CreateWithMeta(u, d, req, QuoteMeta{})
+}
+
+func (s *OrderService) CreateWithMeta(u *domain.User, d *repository.StoreData, req domain.OrderRequest, meta QuoteMeta) (*domain.Order, error) {
 	if !domain.Bounded(req.RequestID, 8, 100) {
 		return nil, domain.ErrInvalid("订单请求编号无效")
 	}
@@ -160,14 +234,36 @@ func (s *OrderService) Create(u *domain.User, d *repository.StoreData, req domai
 			return sanitizeCustomerOrder(existing), nil
 		}
 	}
-	o, err := s.pricing.Calculate(u, d, req)
+	var (
+		o   *domain.Order
+		err error
+	)
+	if sp, ok := s.pricing.(StandardPricingPolicy); ok {
+		o, err = sp.CalculateWithMeta(u, d, req, meta)
+	} else {
+		o, err = s.pricing.Calculate(u, d, req)
+	}
 	if err != nil {
 		return nil, err
 	}
-	if o.Kind == "goods" && o.Address.ID == "" {
+	isPickup := o.Delivery != nil && o.Delivery.Method == domain.DeliveryPickup
+	if o.Kind == "goods" && !isPickup && o.Address.ID == "" {
 		return nil, domain.ErrInvalid("请选择收货地址")
 	}
-	o.ID, o.UserID, o.RequestID, o.CreatedAt = domain.RandomID(), u.ID, req.RequestID, time.Now()
+	now := time.Now()
+	o.ID, o.UserID, o.RequestID, o.CreatedAt = domain.RandomID(), u.ID, req.RequestID, now
+	if o.Kind == "goods" && o.Delivery != nil {
+		methodTitle := map[string]string{
+			domain.DeliveryLocal:   "同城配送",
+			domain.DeliveryPickup:  "到店自提",
+			domain.DeliveryExpress: "全国快递",
+		}[o.Delivery.Method]
+		detail := "已选择" + methodTitle
+		if o.Delivery.Slot != "" {
+			detail += " · " + o.Delivery.Slot
+		}
+		o.Delivery.AppendEvent(domain.DeliveryStatusPending, "订单已提交", detail, "", now)
+	}
 	d.Orders[o.ID] = o
 	if o.Kind == "goods" {
 		for _, line := range o.Items {
@@ -243,6 +339,17 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 				Records:   []string{"特权卡已开通"},
 			}
 			o.Status = domain.OrderCompleted
+		} else if o.Delivery != nil {
+			now := time.Now()
+			if o.Delivery.Method == domain.DeliveryPickup {
+				if o.Delivery.PickupCode == "" {
+					o.Delivery.PickupCode = GeneratePickupCode()
+				}
+				o.Delivery.Status = domain.DeliveryStatusReady
+				o.Delivery.AppendEvent(domain.DeliveryStatusReady, "支付成功，已生成自提核销码", "核销码："+o.Delivery.PickupCode, d.Store.Address, now)
+			} else {
+				o.Delivery.AppendEvent(domain.DeliveryStatusPending, "支付成功，等待门店备货", "", "", now)
+			}
 		}
 	case "cancel":
 		if o.Status == domain.OrderCancelled {
@@ -253,6 +360,10 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 		}
 		restoreOrder(u, d, o)
 		o.Status = domain.OrderCancelled
+		if o.Delivery != nil {
+			o.Delivery.Status = domain.DeliveryStatusCancelled
+			o.Delivery.AppendEvent(domain.DeliveryStatusCancelled, "订单已取消", "", "", time.Now())
+		}
 	case "receive":
 		if o.Status == domain.OrderCompleted {
 			return sanitizeCustomerOrder(o), nil
@@ -261,6 +372,14 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 			return nil, domain.ErrConflict("订单尚未发货")
 		}
 		o.Status = domain.OrderCompleted
+		if o.Delivery != nil {
+			now := time.Now()
+			o.Delivery.Status = domain.DeliveryStatusDelivered
+			if o.Delivery.DeliveredAt == nil {
+				o.Delivery.DeliveredAt = &now
+			}
+			o.Delivery.AppendEvent(domain.DeliveryStatusDelivered, "顾客已确认收货", "", "", now)
+		}
 	case "refund":
 		if o.Status == domain.OrderRefunding || o.Status == domain.OrderRefunded {
 			return sanitizeCustomerOrder(o), nil
