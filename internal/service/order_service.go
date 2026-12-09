@@ -108,6 +108,13 @@ func (StandardPricingPolicy) CalculateWithMeta(u *domain.User, d *repository.Sto
 	if !domain.Bounded(slot, 0, 60) {
 		return nil, domain.ErrInvalid("配送时段过长")
 	}
+	if method == domain.DeliveryExpress {
+		slot = ""
+	} else if method == domain.DeliveryLocal || method == domain.DeliveryPickup {
+		if err := domain.ValidateDeliverySlot(d.Store.DeliveryConfig, slot, time.Now()); err != nil {
+			return nil, err
+		}
+	}
 	pickupPhone := strings.TrimSpace(req.PickupPhone)
 	if pickupPhone != "" && !domain.MobileRegex.MatchString(pickupPhone) {
 		return nil, domain.ErrInvalid("请填写有效的 11 位自提联系电话")
@@ -133,14 +140,15 @@ func (StandardPricingPolicy) CalculateWithMeta(u *domain.User, d *repository.Sto
 
 	distM := meta.DistanceM
 	distSrc := meta.DistanceSource
-	if method == domain.DeliveryLocal && distM <= 0 && o.Address.ID != "" {
+	if method == domain.DeliveryLocal && distSrc == "" && o.Address.ID != "" {
 		storeLat, storeLng := parseStoreCoords(d.Store)
 		if storeLat != 0 && storeLng != 0 && o.Address.Latitude != 0 && o.Address.Longitude != 0 {
 			distM, distSrc, _, _ = (*DeliveryService)(nil).ResolveDistance(nil, d.Store, o.Address)
 		}
 	}
 
-	freight, err := CalculateFreight(d.Store.DeliveryConfig, method, o.Subtotal, distM)
+	distanceKnown := distSrc != "" || o.Address.ID == ""
+	freight, err := CalculateFreightWithDistance(d.Store.DeliveryConfig, method, o.Subtotal, distM, distanceKnown)
 	if err != nil {
 		return nil, err
 	}

@@ -101,23 +101,25 @@ func (h *CustomerHandler) EditAddress(c *gin.Context) {
 		return
 	}
 	key := c.Param("id")
-	if h.delivery != nil {
-		if key != "new" && req.Latitude != 0 && req.Longitude != 0 {
-			uid := c.GetString(middleware.ContextCustomerID)
-			_, _ = h.store.Run(false, func(d *repository.StoreData) (any, error) {
-				if u := d.Users[uid]; u != nil {
-					if idx := slices.IndexFunc(u.Addresses, func(a domain.Address) bool { return a.ID == key }); idx >= 0 {
-						prev := u.Addresses[idx]
-						textChanged := strings.TrimSpace(prev.Region) != strings.TrimSpace(req.Region) ||
-							strings.TrimSpace(prev.Detail) != strings.TrimSpace(req.Detail)
-						if textChanged && prev.Latitude == req.Latitude && prev.Longitude == req.Longitude {
-							req.Latitude, req.Longitude = 0, 0
-						}
+	if key != "new" {
+		uid := c.GetString(middleware.ContextCustomerID)
+		_, _ = h.store.Run(false, func(d *repository.StoreData) (any, error) {
+			if u := d.Users[uid]; u != nil {
+				if idx := slices.IndexFunc(u.Addresses, func(a domain.Address) bool { return a.ID == key }); idx >= 0 {
+					prev := u.Addresses[idx]
+					textChanged := strings.TrimSpace(prev.Region) != strings.TrimSpace(req.Region) ||
+						strings.TrimSpace(prev.Detail) != strings.TrimSpace(req.Detail)
+					if textChanged && prev.Latitude == req.Latitude && prev.Longitude == req.Longitude {
+						req.Latitude, req.Longitude = 0, 0
+					} else if !textChanged && req.Latitude == 0 && req.Longitude == 0 && (prev.Latitude != 0 || prev.Longitude != 0) {
+						req.Latitude, req.Longitude = prev.Latitude, prev.Longitude
 					}
 				}
-				return nil, nil
-			})
-		}
+			}
+			return nil, nil
+		})
+	}
+	if h.delivery != nil {
 		req = h.delivery.EnrichAddressCoordinates(c.Request.Context(), req)
 	}
 	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, _ *repository.StoreData) (any, error) {
