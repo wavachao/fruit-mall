@@ -388,7 +388,7 @@
           <div class="field"><label for="dlExpressFee">全国快递基础运费 (元)</label><input id="dlExpressFee" type="number" step="0.01" min="0" value="8"></div>
           <div class="field"><label for="dlExpressFree">全国快递满额包邮 (元，0=不免邮)</label><input id="dlExpressFree" type="number" step="0.01" min="0" value="99"></div>
         </div>
-        <div class="field"><label for="dlPickupNote">到店自提取货指引</label><input id="dlPickupNote" placeholder="凭 6 位取货码或下单手机号到门店前台核销取货"></div>
+        <div class="field"><label for="dlPickupNote">到店自提取货指引</label><input id="dlPickupNote" placeholder="到店后请向店员出示订单中的 6 位自提核销码"></div>
         <div class="field" style="margin-bottom:0"><label for="dlTimeSlots">可选配送 / 自提时段（每行一个时段）</label><textarea id="dlTimeSlots" rows="4" placeholder="尽快送达（约 30–60 分钟）&#10;今日下午 14:00–18:00"></textarea></div>
       </div>
     </section>
@@ -620,6 +620,7 @@
         <option value="local">同城配送（门店自配 / 微信即时配送）</option>
         <option value="pickup">到店自提（标记备货完成）</option>
       </select>
+      <div class="hint" id="shipMethodHint" style="margin-top:6px">按顾客下单履约方式发货，不支持直接切换履约方式</div>
     </div>
 
     <!-- Express fields -->
@@ -684,12 +685,12 @@
 
     <!-- Pickup fields -->
     <div id="shipPickupFields" class="hidden">
-      <div class="hint" style="margin-top:0;margin-bottom:12px">确认备货完成后，顾客订单页将提示可到店出示 6 位取货核销码取货。</div>
+      <div class="hint" style="margin-top:0;margin-bottom:12px">确认备货完成后，顾客订单页将提示可到店出示 6 位自提核销码取货。</div>
     </div>
 
     <div class="field">
       <label for="shipNote">发货备注（选填）</label>
-      <input id="shipNote" placeholder="如：已放冰袋保温 / 已通知自提">
+      <input id="shipNote" placeholder="如：已放冰袋保温 / 已备好待自提">
     </div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="btn-ghost" data-action="close-modal" data-modal="shipModal">取消</button>

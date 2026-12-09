@@ -582,12 +582,12 @@ Page({
     const id = event.currentTarget.dataset.id
     const method = event.currentTarget.dataset.method || 'express'
     if (method === 'pickup') {
-      const ok = await m.confirm('确认备货完成', '标记后顾客将收到到店自提提示，凭 6 位核销码取货。')
+      const ok = await m.confirm('确认备货完成', '标记后订单将更新为待自提状态，顾客可在订单详情查看 6 位自提核销码。')
       if (!ok) return
       return pb.runSubmit(this, async () => {
         await m.admin('/orders/' + id + '/ship', 'POST', { method: 'pickup' })
         await this.load()
-        m.tip('已标记备货完成')
+        m.tip('已标记备货完成，顾客可在订单详情查看取货信息')
       }, { merchant: true })
     }
     if (method === 'local') {
