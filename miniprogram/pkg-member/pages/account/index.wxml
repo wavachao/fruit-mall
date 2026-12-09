@@ -1,0 +1,101 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <block wx:else>
+    <!-- SETTINGS -->
+    <view wx:if="{{mode === 'settings'}}" class="stack">
+      <view class="panel">
+        <view class="rule row between" bindtap="editNickname"><text>昵称</text><view class="row">{{profile.name}}<view class="chevron"></view></view></view>
+        <view class="rule row between" bindtap="bindPhoneAction"><text>绑定手机号</text><view class="row muted">{{profile.maskedPhone || '未绑定（去绑定）'}}<view class="chevron"></view></view></view>
+        <view class="rule row between" bindtap="go" data-mode="addresses"><text>收货地址管理</text><view class="chevron"></view></view>
+      </view>
+
+      <view class="panel stack appearance-panel">
+        <view class="heading">外观与显示</view>
+        <view class="appearance-group">
+          <view class="row between">
+            <text class="strong small">深浅色模式</text>
+            <text class="tiny muted">{{themePref === 'auto' ? '已跟随系统' : themePref === 'dark' ? '深色模式' : '浅色模式'}}</text>
+          </view>
+          <view class="seg-control">
+            <view class="seg-opt {{themePref === 'auto' ? 'active' : ''}}" data-id="auto" bindtap="setThemePref" role="button">跟随系统</view>
+            <view class="seg-opt {{themePref === 'light' ? 'active' : ''}}" data-id="light" bindtap="setThemePref" role="button">浅色</view>
+            <view class="seg-opt {{themePref === 'dark' ? 'active' : ''}}" data-id="dark" bindtap="setThemePref" role="button">深色</view>
+          </view>
+        </view>
+        <view class="appearance-group">
+          <view class="row between">
+            <text class="strong small">液态玻璃效果</text>
+            <text class="tiny muted">设备检测：{{autoGlass ? '已开启' : '旧设备已自动关闭'}}</text>
+          </view>
+          <view class="seg-control">
+            <view class="seg-opt {{glassPref === 'auto' ? 'active' : ''}}" data-id="auto" bindtap="setGlassPref" role="button">智能适配</view>
+            <view class="seg-opt {{glassPref === 'on' ? 'active' : ''}}" data-id="on" bindtap="setGlassPref" role="button">强制开启</view>
+            <view class="seg-opt {{glassPref === 'off' ? 'active' : ''}}" data-id="off" bindtap="setGlassPref" role="button">关闭</view>
+          </view>
+        </view>
+      </view>
+
+      <button class="outline-muted danger" bindtap="customerLogout">退出登录 / 切换账号</button>
+      <view style="text-align:center;margin-top:24rpx">
+        <text class="tiny muted" bindtap="go" data-mode="merchant">门店员工 / 商家登录入口</text>
+      </view>
+    </view>
+
+    <!-- CUSTOMER LOGIN / REGISTER -->
+    <view wx:elif="{{mode === 'login'}}" class="stack">
+      <view class="panel stack login-hero">
+        <view class="login-brand-badge">果</view>
+        <text class="title">{{storeName}}</text>
+        <text class="small muted">登录即可同步购物车、订单物流、优惠券与特权卡</text>
+        <button class="secondary" style="width:100%" loading="{{sending}}" disabled="{{sending}}" bindtap="doWechatLogin">微信一键登录</button>
+      </view>
+
+      <view class="panel stack">
+        <view class="row" style="gap:12rpx">
+          <button class="grow chip {{loginTab==='phone'?'chosen':''}}" data-id="phone" bindtap="switchLoginTab">手机号登录</button>
+          <button class="grow chip {{loginTab==='register'?'chosen':''}}" data-id="register" bindtap="switchLoginTab">新用户注册</button>
+        </view>
+        <view class="field"><text class="small strong">手机号</text><input type="number" maxlength="11" value="{{loginForm.phone}}" data-id="phone" bindinput="loginInput" placeholder="请输入 11 位手机号" /></view>
+        <view class="field"><text class="small strong">登录密码</text><input password maxlength="64" value="{{loginForm.password}}" data-id="password" bindinput="loginInput" placeholder="请输入 6–64 位密码" /></view>
+        <view wx:if="{{loginTab==='register'}}" class="field"><text class="small strong">昵称（选填）</text><input maxlength="24" value="{{loginForm.name}}" data-id="name" bindinput="loginInput" placeholder="如何称呼您" /></view>
+        <button class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="doPhoneAuth">{{loginTab==='register' ? '注册并登录' : '立即登录'}}</button>
+        <text class="tiny muted" style="text-align:center">账号信息仅用于订单配送、售后及会员权益同步</text>
+      </view>
+      <view style="text-align:center;margin-top:8rpx">
+        <text class="tiny muted" bindtap="go" data-mode="merchant">我是门店商家 →</text>
+      </view>
+    </view>
+
+    <!-- INQUIRY -->
+    <view wx:elif="{{mode === 'inquiry'}}" class="stack">
+      <view wx:if="{{sent}}" class="panel stack feature-card">
+        <view class="feature-icon"><image src="/assets/ui/check.png" mode="aspectFit" /></view>
+        <text class="heading">留言已提交，门店将尽快联系您</text>
+        <button class="primary" bindtap="home">返回商城</button>
+      </view>
+      <block wx:else>
+        <view class="panel">
+          <view class="heading form-title">{{business ? '企业采购及社区团购' : '联系门店客服'}}</view>
+          <view wx:if="{{inquiryProduct}}" class="rule row inquiry-product">
+            <image class="thumb" src="{{inquiryProduct.photo}}" mode="aspectFill" />
+            <view><view class="small muted">咨询商品</view><text class="strong">{{inquiryProduct.name}}</text></view>
+          </view>
+          <view class="field"><text class="strong small">称呼</text><input value="{{form.name}}" data-id="name" bindinput="formInput" placeholder="如何称呼您" maxlength="30" /></view>
+          <view class="field"><text class="strong small">联系电话</text><input value="{{form.phone}}" data-id="phone" bindinput="formInput" placeholder="11 位手机号" type="number" maxlength="11" /></view>
+          <view class="field"><text class="strong small">留言内容</text><textarea value="{{form.message}}" data-id="message" bindinput="formInput" placeholder="{{business ? '请填写意向品类、数量和期望交付时间' : '请描述想咨询的问题'}}" maxlength="600" /></view>
+          <text class="tiny muted">称呼、手机号和留言仅用于门店处理本次咨询。</text>
+        </view>
+        <button class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="sendInquiry">发送留言</button>
+      </block>
+    </view>
+  </block>
+</view>

@@ -1,86 +1,58 @@
 const http = require('../services/http')
+const authService = require('../services/auth')
+const catalogService = require('../services/catalog')
+const tradeService = require('../services/trade')
 const reviewService = require('../services/review')
 const adminService = require('../services/admin')
-const { config, serverOrigin, raw, request, account, admin, getCustomerToken, setCustomerToken, getAdminToken, setAdminToken } = http
 
-function isLoggedIn() {
-  return !!getCustomerToken()
-}
+const {
+  config, serverOrigin, raw, request, account, admin,
+  getCustomerToken, setCustomerToken, getAdminToken, setAdminToken
+} = http
 
-function wxLoginCode() {
-  return new Promise((resolve, reject) => {
-    wx.login({
-      success(result) {
-        if (result.code) resolve(result.code)
-        else reject(new Error('微信登录失败'))
-      },
-      fail() { reject(new Error('微信登录失败')) }
-    })
-  })
-}
+const {
+  isLoggedIn, wechatLogin, phoneLogin, phoneRegister, logout,
+  merchantLogin, merchantLogout, merchantSSO,
+  merchantBindCurrentWechat, merchantUnbindCurrentWechat
+} = authService
 
-async function wechatLogin() {
-  try {
-    const code = await wxLoginCode()
-    const result = await raw('/session', 'POST', { code })
-    setCustomerToken(result.token)
-    return result
-  } catch (err) {
-    if (!config.demo) throw err
-    const result = await raw('/session', 'POST', { code: 'local-demo' })
-    setCustomerToken(result.token)
-    return result
-  }
-}
+const ROUTE_MAP = {
+  // Main package (high-frequency shopping pages)
+  home: { path: '/pages/home/index', includeMode: false },
+  catalog: { path: '/pages/catalog/index', includeMode: false },
+  product: { path: '/pages/product/index', includeMode: false },
+  cart: { path: '/pages/cart/index', includeMode: false },
+  reviews: { path: '/pages/reviews/index', includeMode: false },
 
-async function phoneLogin(phone, password) {
-  const result = await raw('/auth/login', 'POST', { phone, password })
-  setCustomerToken(result.token)
-  return result
-}
+  // SubPackage: pkg-trade
+  checkout: { path: '/pkg-trade/pages/checkout/index', includeMode: false },
+  orders: { path: '/pkg-trade/pages/orders/index', includeMode: false },
+  order: { path: '/pkg-trade/pages/order-detail/index', includeMode: false },
+  addresses: { path: '/pkg-trade/pages/addresses/index', includeMode: false },
+  address: { path: '/pkg-trade/pages/address-edit/index', includeMode: false },
 
-async function phoneRegister(phone, password, name) {
-  const result = await raw('/auth/register', 'POST', { phone, password, name })
-  setCustomerToken(result.token)
-  return result
-}
+  // SubPackage: pkg-member (multi-mode pages)
+  flash: { path: '/pkg-member/pages/marketing/index', includeMode: true },
+  group: { path: '/pkg-member/pages/marketing/index', includeMode: true },
 
-async function logout() {
-  const token = getCustomerToken()
-  setCustomerToken('')
-  if (token) {
-    try { await raw('/auth/logout', 'POST', {}, token) } catch {}
-  }
-}
+  checkin: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  draw: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  pass: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  points: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  coupons: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  wallet: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  prizes: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  favorites: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  history: { path: '/pkg-member/pages/benefits/index', includeMode: true },
+  follow: { path: '/pkg-member/pages/benefits/index', includeMode: true },
 
-async function merchantLogin(username, password) {
-  const result = await raw('/admin/auth/login', 'POST', { username, password })
-  setAdminToken(result.token)
-  return result
-}
+  login: { path: '/pkg-member/pages/account/index', includeMode: true },
+  settings: { path: '/pkg-member/pages/account/index', includeMode: true },
+  inquiry: { path: '/pkg-member/pages/account/index', includeMode: true },
 
-async function merchantLogout() {
-  const tok = getAdminToken()
-  setAdminToken('')
-  if (tok) {
-    try { await raw('/admin/auth/logout', 'POST', {}, tok) } catch {}
-  }
-}
-
-async function merchantSSO() {
-  const result = await account('/auth/merchant-sso', 'POST', {})
-  setAdminToken(result.token)
-  return result
-}
-
-async function merchantBindCurrentWechat() {
-  const customerToken = getCustomerToken()
-  if (!customerToken) throw new Error('请先在小程序登录您的微信账号')
-  return admin('/auth/bind-user', 'POST', { customerToken })
-}
-
-async function merchantUnbindCurrentWechat() {
-  return admin('/auth/unbind-user', 'POST', {})
+  // SubPackage: pkg-merchant
+  merchant: { path: '/pkg-merchant/pages/workbench/index', includeMode: false },
+  'merchant-analytics': { path: '/pkg-merchant/pages/analytics/index', includeMode: false }
 }
 
 function uploadImage(filePath) {
@@ -258,12 +230,46 @@ function bindOrder(order) {
   }
 }
 
+function bindProfile(profile) {
+  const p = profile || {}
+  const pass = p.pass
+  const prizes = (p.prizes || []).map(item => ({ ...item, day: item.day || date(item.date) }))
+  const todayStr = today()
+  return {
+    ...p,
+    maskedPhone: maskPhone(p.phone),
+    checked: p.checkIn === todayStr,
+    drawnToday: prizes.some(item => item.day === todayStr),
+    coupons: (p.coupons || []).map(c => ({ ...c, amountText: money(c.amount), minimumText: money(c.minimum) })),
+    prizes,
+    pass: pass && {
+      ...pass,
+      balanceText: money(pass.balance),
+      day: date(pass.expiresAt),
+      active: !pass.expiresAt || new Date(pass.expiresAt).getTime() > Date.now()
+    }
+  }
+}
+
 function route(mode, params = {}) {
-  const query = Object.keys(params)
-    .filter(key => params[key] !== undefined && params[key] !== '')
-    .map(key => '&' + key + '=' + encodeURIComponent(params[key]))
-    .join('')
-  return '/pages/view/index?mode=' + mode + query
+  const entry = ROUTE_MAP[mode] || ROUTE_MAP.catalog
+  const parts = []
+  if (entry.includeMode) {
+    parts.push('mode=' + encodeURIComponent(mode))
+  }
+  const safeParams = params || {}
+  Object.keys(safeParams).forEach(key => {
+    if (entry.includeMode && key === 'mode') return
+    const val = safeParams[key]
+    if (val !== undefined && val !== null && val !== '') {
+      parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(val))
+    }
+  })
+  return entry.path + (parts.length ? '?' + parts.join('&') : '')
+}
+
+function isSafeRoute(url) {
+  return typeof url === 'string' && /^\/(pages|pkg-trade|pkg-member|pkg-merchant)\//.test(url)
 }
 
 function open(mode, params) {
@@ -295,12 +301,14 @@ function confirm(title, content, editable = false, defaultValue = '') {
 }
 
 module.exports = {
-  request, account, admin, uploadImage, uploadCustomerImage, isLoggedIn, getCustomerToken, requireLogin,
+  ROUTE_MAP,
+  request, account, admin, raw,
+  uploadImage, uploadCustomerImage, isLoggedIn, getCustomerToken, setCustomerToken, requireLogin,
   wechatLogin, phoneLogin, phoneRegister, logout,
   getAdminToken, setAdminToken, merchantLogin, merchantLogout,
   merchantSSO, merchantBindCurrentWechat, merchantUnbindCurrentWechat,
-  reviewService, adminService,
+  authService, catalogService, tradeService, reviewService, adminService,
   maskPhone, config, money, splitPrice, date, today, picture, presentation, decorateProduct,
   attachCartState, cartCountByCategory,
-  bindLine, bindOrder, route, open, tip, confirm
+  bindLine, bindOrder, bindProfile, route, isSafeRoute, open, tip, confirm
 }

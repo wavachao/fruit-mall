@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "编辑收货地址",
+  "navigationBarBackgroundColor": "@navBgColor",
+  "navigationBarTextStyle": "@navTxtStyle",
+  "backgroundColor": "@bgColor",
+  "backgroundTextStyle": "@bgTxtStyle"
+}

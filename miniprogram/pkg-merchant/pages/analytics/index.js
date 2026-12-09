@@ -1,5 +1,5 @@
-const m = require('../../lib/mall')
-const adminService = require('../../services/admin')
+const m = require('../../../lib/mall')
+const adminService = require('../../../services/admin')
 
 const SORT_OPTIONS = [
   { key: 'days', label: '按断货紧急度' },

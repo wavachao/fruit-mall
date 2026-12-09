@@ -1,0 +1,100 @@
+@import "../../../styles/subpage.wxss";
+
+.fav-top-bar { margin-bottom: 18rpx; }
+.view-cart-pill {
+  display: inline-flex; align-items: center; gap: 8rpx;
+  padding: 10rpx 20rpx; border-radius: 999rpx;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  backdrop-filter: var(--glass-blur-sm);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: var(--shadow);
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.view-cart-pill .ui-icon { width: 32rpx; height: 32rpx; }
+.pill-count {
+  min-width: 32rpx; height: 32rpx; padding: 0 8rpx;
+  border-radius: 999rpx; background: #ff4522; color: #ffffff;
+  font-size: 20rpx; font-weight: 700; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* Draw Grid */
+.draw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; width: 100%; margin: 16rpx 0; }
+.draw-slot {
+  background: linear-gradient(180deg, var(--orange-soft), var(--card));
+  border: 2rpx solid var(--orange-border);
+  border-radius: 18rpx; padding: 22rpx 10rpx; display: flex; flex-direction: column; align-items: center; gap: 6rpx;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+.draw-slot.draw-active {
+  border-color: #ff5d22;
+  background: linear-gradient(180deg, #ffe3c8 0%, #fff7ee 100%);
+  transform: scale(1.05);
+  box-shadow: 0 0 0 4rpx rgba(255, 93, 34, 0.24), 0 10rpx 22rpx rgba(255, 93, 34, 0.26);
+  z-index: 2;
+}
+.theme-dark .draw-slot.draw-active {
+  background: linear-gradient(180deg, rgba(255, 112, 56, 0.34), rgba(23, 33, 27, 0.96));
+}
+@keyframes draw-win-glow {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.1); box-shadow: 0 0 0 6rpx rgba(255, 193, 7, 0.45), 0 0 32rpx rgba(255, 160, 0, 0.55); }
+  65% { transform: scale(1.03); }
+  100% { transform: scale(1.05); box-shadow: 0 0 0 4rpx rgba(255, 193, 7, 0.38), 0 10rpx 26rpx rgba(255, 145, 0, 0.34); }
+}
+.draw-slot.draw-win {
+  border-color: #ffb300;
+  background: linear-gradient(180deg, #fff3c4 0%, #fffdf4 100%);
+  animation: draw-win-glow 620ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  z-index: 3;
+}
+.theme-dark .draw-slot.draw-win {
+  background: linear-gradient(180deg, rgba(255, 193, 7, 0.30), rgba(23, 33, 27, 0.96));
+}
+.glass-off .draw-slot.draw-active,
+.glass-off .draw-slot.draw-win {
+  box-shadow: none;
+}
+
+/* Coupons — ticket cards & pill actions */
+.coupon-card {
+  position: relative; overflow: hidden;
+  gap: 16rpx; padding-left: 34rpx;
+}
+.coupon-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 10rpx;
+  background: linear-gradient(180deg, #ff8236 0%, #ff541e 100%);
+}
+.coupon-card-right {
+  flex: none;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10rpx;
+}
+.coupon-card button {
+  width: max-content !important; flex: none; margin: 0 !important;
+  padding: 0 26rpx; font-size: 24rpx; font-weight: 700; line-height: 60rpx;
+}
+.coupon-card .coupon-use-btn {
+  min-width: 0;
+  background: linear-gradient(135deg, #ff8236 0%, #ff541e 100%);
+  color: #ffffff;
+  box-shadow: 0 6rpx 14rpx rgba(255, 84, 30, 0.22);
+}
+.coupon-used-tag { background: var(--surface-soft); color: var(--muted); }
+.coupon-card .coupon-used-btn,
+.coupon-card .coupon-insufficient-btn {
+  background: var(--surface-soft) !important;
+  color: var(--muted) !important;
+  border: 1rpx solid var(--line-strong);
+  box-shadow: none;
+}
+.coupon-card .coupon-used-btn[disabled] { opacity: 1; }
+.coupon-card .coupon-insufficient-btn[disabled] { opacity: .72; }
+.used-card { opacity: .56; filter: grayscale(.35); box-shadow: none; }
+.used-card::before { background: var(--line-strong); }
+.glass-off .coupon-card .coupon-use-btn { box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-slot.draw-win { animation-duration: 1ms !important; }
+}

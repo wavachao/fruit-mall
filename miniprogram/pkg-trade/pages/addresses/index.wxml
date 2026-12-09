@@ -1,0 +1,26 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="stack">
+    <view wx:for="{{addressList}}" wx:key="id" class="panel stack">
+      <view class="row between" bindtap="pickAddress" data-id="{{item.id}}">
+        <view class="grow"><view class="strong">{{item.name}}　{{item.phone}} <text wx:if="{{item.default}}" class="tag tag-orange">默认</text></view><view class="small muted">{{item.region}} {{item.detail}}</view></view>
+        <view wx:if="{{choose}}" class="row">选择<view class="chevron"></view></view>
+      </view>
+      <view class="row">
+        <button class="link small" data-mode="address" data-id="{{item.id}}" bindtap="go">编辑</button>
+        <button class="link small danger" data-id="{{item.id}}" bindtap="deleteAddress">删除</button>
+      </view>
+    </view>
+    <view wx:if="{{!addressList.length}}" class="empty">还没有收货地址</view>
+    <button class="primary" data-mode="address" bindtap="go">+ 新增收货地址</button>
+  </view>
+</view>

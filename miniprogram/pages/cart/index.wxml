@@ -1,0 +1,68 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="stack">
+    <block wx:if="{{items.length}}">
+      <view class="ship-bar {{freeShipReady ? 'ready' : ''}} {{freeShipJustReady ? 'ship-celebrate' : ''}}">
+        <view class="row between ship-head">
+          <text wx:if="{{freeShipReady}}">🎉 已满 ¥99，享免配送费</text>
+          <text wx:else>🚚 全场满 ¥99 包邮，再买 ¥{{freeShipGap}} 即可免 ¥8 运费</text>
+          <text class="ship-pct">{{freeShipPercent}}%</text>
+        </view>
+        <view class="ship-track">
+          <view class="ship-fill {{freeShipReady ? 'ready' : ''}}" style="width: {{freeShipPercent}}%;">
+            <view class="ship-shimmer"></view>
+          </view>
+        </view>
+      </view>
+      <view wx:for="{{items}}" wx:key="sku" class="panel row cart-item">
+        <button class="checkbox {{selected[item.sku] ? 'ticked' : ''}}" bindtap="toggleLine" data-id="{{item.sku}}">
+          <image wx:if="{{selected[item.sku]}}" class="ui-icon" src="/assets/ui/check.png" mode="aspectFit" />
+        </button>
+        <image class="thumb" src="{{item.photo}}" mode="aspectFill" bindtap="openCartProduct" data-id="{{item.productId}}" />
+        <view class="grow">
+          <view class="row between">
+            <text class="strong cart-item-title" bindtap="openCartProduct" data-id="{{item.productId}}">{{item.name}}</text>
+            <button class="cart-remove-btn" data-id="{{item.sku}}" data-delta="0" bindtap="editCart">移除</button>
+          </view>
+          <view class="small muted">{{item.label}}</view>
+          <view class="row between" style="margin-top:8rpx">
+            <text class="price">¥{{item.shownPrice}}</text>
+            <view class="stepper">
+              <button data-id="{{item.sku}}" data-delta="-1" bindtap="editCart" disabled="{{sending}}">-</button>
+              <text>{{item.qty}}</text>
+              <button data-id="{{item.sku}}" data-delta="1" bindtap="editCart" disabled="{{sending || item.qty >= item.stock}}">+</button>
+            </view>
+          </view>
+          <view wx:if="{{item.qty > item.stock}}" class="small danger">当前库存仅剩 {{item.stock}} 件</view>
+          <view wx:elif="{{item.stock > 0 && item.qty >= item.stock}}" class="tiny muted stock-limit-hint">已达库存上限</view>
+        </view>
+      </view>
+      <view class="fixed cart-bottom-bar">
+        <button class="link small all-control" bindtap="toggleAll">
+          <view class="select-indicator {{allSelected ? 'ticked' : ''}}"><image wx:if="{{allSelected}}" class="ui-icon" src="/assets/ui/check.png" mode="aspectFit" /></view>
+          <text>全选</text>
+        </button>
+        <view class="grow cart-total-stack">
+          <view class="cart-total-line">合计 <text class="price cart-total-price">¥{{selectedTotal}}</text></view>
+          <text class="tiny muted cart-ship-sub">{{selectedPieceCount ? (freeShipReady ? '已享免运费' : '不含运费 ¥8') : '请选择结算商品'}}</text>
+        </view>
+        <button class="primary cart-checkout-btn" hover-class="spring-btn" hover-stay-time="60" disabled="{{!selectedPieceCount}}" bindtap="checkoutCart">去结算 ({{selectedPieceCount}})</button>
+      </view>
+    </block>
+    <view wx:else class="empty empty-state">
+      <view class="empty-icon">🛒</view>
+      <text class="empty-title">购物车还是空的</text>
+      <text class="empty-desc">满 ¥99 即享冷链免配送费</text>
+      <button class="primary empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
+    </view>
+  </view>
+</view>

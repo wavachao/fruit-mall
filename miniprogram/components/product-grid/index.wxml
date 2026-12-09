@@ -1,6 +1,6 @@
 <view class="grid {{themeClass}} {{glassClass}}">
   <view wx:for="{{items}}" wx:key="id" class="product" hover-class="spring-press" hover-stay-time="70">
-    <navigator class="card-link" url="/pages/view/index?mode=product&id={{item.id}}" hover-class="card-hover">
+    <navigator class="card-link" url="/pages/product/index?id={{item.id}}" hover-class="card-hover">
       <view class="photo-wrap">
         <image class="photo" src="{{item.photo}}" mode="aspectFill" lazy-load />
         <view wx:if="{{item.tag}}" class="photo-tag">{{item.tag}}</view>
@@ -18,7 +18,7 @@
       </view>
     </navigator>
     <view class="bottom">
-      <navigator wx:if="{{catalogOnly}}" class="inquiry-pill" url="/pages/view/index?mode=inquiry&product={{item.id}}" hover-class="spring-btn" hover-stay-time="70">咨询报价</navigator>
+      <navigator wx:if="{{catalogOnly}}" class="inquiry-pill" url="/pkg-member/pages/account/index?mode=inquiry&product={{item.id}}" hover-class="spring-btn" hover-stay-time="70">咨询报价</navigator>
       <view wx:else class="price-box">
         <text class="sym">¥</text>
         <text class="int">{{item.priceInt}}</text>

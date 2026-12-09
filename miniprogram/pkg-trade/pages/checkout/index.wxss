@@ -1,0 +1,50 @@
+@import "../../../styles/subpage.wxss";
+
+/* Coupon Picker Sheet */
+.coupon-sheet { max-height: 76vh; }
+.coupon-sheet-list { max-height: 54vh; }
+.coupon-option {
+  padding: 22rpx 22rpx;
+  margin-bottom: 14rpx;
+  border-radius: 20rpx;
+  background: var(--card);
+  border: 2rpx solid var(--line);
+}
+.coupon-option.selected {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+}
+.coupon-check {
+  width: 40rpx; height: 40rpx; flex: none; border-radius: 50%;
+  border: 2rpx solid var(--line-strong);
+  color: #ffffff; font-size: 24rpx; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+}
+.coupon-option.selected .coupon-check {
+  background: var(--orange); border-color: var(--orange);
+}
+
+/* Checkout */
+.checkout-items-head { gap: 12rpx; padding-bottom: 14rpx; border-bottom: 1rpx solid var(--line); }
+.coupon-avail-hint { font-size: 24rpx; font-weight: 700; color: var(--orange); }
+.tiny.free-ship-tag {
+  font-weight: 700; line-height: 1.4;
+  padding: 2rpx 12rpx; border-radius: 999rpx;
+  background: var(--green-soft); color: var(--green);
+}
+.checkout-bottom-bar { gap: 16rpx; }
+.checkout-total-stack {
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-width: 0; gap: 4rpx;
+}
+.checkout-total-line {
+  display: flex; align-items: baseline; gap: 4rpx;
+  font-size: 26rpx; color: var(--ink-2); white-space: nowrap;
+}
+.checkout-total-line .price.big { font-size: 42rpx; line-height: 1.1; }
+.saved-badge {
+  font-size: 20rpx; font-weight: 700; line-height: 1.4;
+  padding: 2rpx 12rpx; border-radius: 999rpx;
+  background: var(--orange-soft); color: var(--orange);
+  border: 1rpx solid var(--orange-border);
+}

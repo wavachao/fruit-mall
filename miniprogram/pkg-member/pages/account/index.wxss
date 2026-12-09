@@ -1,0 +1,29 @@
+@import "../../../styles/subpage.wxss";
+
+.inquiry-product { margin-bottom: 16rpx; }
+
+.login-hero { align-items: center; text-align: center; padding: 40rpx 28rpx; }
+.login-brand-badge {
+  width: 108rpx; height: 108rpx; border-radius: 30rpx;
+  background: linear-gradient(135deg, #43a047, #27733f);
+  color: #ffffff; font-size: 64rpx; font-weight: 800; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 10rpx 24rpx rgba(39, 115, 63, 0.26);
+}
+
+/* Settings — Appearance & Display Controls */
+.appearance-panel { gap: 22rpx; }
+.appearance-group { display: flex; flex-direction: column; gap: 12rpx; }
+.seg-control {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8rpx;
+  padding: 6rpx; border-radius: 18rpx;
+  background: var(--surface-soft); border: 1rpx solid var(--line);
+}
+.seg-opt {
+  text-align: center; padding: 14rpx 8rpx; border-radius: 14rpx;
+  font-size: 25rpx; font-weight: 600; color: var(--muted);
+}
+.seg-opt.active {
+  background: var(--card); color: var(--orange); font-weight: 700;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
+}

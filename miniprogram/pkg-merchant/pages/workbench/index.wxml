@@ -1,0 +1,220 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="stack">
+    <view wx:if="{{!merchantAuthed}}" class="panel stack">
+      <text class="title">🏪 商家工作台登录</text>
+      <text class="small muted">店主和店员使用独立商家账号登录，可直接在手机端上架商品、调整价格库存与发货；电脑端亦可访问 /admin/ 后台。</text>
+      <view class="field">
+        <text class="strong small">商家账号</text>
+        <input value="{{merchantUser}}" bindinput="merchantUserInput" placeholder="默认店主账号：boss" />
+      </view>
+      <view class="field">
+        <text class="strong small">登录密码</text>
+        <input password value="{{merchantPass}}" bindinput="merchantPassInput" placeholder="请输入商家登录密码" />
+      </view>
+      <button class="primary" loading="{{sending}}" bindtap="merchantLogin">登录商家工作台</button>
+    </view>
+
+    <block wx:else>
+      <view class="merchant-hero panel stack">
+        <view class="row between">
+          <text class="strong" style="color:#fff;font-size:32rpx">🏪 {{merchantStore.name || '鲜果集'}} · {{merchantInfo.name || '商家端'}}</text>
+          <view class="row" style="gap:18rpx">
+            <text class="tiny" style="color:#fae39c" bindtap="merchantChangePwd">改密码</text>
+            <text class="tiny" style="color:#d6efd9" bindtap="merchantLogout">退出</text>
+          </view>
+        </view>
+        <view class="row between" style="margin-top:10rpx">
+          <view><view class="m-stat-val">¥{{merchantStats.revenueText}}</view><text class="tiny m-stat-lbl">累计营收</text></view>
+          <view><view class="m-stat-val">{{merchantStats.pendingShip || 0}}</view><text class="tiny m-stat-lbl">待发货</text></view>
+          <view><view class="m-stat-val">{{merchantStats.onSaleCount || 0}}/{{merchantStats.productCount || 0}}</view><text class="tiny m-stat-lbl">在售商品</text></view>
+        </view>
+        <view class="row between" style="margin-top:12rpx;padding-top:12rpx;border-top:1rpx solid rgba(255,255,255,.16)">
+          <text class="tiny" style="color:#d6efd9">{{merchantInfo.bound ? '✓ 已绑定当前微信，下次自动显示入口' : '绑定当前微信后，「我的」页将专属显示入口'}}</text>
+          <text wx:if="{{merchantInfo.bound}}" class="tiny" style="color:#fae39c" bindtap="merchantUnbindWechat">解绑</text>
+          <text wx:else class="tiny" style="color:#fae39c;font-weight:700" bindtap="merchantBindWechat">立即绑定 ›</text>
+        </view>
+      </view>
+
+      <view class="row" style="gap:12rpx">
+        <button class="grow primary" style="background:linear-gradient(135deg,#0d8a72,#0f766e)" data-tab="overview" bindtap="openMerchantAnalytics">📊 经营记账报表</button>
+        <button class="grow outline" style="border-color:#0d8a72;color:#0d8a72" data-tab="replenishment" bindtap="openMerchantAnalytics">📦 智能补货清单</button>
+      </view>
+
+      <view class="row" style="gap:10rpx">
+        <button class="grow chip {{merchantTab==='products'?'chosen':''}}" data-id="products" bindtap="switchMerchantTab">商品定价</button>
+        <button class="grow chip {{merchantTab==='orders'?'chosen':''}}" data-id="orders" bindtap="switchMerchantTab">订单发货</button>
+        <button class="grow chip {{merchantTab==='store'?'chosen':''}}" data-id="store" bindtap="switchMerchantTab">店铺信息</button>
+      </view>
+
+      <!-- Merchant Products -->
+      <view wx:if="{{merchantTab === 'products'}}" class="stack">
+        <button class="primary" bindtap="openProdEditor">+ 添加新商品 / 制定价格</button>
+        <view wx:if="{{prodEditorOpen}}" class="panel stack prod-editor-panel">
+          <view class="row between">
+            <text class="heading">{{editingProdId ? '编辑商品与定价' : '上架新商品'}}</text>
+            <button class="link small" bindtap="closeProdEditor">取消</button>
+          </view>
+          <view class="field"><text class="small strong">商品名称 *</text><input value="{{prodForm.name}}" data-id="name" bindinput="prodFormInput" placeholder="如：泰国金枕榴莲" maxlength="50" /></view>
+          <view class="field"><text class="small strong">所属分类</text><picker range="{{categories}}" range-key="name" value="{{catIndex}}" bindchange="pickProdCat">{{categories[catIndex].name || '时令水果'}}</picker></view>
+          <view class="row">
+            <view class="field grow"><text class="small strong">产地</text><input value="{{prodForm.origin}}" data-id="origin" bindinput="prodFormInput" placeholder="如：辽宁丹东" maxlength="30" /></view>
+            <view class="field grow"><text class="small strong">卖点标签</text><input value="{{prodForm.tag}}" data-id="tag" bindinput="prodFormInput" placeholder="当季热卖" maxlength="20" /></view>
+          </view>
+
+          <!-- Cover Image Upload -->
+          <view class="field">
+            <text class="small strong">商品封面图</text>
+            <view class="upload-cover-box row">
+              <image class="upload-cover-img" src="{{prodForm.coverUrl}}" mode="aspectFill" />
+              <view class="grow stack" style="gap:10rpx">
+                <button class="outline-muted mini upload-btn" loading="{{prodUploading}}" disabled="{{prodUploading}}" bindtap="uploadProdImage">{{prodUploading ? '上传中…' : '从相册/拍照上传'}}</button>
+                <text class="tiny muted">支持 JPG/PNG/WebP，单张不超过 5MB</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- Multi-Image Gallery -->
+          <view class="field">
+            <view class="row between">
+              <text class="small strong">商品相册（最多 6 张）</text>
+              <text class="tiny muted">{{prodForm.images.length}}/6</text>
+            </view>
+            <view class="upload-gallery-grid">
+              <view wx:for="{{prodForm.images}}" wx:key="raw" class="gallery-tile">
+                <image class="gallery-thumb" src="{{item.url}}" mode="aspectFill" />
+                <view class="gallery-remove" catchtap="removeProdGalleryImage" data-index="{{index}}" role="button" aria-label="删除图片">×</view>
+                <view wx:if="{{prodForm.image === item.raw}}" class="gallery-cover-badge">封面</view>
+                <view wx:else class="gallery-set-cover" bindtap="setProdCover" data-index="{{index}}">设为封面</view>
+              </view>
+              <view wx:if="{{prodForm.images.length < 6}}" class="gallery-add-tile" bindtap="uploadProdGallery" role="button">
+                <text class="gallery-add-plus">+</text>
+                <text class="tiny muted">{{prodUploading ? '上传中' : '添加图片'}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- Preset Photo Fallback -->
+          <view class="field">
+            <text class="tiny muted">或快速选用内置配图：</text>
+            <view class="row wrap" style="gap:10rpx">
+              <text wx:for="{{photoPresets}}" wx:key="id" class="filter-pill {{prodForm.image===item.id?'on':''}}" data-id="{{item.id}}" bindtap="pickProdPhoto">{{item.name}}</text>
+            </view>
+          </view>
+
+          <!-- Multi-SKU Editor -->
+          <view class="field">
+            <view class="row between">
+              <text class="small strong">规格与价格 *</text>
+              <button class="link small sku-add-btn" bindtap="addProdSku">+ 添加规格</button>
+            </view>
+            <view class="sku-editor-list stack">
+              <view wx:for="{{prodForm.skus}}" wx:key="index" class="sku-editor-card stack">
+                <view class="row between">
+                  <text class="tiny strong muted">规格 {{index + 1}}</text>
+                  <text wx:if="{{prodForm.skus.length > 1}}" class="tiny danger sku-del-btn" data-index="{{index}}" bindtap="removeProdSku">删除</text>
+                </view>
+                <view class="row">
+                  <view class="field grow"><text class="tiny muted">规格名称 *</text><input value="{{item.label}}" data-index="{{index}}" data-field="label" bindinput="prodSkuInput" placeholder="如：500g / 1箱" maxlength="40" /></view>
+                  <view class="field grow"><text class="tiny muted">售价 (元) *</text><input type="digit" value="{{item.priceYuan}}" data-index="{{index}}" data-field="priceYuan" bindinput="prodSkuInput" placeholder="39.90" /></view>
+                </view>
+                <view class="row">
+                  <view class="field grow"><text class="tiny muted">原价/划线价 (元)</text><input type="digit" value="{{item.origYuan}}" data-index="{{index}}" data-field="origYuan" bindinput="prodSkuInput" placeholder="选填" /></view>
+                  <view class="field grow"><text class="tiny muted">库存 (件) *</text><input type="number" value="{{item.stock}}" data-index="{{index}}" data-field="stock" bindinput="prodSkuInput" placeholder="50" /></view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <!-- Product Flags -->
+          <view class="prod-switch-row row between">
+            <text class="small strong">门店自营标识</text>
+            <switch checked="{{prodForm.selfOperated}}" data-id="selfOperated" color="#ff5d22" bindchange="prodSwitchChange" />
+          </view>
+          <view class="prod-switch-row row between">
+            <text class="small strong">首页人气推荐</text>
+            <switch checked="{{prodForm.featured}}" data-id="featured" color="#ff5d22" bindchange="prodSwitchChange" />
+          </view>
+
+          <view class="field"><text class="small strong">商品描述</text><textarea value="{{prodForm.description}}" data-id="description" bindinput="prodFormInput" placeholder="口感、重量与保存建议" maxlength="1000" /></view>
+          <button class="secondary" loading="{{sending}}" disabled="{{sending || prodUploading}}" bindtap="saveMerchantProduct">保存并发布</button>
+          <button wx:if="{{editingProdId}}" class="outline-muted danger prod-delete-btn" disabled="{{sending || prodUploading}}" bindtap="deleteMerchantProduct">删除商品</button>
+        </view>
+
+        <view wx:for="{{merchantProducts}}" wx:key="id" class="panel row">
+          <image class="thumb" src="{{item.photo}}" mode="aspectFill" />
+          <view class="grow stack" style="gap:6rpx">
+            <view class="row between">
+              <text class="strong">{{item.name}}</text>
+              <text class="tag {{item.onSale ? '' : 'tag-orange'}}">{{item.onSale ? '在售' : '已下架'}}</text>
+            </view>
+            <text class="price">¥{{item.shownPrice}} <text class="tiny muted" style="font-weight:400">· 已售 {{item.sold || 0}}</text></text>
+            <view class="row" style="margin-top:6rpx">
+              <button class="chip" data-id="{{item.id}}" bindtap="openProdEditor">改价/编辑</button>
+              <button class="chip" data-id="{{item.id}}" bindtap="toggleMerchantSale">{{item.onSale ? '下架' : '上架'}}</button>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- Merchant Orders -->
+      <view wx:elif="{{merchantTab === 'orders'}}" class="stack">
+        <scroll-view scroll-x class="chips">
+          <view class="chip-group">
+            <button wx:for="{{merchantOrderTabs}}" wx:key="id" class="chip {{merchantOrderStatus === item.id ? 'chosen' : ''}}" data-id="{{item.id}}" bindtap="switchMerchantOrderStatus">{{item.name}}</button>
+          </view>
+        </scroll-view>
+        <view wx:for="{{filteredMerchantOrders}}" wx:key="id" class="panel stack">
+          <view class="row between"><text class="strong">#{{item.number}}</text><text class="tag tag-orange">{{item.label}}</text></view>
+          <view wx:for="{{item.items}}" wx:for-item="line" wx:key="sku" class="small">{{line.name}} ({{line.label}}) × {{line.qty}} · ¥{{line.lineTotal}}</view>
+          <view wx:if="{{item.address.name}}" class="tiny muted">收货：{{item.address.name}} {{item.address.phone}} · {{item.address.region}} {{item.address.detail}}</view>
+          <view wx:if="{{item.note}}" class="tiny merchant-note-line">备注：{{item.note}}</view>
+          <view wx:if="{{item.tracking}}" class="tiny merchant-tracking-line">🚚 物流单号：{{item.tracking}}</view>
+          <view wx:if="{{item.refundReason}}" class="merchant-refund-box">
+            <text class="small danger strong">售后原因：{{item.refundReason}}</text>
+          </view>
+          <view class="row between">
+            <text class="price">实付 ¥{{item.totalText}}</text>
+            <view class="row">
+              <button wx:if="{{item.status==='paid'}}" class="primary mini" style="width:auto!important;padding:0 22rpx" data-id="{{item.id}}" bindtap="merchantShip">发货</button>
+              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="secondary mini" style="width:auto!important;padding:0 18rpx" data-id="{{item.id}}" data-act="approve-refund" bindtap="merchantRefundAction">同意退款</button>
+              <button wx:if="{{item.status==='refunding' || item.status==='refund_requested'}}" class="outline-muted mini" style="width:auto!important;padding:0 18rpx" data-id="{{item.id}}" data-act="reject-refund" bindtap="merchantRefundAction">驳回</button>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{!filteredMerchantOrders.length}}" class="empty empty-state">
+          <view class="empty-icon">📋</view>
+          <text class="empty-title">当前筛选状态下暂无顾客订单</text>
+          <button wx:if="{{merchantOrderStatus !== 'all'}}" class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="resetMerchantOrdersFilter">查看全部订单</button>
+        </view>
+      </view>
+
+      <!-- Merchant Store Settings -->
+      <view wx:else class="panel stack">
+        <view class="field"><text class="small strong">店铺名称</text><input value="{{merchantStore.name}}" data-id="name" bindinput="storeFormInput" placeholder="如：鲜果集" maxlength="40" /></view>
+        <view class="row">
+          <view class="field grow"><text class="small strong">店主称呼</text><input value="{{merchantStore.bossName}}" data-id="bossName" bindinput="storeFormInput" placeholder="如：王掌柜" /></view>
+          <view class="field grow"><text class="small strong">店主头衔</text><input value="{{merchantStore.bossTitle}}" data-id="bossTitle" bindinput="storeFormInput" placeholder="如：门店主理人" /></view>
+        </view>
+        <view class="row">
+          <view class="field grow"><text class="small strong">联系电话</text><input value="{{merchantStore.phone}}" data-id="phone" bindinput="storeFormInput" placeholder="客服或门店电话" /></view>
+          <view class="field grow"><text class="small strong">门店微信</text><input value="{{merchantStore.wechat}}" data-id="wechat" bindinput="storeFormInput" placeholder="便于顾客复制添加" /></view>
+        </view>
+        <view class="field"><text class="small strong">营业时间</text><input value="{{merchantStore.hours}}" data-id="hours" bindinput="storeFormInput" placeholder="如：每日 08:00 - 21:30" /></view>
+        <view class="field"><text class="small strong">门店地址</text><input value="{{merchantStore.address}}" data-id="address" bindinput="storeFormInput" placeholder="省市区与街道门牌" /></view>
+        <view class="field"><text class="small strong">首页公告文案</text><input value="{{merchantStore.notice}}" data-id="notice" bindinput="storeFormInput" placeholder="展示在商城首页公告栏" /></view>
+        <view class="field"><text class="small strong">门店简介</text><textarea value="{{merchantStore.description}}" data-id="description" bindinput="storeFormInput" placeholder="展示在名片与官网的品牌介绍" maxlength="500" /></view>
+        <button class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" bindtap="saveMerchantStore">保存店铺配置</button>
+      </view>
+    </block>
+  </view>
+</view>

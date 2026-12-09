@@ -1,0 +1,56 @@
+<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+  <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{busy}}" class="stack">
+    <view class="skeleton-list">
+      <view class="panel stack" wx:for="{{[1,2]}}" wx:key="*this">
+        <view class="sk-line lg short"></view>
+        <view class="sk-line"></view>
+        <view class="sk-line short"></view>
+      </view>
+    </view>
+  </view>
+  <view wx:elif="{{order}}" class="stack">
+    <view class="order-heading panel">
+      <view class="title" style="color:#fff">{{order.label}}</view>
+      <view class="row between order-number-row">
+        <text class="small" style="color:rgba(255,255,255,.88)">{{order.day}} · 订单号 {{order.number}}</text>
+        <text class="copy-chip copy-chip-light" catchtap="copyText" data-text="{{order.number}}">复制</text>
+      </view>
+    </view>
+    <view wx:if="{{order.address.id}}" class="panel">
+      <view class="strong">{{order.address.name}}　{{order.address.phone}}</view>
+      <view class="small muted">{{order.address.region}} {{order.address.detail}}</view>
+    </view>
+    <view wx:if="{{order.tracking || order.refundReason}}" class="panel stack">
+      <view wx:if="{{order.tracking}}" class="row between">
+        <text class="strong grow" style="color:var(--green)">🚚 物流单号：{{order.tracking}}</text>
+        <text class="copy-chip" catchtap="copyText" data-text="{{order.tracking}}">复制</text>
+      </view>
+      <view wx:if="{{order.refundReason}}" class="danger">售后原因：{{order.refundReason}}</view>
+    </view>
+    <view class="panel">
+      <view wx:for="{{order.items}}" wx:key="sku" class="rule stack" style="gap:12rpx">
+        <view class="row">
+          <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
+          <text class="price">¥{{item.lineTotal}}</text>
+        </view>
+        <view wx:if="{{order.status === 'completed' && order.kind === 'goods' && (item.canReview || item.canAppend)}}" class="row" style="justify-content:flex-end">
+          <button wx:if="{{item.canReview}}" class="outline mini" style="width:max-content !important;flex:none" catchtap="openOrderReview" data-sku="{{item.sku}}" data-name="{{item.name}}" data-label="{{item.label}}" data-image="{{item.image}}">去评价晒图</button>
+          <button wx:elif="{{item.canAppend}}" class="outline-muted mini" style="width:max-content !important;flex:none" catchtap="openOrderAppendReview" data-review-id="{{item.reviewId}}" data-name="{{item.name}}" data-label="{{item.label}}">追加评价</button>
+        </view>
+      </view>
+      <view wx:if="{{order.freight}}" class="rule row between"><text>运费</text><text>¥{{order.freightText}}</text></view>
+      <view wx:if="{{order.discount}}" class="rule row between"><text>优惠券</text><text class="price">−¥{{order.discountText}}</text></view>
+      <view wx:if="{{order.passUsed}}" class="rule row between"><text>特权卡抵扣</text><text class="price">−¥{{order.passText}}</text></view>
+      <view wx:if="{{order.note}}" class="rule">备注：{{order.note}}</view>
+      <view class="rule row between"><text class="strong">订单实付</text><text class="price big">¥{{order.totalText}}</text></view>
+    </view>
+    <view wx:if="{{order.status === 'unpaid' || order.status === 'shipped' || (order.kind === 'goods' && (order.status === 'paid' || order.status === 'completed'))}}" class="fixed order-actions">
+      <button wx:if="{{order.status === 'unpaid'}}" class="outline-muted" bindtap="orderAction" data-id="cancel" disabled="{{sending}}">取消订单</button>
+      <button wx:if="{{order.status === 'unpaid' && (demo || !order.total)}}" class="primary" bindtap="orderAction" data-id="pay" disabled="{{sending}}">{{demo ? '立即模拟付款' : '确认支付'}}</button>
+      <text wx:if="{{order.status === 'unpaid' && !demo && order.total}}" class="small muted">微信支付待配置商户号</text>
+      <button wx:if="{{order.status === 'shipped'}}" class="primary" bindtap="orderAction" data-id="receive" disabled="{{sending}}">确认收货</button>
+      <button wx:if="{{order.kind === 'goods' && (order.status === 'paid' || order.status === 'shipped' || order.status === 'completed')}}" class="outline-muted" bindtap="orderAction" data-id="refund" disabled="{{sending}}">申请售后</button>
+    </view>
+  </view>
+</view>
