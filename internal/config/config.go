@@ -1,22 +1,30 @@
 package config
 
 import (
+	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
 // Config holds typed runtime settings loaded from environment variables.
 type Config struct {
-	ListenAddr  string
-	DataPath    string
-	Demo        bool
-	CatalogOnly bool
-	WeChatAppID string
+	ListenAddr   string
+	DataPath     string
+	DatabaseURL  string
+	UploadsDir   string
+	DBMaxConns   int32
+	DBMinConns   int32
+	Demo         bool
+	CatalogOnly  bool
+	WeChatAppID  string
 	WeChatSecret string
-	AdminKey    string
-	StoreName   string
-	BossUser    string
-	BossPass    string
+	AdminKey     string
+	StoreName    string
+	BossUser     string
+	BossPass     string
 }
 
 // Load reads environment variables into a Config with safe defaults.
@@ -38,9 +46,19 @@ func Load() Config {
 	} else if bossPass != "" && bossUser == "" {
 		bossUser = "boss"
 	}
+	databaseURL := strings.TrimSpace(os.Getenv("MALL_DATABASE_URL"))
+	if databaseURL == "" {
+		databaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	}
+	dbMaxConns := int32(EnvInt("MALL_DB_MAX_CONNS", 20, 1, 200))
+	dbMinConns := int32(EnvInt("MALL_DB_MIN_CONNS", 2, 0, int(dbMaxConns)))
 	return Config{
 		ListenAddr:   Env("MALL_LISTEN", "127.0.0.1:8787"),
 		DataPath:     Env("MALL_DATA", "data/store.json"),
+		DatabaseURL:  databaseURL,
+		UploadsDir:   strings.TrimSpace(os.Getenv("MALL_UPLOADS_DIR")),
+		DBMaxConns:   dbMaxConns,
+		DBMinConns:   dbMinConns,
 		Demo:         demo,
 		CatalogOnly:  os.Getenv("MALL_CATALOG_ONLY") == "1",
 		WeChatAppID:  strings.TrimSpace(os.Getenv("WECHAT_APP_ID")),
@@ -52,10 +70,97 @@ func Load() Config {
 	}
 }
 
+// ResolvedUploadsDir returns the configured uploads directory or defaults to a
+// sibling "uploads" folder next to DataPath.
+func (c Config) ResolvedUploadsDir() string {
+	if dir := strings.TrimSpace(c.UploadsDir); dir != "" {
+		return dir
+	}
+	return filepath.Join(filepath.Dir(c.DataPath), "uploads")
+}
+
+// StorageBackend returns "postgres" when DatabaseURL is configured, otherwise "json".
+func (c Config) StorageBackend() string {
+	if strings.TrimSpace(c.DatabaseURL) != "" {
+		return "postgres"
+	}
+	return "json"
+}
+
 // Env returns the trimmed environment variable or fallback if empty.
 func Env(key, fallback string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
 	}
 	return fallback
+}
+
+// EnvInt parses an integer environment variable, falling back on empty or
+// invalid values and clamping the result to [minVal, maxVal].
+func EnvInt(key string, fallback, minVal, maxVal int) int {
+	val := fallback
+	if raw := strings.TrimSpace(os.Getenv(key)); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			val = parsed
+		}
+	}
+	if val < minVal {
+		return minVal
+	}
+	if val > maxVal {
+		return maxVal
+	}
+	return val
+}
+
+var kvPasswordRe = regexp.MustCompile(`(?i)(\bpassword\s*=\s*)('(?:\\.|[^'])*'|\S+)`)
+
+// RedactDSN masks credentials in PostgreSQL connection strings so startup logs
+// never leak database passwords.
+func RedactDSN(dsn string) string {
+	trimmed := strings.TrimSpace(dsn)
+	if trimmed == "" {
+		return ""
+	}
+	if u, err := url.Parse(trimmed); err == nil && u.Scheme != "" && !strings.Contains(u.Fragment, "@") {
+		redacted := false
+		if u.User != nil {
+			if pwd, hasPassword := u.User.Password(); hasPassword && pwd != "" {
+				u.User = url.UserPassword(u.User.Username(), "REDACTED")
+				redacted = true
+			}
+		}
+		if q := u.Query(); q.Has("password") && q.Get("password") != "" {
+			q.Set("password", "REDACTED")
+			u.RawQuery = q.Encode()
+			redacted = true
+		}
+		if redacted {
+			return u.String()
+		}
+		return trimmed
+	}
+	// Fallback for malformed URI-style DSNs (e.g. unescaped #, @ in password).
+	if schemeIdx := strings.Index(trimmed, "://"); schemeIdx >= 0 {
+		rest := trimmed[schemeIdx+3:]
+		scope := rest
+		if slashIdx := strings.Index(rest, "/"); slashIdx >= 0 {
+			scope = rest[:slashIdx]
+		}
+		atIdx := strings.LastIndex(scope, "@")
+		if atIdx < 0 {
+			atIdx = strings.LastIndex(rest, "@")
+		}
+		if atIdx >= 0 {
+			userInfo := rest[:atIdx]
+			if colonIdx := strings.Index(userInfo, ":"); colonIdx >= 0 {
+				return trimmed[:schemeIdx+3] + userInfo[:colonIdx+1] + "REDACTED" + rest[atIdx:]
+			}
+		}
+	}
+	// Fallback for libpq key=value DSNs (e.g. "host=... user=... password=...").
+	if kvPasswordRe.MatchString(trimmed) {
+		return kvPasswordRe.ReplaceAllString(trimmed, "${1}REDACTED")
+	}
+	return trimmed
 }

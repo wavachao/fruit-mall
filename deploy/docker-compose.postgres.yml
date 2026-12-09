@@ -1,0 +1,27 @@
+# PostgreSQL 16 service for Fruit Mall (local dev & single-node production).
+# IMPORTANT: Override POSTGRES_PASSWORD via environment or a root-only .env file
+# before deploying to production; never use the local development fallback password.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fruit-mall-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fruit_mall}
+      POSTGRES_USER: ${POSTGRES_USER:-fruitmall}
+      # Development fallback only — ALWAYS override in production!
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fruitmall_dev_only}
+    ports:
+      # Loopback-only binding by default so PostgreSQL is never exposed publicly.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - fruit_mall_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fruitmall} -d ${POSTGRES_DB:-fruit_mall}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  fruit_mall_pgdata:
