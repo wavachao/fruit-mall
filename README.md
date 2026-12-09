@@ -152,7 +152,7 @@ go run ./cmd/server
 
 启动成功后：
 - **后端 API**：`http://127.0.0.1:8787/api/health`
-- **Web 商家管理后台**：浏览器打开 **`http://127.0.0.1:8787/admin/`**，使用默认店主账号 `boss` / `Fruit2026!`（或运维密钥 `admin123`）登录，即可体验经营记账看板、智能补货清单、评价管理、商品成本库存与订单发货。
+- **Web 商家管理后台**：浏览器打开 **`http://127.0.0.1:8787/admin/`**，在 `MALL_DEMO=1` 本地演示模式下可使用默认店主账号 `boss` / `Fruit2026!`（或运维密钥 `admin123`）登录（严格模式 `MALL_DEMO=0` 下不再自动生成预设凭据，需显式配置 `MALL_BOSS_PASSWORD` 或 `MALL_ADMIN_KEY`）。
 
 ### 2. 打开微信小程序
 1. 在微信开发者工具选择 **导入项目**，目录指向本项目根目录（配置你的 AppID 或测试号，选择「不使用云服务」）。
@@ -194,7 +194,7 @@ go run ./cmd/server
 | :--- | :--- | :--- |
 | `MALL_LISTEN` | `127.0.0.1:8787` | HTTP 监听地址 |
 | `MALL_DATA` | `data/store.json` | 持久化数据文件路径（上传图片存于同级 `uploads/`） |
-| `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | `boss` / `Fruit2026!` | 首次启动自动初始化的店主账号与初始密码（登录后建议立即修改） |
+| `MALL_BOSS_USER` / `MALL_BOSS_PASSWORD` | 仅演示模式默认 `boss` / `Fruit2026!` | 首次启动初始化的店主账号与密码（严格模式 `MALL_DEMO=0` 不会生成默认密码，需显式配置或用 `MALL_ADMIN_KEY` 初始化） |
 | `MALL_ADMIN_KEY` | 演示模式 `admin123` | 运维应急密钥（生产环境建议设置强随机密钥） |
 | `MALL_DEMO` | `0` | 设为 `1` 开启演示登录与模拟支付（接入微信支付 V3 后关闭） |
 | `MALL_CATALOG_ONLY` | `0` | 设为 `1` 开启免登录展示与咨询模式（禁用账户与下单接口） |
