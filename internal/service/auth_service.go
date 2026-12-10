@@ -269,9 +269,7 @@ func (s *AuthService) CustomerRegister(limKey, phone, password, name string) (ma
 	if !domain.Bounded(password, 6, 64) {
 		return nil, domain.ErrInvalid("密码长度需为 6–64 位")
 	}
-	if name == "" {
-		name = "果友" + phone[7:]
-	} else if !domain.Bounded(name, 1, 24) {
+	if name != "" && !domain.Bounded(name, 1, 24) {
 		return nil, domain.ErrInvalid("昵称应为 1–24 个字")
 	}
 	pwHash := security.HashPassword(password)
@@ -282,8 +280,13 @@ func (s *AuthService) CustomerRegister(limKey, phone, password, name string) (ma
 			s.limiter.RecordFailure(limKey)
 			return nil, domain.ErrConflict("该手机号已注册，请直接登录")
 		}
+		displayName := name
+		if displayName == "" {
+			sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+			displayName = sf.Terminology.MemberTerm + phone[7:]
+		}
 		uid := "u-" + domain.RandomID()[:16]
-		u := &domain.User{ID: uid, Name: name, Phone: phone, AuthType: "phone"}
+		u := &domain.User{ID: uid, Name: displayName, Phone: phone, AuthType: "phone"}
 		d.Users[uid] = u
 		d.PhoneUsers[phone] = uid
 		d.Credentials[uid] = pwHash

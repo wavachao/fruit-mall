@@ -89,8 +89,8 @@ func (h *CustomerHandler) ClaimCoupon(c *gin.Context) {
 }
 
 func (h *CustomerHandler) Draw(c *gin.Context) {
-	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, _ *repository.StoreData) (any, error) {
-		return h.customer.Draw(u)
+	RunCustomerTx(c, h.store, h.catalogOnly, true, func(u *domain.User, d *repository.StoreData) (any, error) {
+		return h.customer.Draw(u, d)
 	})
 }
 

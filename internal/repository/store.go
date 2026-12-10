@@ -148,6 +148,9 @@ func WithStock(p domain.Product, stock map[string]int) domain.Product {
 	if len(p.Images) > 0 {
 		p.Images = slices.Clone(p.Images)
 	}
+	if len(p.Specs) > 0 {
+		p.Specs = slices.Clone(p.Specs)
+	}
 	for i := range p.SKUs {
 		if v, ok := stock[p.SKUs[i].ID]; ok {
 			p.SKUs[i].Stock = v

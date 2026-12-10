@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"fruitmall/internal/domain"
 	"fruitmall/internal/repository"
 	"fruitmall/internal/service"
 	"fruitmall/internal/transport/http/handler"
@@ -66,12 +67,19 @@ func NewRouter(deps RouterDeps) http.Handler {
 			storage = "json"
 		}
 		api.GET("/health", func(c *gin.Context) {
+			presetID := domain.PresetFreshFruit
+			if deps.Catalog != nil {
+				if st, err := deps.Catalog.GetStore(); err == nil {
+					presetID = domain.NormalizePresetID(st.Storefront.PresetID)
+				}
+			}
 			resp := gin.H{
 				"ok":          true,
 				"demo":        deps.Demo,
 				"catalogOnly": deps.CatalogOnly,
 				"wechatLogin": deps.Auth.WeChatConfigured(),
 				"storage":     storage,
+				"preset":      presetID,
 			}
 			if deps.Delivery != nil {
 				caps := deps.Delivery.Capabilities()
@@ -201,6 +209,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 			adminOps.DELETE("/categories/:id", adminH.DeleteCategory)
 			adminOps.GET("/store", adminH.GetStore)
 			adminOps.PUT("/store", adminH.UpdateStore)
+			adminOps.GET("/presets", adminH.ListPresets)
+			adminOps.POST("/presets/apply", adminH.ApplyPreset)
 			adminOps.GET("/campaigns", adminH.ListCampaigns)
 			adminOps.POST("/campaigns", adminH.SaveCampaign)
 			adminOps.DELETE("/campaigns/:id", adminH.DeleteCampaign)

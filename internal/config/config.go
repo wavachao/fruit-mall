@@ -35,6 +35,7 @@ type Config struct {
 	TencentMapSK               string
 	TencentMapAPIBase          string
 	AdminKey                   string
+	PresetID                   string
 	StoreName                  string
 	BossUser                   string
 	BossPass                   string
@@ -80,6 +81,19 @@ func Load() Config {
 	if instantDeliveryID == "" && len(instantProviders) > 0 {
 		instantDeliveryID = instantProviders[0]
 	}
+	presetID := strings.ToLower(strings.TrimSpace(os.Getenv("MALL_PRESET")))
+	switch presetID {
+	case "supermarket", "fresh_fruit", "general_retail":
+	default:
+		presetID = "fresh_fruit"
+	}
+	defaultStoreName := "鲜果集"
+	switch presetID {
+	case "supermarket":
+		defaultStoreName = "优鲜生活超市"
+	case "general_retail":
+		defaultStoreName = "精选生活馆"
+	}
 	return Config{
 		ListenAddr:                 Env("MALL_LISTEN", "127.0.0.1:8787"),
 		DataPath:                   Env("MALL_DATA", "data/store.json"),
@@ -105,7 +119,8 @@ func Load() Config {
 		TencentMapSK:               strings.TrimSpace(os.Getenv("TENCENT_MAP_SK")),
 		TencentMapAPIBase:          strings.TrimRight(Env("TENCENT_MAP_API_BASE", "https://apis.map.qq.com"), "/"),
 		AdminKey:                   adminKey,
-		StoreName:                  Env("MALL_STORE_NAME", "鲜果集"),
+		PresetID:                   presetID,
+		StoreName:                  Env("MALL_STORE_NAME", defaultStoreName),
 		BossUser:                   bossUser,
 		BossPass:                   bossPass,
 	}

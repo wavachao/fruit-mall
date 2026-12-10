@@ -82,5 +82,6 @@ func (h *CatalogHandler) JoinOrCreateGroup(c *gin.Context) {
 }
 
 func (h *CatalogHandler) GetBenefit(c *gin.Context) {
-	Respond(c, domain.Privilege, nil)
+	res, err := h.catalog.GetBenefit()
+	Respond(c, res, err)
 }

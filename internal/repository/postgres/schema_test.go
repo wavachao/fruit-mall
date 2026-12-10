@@ -325,8 +325,8 @@ func TestMigrateRunnerIdempotent(t *testing.T) {
 	if store.commits != 1 || store.rollbacks != 0 {
 		t.Fatalf("commits=%d rollbacks=%d, want 1/0", store.commits, store.rollbacks)
 	}
-	if !store.appliedSet["001_init.sql"] || !store.appliedSet["002_delivery.sql"] {
-		t.Fatal("expected 001_init.sql and 002_delivery.sql to be recorded in schema_migrations")
+	if !store.appliedSet["001_init.sql"] || !store.appliedSet["002_delivery.sql"] || !store.appliedSet["003_storefront.sql"] {
+		t.Fatal("expected 001_init.sql, 002_delivery.sql, and 003_storefront.sql to be recorded in schema_migrations")
 	}
 
 	// Second run: skips already-applied migrations.

@@ -32,6 +32,8 @@ type OpenOptions struct {
 	Demo       bool
 	BossUser   string
 	BossPass   string
+	PresetID   string
+	StoreName  string
 	UploadsDir string
 	MaxConns   int32
 	MinConns   int32
@@ -156,9 +158,11 @@ func OpenWithPool(ctx context.Context, pool *pgxpool.Pool, opts OpenOptions, own
 
 	before := loaded.Clone()
 	seeded := repository.SeedDefaults(loaded, repository.SeedOptions{
-		Demo:     opts.Demo,
-		BossUser: opts.BossUser,
-		BossPass: opts.BossPass,
+		Demo:      opts.Demo,
+		BossUser:  opts.BossUser,
+		BossPass:  opts.BossPass,
+		PresetID:  opts.PresetID,
+		StoreName: opts.StoreName,
 	})
 	if seeded {
 		diff := repository.DiffStoreData(&before, loaded)
