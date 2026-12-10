@@ -710,7 +710,7 @@ async function applyPreset(presetId, presetName, replaceCatalog) {
     livePreviewDirty = false;
     state.replenishDaysManual = false;
     appHooks.applyStorefrontTheme(state.store);
-    const msg = res?.replacedCatalog
+    const msg = (res?.catalogReplaced ?? res?.replacedCatalog)
       ? `已切换至「${presetName}」，导入 ${Number(res.categoryCount || 0)} 个分类、${Number(res.productCount || 0)} 款商品、${Number(res.campaignCount || 0)} 个活动`
       : `已切换至「${presetName}」主题与行业话术`;
     toast(msg, 'success');
