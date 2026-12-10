@@ -51,15 +51,15 @@ page,
   --icon-filter: none;
 
   /* Liquid Glass — Light */
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.80);
+  --glass-bg: var(--preset-glass-bg, rgba(255, 255, 255, 0.72));
+  --glass-bg-strong: var(--preset-glass-bg-strong, rgba(255, 255, 255, 0.80));
   --glass-pill: rgba(255, 255, 255, 0.62);
   --glass-border: rgba(255, 255, 255, 0.65);
   --glass-specular: rgba(255, 255, 255, 0.90);
   --glass-shadow: 0 12rpx 36rpx rgba(22, 48, 30, 0.10);
   --glass-blur: blur(22px) saturate(180%);
   --glass-blur-sm: blur(14px) saturate(160%);
-  --glass-fab-bg: rgba(27, 40, 32, 0.74);
+  --glass-fab-bg: var(--preset-glass-fab-bg, rgba(27, 40, 32, 0.74));
   --glass-fab-border: rgba(255, 255, 255, 0.24);
 }
 
@@ -170,13 +170,13 @@ page,
   --icon-filter: brightness(0) invert(0.92);
 
   /* Liquid Glass — Dark */
-  --glass-bg: rgba(23, 33, 27, 0.72);
-  --glass-bg-strong: rgba(23, 33, 27, 0.82);
+  --glass-bg: var(--preset-glass-bg, rgba(23, 33, 27, 0.72));
+  --glass-bg-strong: var(--preset-glass-bg-strong, rgba(23, 33, 27, 0.82));
   --glass-pill: rgba(255, 255, 255, 0.09);
   --glass-border: rgba(255, 255, 255, 0.14);
   --glass-specular: rgba(255, 255, 255, 0.22);
   --glass-shadow: 0 14rpx 40rpx rgba(0, 0, 0, 0.44);
-  --glass-fab-bg: rgba(31, 45, 36, 0.80);
+  --glass-fab-bg: var(--preset-glass-fab-bg, rgba(31, 45, 36, 0.80));
   --glass-fab-border: rgba(255, 255, 255, 0.18);
 }
 
@@ -192,7 +192,7 @@ page,
   --glass-shadow: var(--shadow);
   --glass-blur: none;
   --glass-blur-sm: none;
-  --glass-fab-bg: #1e2d23;
+  --glass-fab-bg: var(--preset-glass-fab-solid, #1e2d23);
   --glass-fab-border: rgba(255, 255, 255, 0.14);
 }
 
@@ -344,6 +344,26 @@ textarea { min-height: 170rpx; }
 }
 .rule { border-bottom: 1rpx solid var(--line); padding: 18rpx 0; }
 .rule:last-child { border-bottom: 0; }
+
+/* Service / Payment Availability Notice Banner */
+.payment-notice-banner {
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  background: var(--orange-soft);
+  border: 1rpx solid var(--orange-border);
+  gap: 14rpx;
+}
+.payment-notice-title { color: var(--orange); }
+.payment-notice-desc {
+  display: block;
+  color: var(--ink-2);
+  line-height: 1.5;
+  margin-top: 4rpx;
+}
+.payment-notice-btn {
+  width: max-content !important; flex: none; margin: 0 !important;
+  padding: 0 22rpx; line-height: 56rpx; font-size: 24rpx;
+}
 
 /* Liquid Glass Fixed Action Bar */
 .fixed {

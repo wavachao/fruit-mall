@@ -32,7 +32,12 @@
   padding: 2rpx 12rpx; border-radius: 999rpx;
   background: var(--green-soft); color: var(--green);
 }
-.checkout-bottom-bar { gap: 16rpx; }
+.checkout-bottom-bar { gap: 12rpx; }
+.checkout-pay-unavail,
+.checkout-contact-btn {
+  width: max-content !important; flex: none; margin: 0 !important;
+  padding: 0 18rpx; line-height: 64rpx; font-size: 24rpx;
+}
 .checkout-total-stack {
   display: flex; flex-direction: column; align-items: flex-start;
   min-width: 0; gap: 4rpx;

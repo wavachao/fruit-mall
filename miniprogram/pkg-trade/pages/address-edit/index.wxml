@@ -18,7 +18,7 @@
       <view class="row between" style="padding:12rpx 0">
         <view class="grow">
           <view class="strong small">同城配送定位</view>
-          <text class="tiny muted">{{address.latitude && address.longitude ? '已自动定位（修改地址并保存后将自动更新）' : '保存地址时自动解析精准坐标，用于同城配送算距'}}</text>
+          <text class="tiny muted">{{address.latitude && address.longitude ? '已记录配送坐标（修改地址并保存后将尝试重新解析）' : '保存时将尝试解析地址坐标用于同城配送算距；若未配置地图服务，将按门店基础同城规则计费'}}</text>
         </view>
       </view>
       <view class="row between"><text>设为默认地址</text><switch data-id="default" checked="{{address.default}}" color="{{accentColor || '#ff5d22'}}" bindchange="addressInput" /></view>

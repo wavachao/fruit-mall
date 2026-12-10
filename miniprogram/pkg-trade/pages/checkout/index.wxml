@@ -10,6 +10,14 @@
     </view>
   </view>
   <view wx:else class="stack">
+    <!-- PAYMENT AVAILABILITY NOTICE -->
+    <view wx:if="{{!paymentAvailable}}" class="payment-notice-banner row between">
+      <view class="grow">
+        <view class="strong small payment-notice-title">暂未开通在线支付</view>
+        <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+      </view>
+    </view>
+
     <!-- DELIVERY METHOD SWITCHER -->
     <view wx:if="{{kind === 'goods' && deliveryModes.length}}" class="panel stack" style="gap:16rpx">
       <view class="delivery-mode-bar">
@@ -126,13 +134,17 @@
     <view class="fixed checkout-bottom-bar">
       <view class="grow checkout-total-stack">
         <view class="checkout-total-line">
-          <text>实付 </text>
+          <text>应付 </text>
           <text wx:if="{{calculating}}" class="small muted">计算中...</text>
           <text wx:elif="{{quote}}" class="price big">¥{{quote.totalText}}</text>
         </view>
         <text wx:if="{{!calculating && quote && quote.savedTotal > 0}}" class="saved-badge">已省 ¥{{quote.savedTotalText}}</text>
       </view>
-      <button class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{sending || calculating || !quote}}" bindtap="createOrder">{{kind === 'goods' && deliveryMethod !== 'pickup' && !selectedAddress.id ? '先选收货地址' : '提交订单'}}</button>
+      <block wx:if="{{!paymentAvailable && (!quote || quote.total > 0)}}">
+        <button class="outline-muted checkout-pay-unavail" disabled>暂未开通在线支付</button>
+        <button class="primary checkout-contact-btn" hover-class="spring-btn" hover-stay-time="60" bindtap="contactStore">去联系客服</button>
+      </block>
+      <button wx:else class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{sending || calculating || !quote}}" bindtap="createOrder">{{kind === 'goods' && deliveryMethod !== 'pickup' && !selectedAddress.id ? '先选收货地址' : '提交订单'}}</button>
     </view>
 
     <!-- COUPON PICKER SHEET -->

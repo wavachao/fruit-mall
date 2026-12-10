@@ -16,6 +16,9 @@ Page({
     selectedPieceCount: 0,
     selectedTotal: '0.00',
     deliveryConfig: {},
+    store: {},
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
     showShipBar: false,
     freeShipBarText: '',
     freeShipReady: false,
@@ -106,6 +109,7 @@ Page({
       ])
       const items = (rawItems || []).map(m.bindLine)
       const deliveryConfig = (store && store.deliveryConfig) || {}
+      const payState = m.resolvePaymentState(store)
       const emptyShippingTip = deliveryHelper.buildEmptyShippingTip(deliveryConfig, this.data.sf)
       const seen = this._seenCartSkus || {}
       const selected = this.cartLoaded ? { ...this.data.selected } : {}
@@ -118,7 +122,10 @@ Page({
       this._seenCartSkus = seen
       this.cartLoaded = true
       show({
+        store: store || {},
         deliveryConfig,
+        paymentAvailable: payState.paymentAvailable,
+        paymentNotice: payState.paymentNotice,
         emptyShippingTip,
         ...this.cartState(items, selected, deliveryConfig)
       })
@@ -134,6 +141,15 @@ Page({
 
   home() {
     wx.reLaunch({ url: '/pages/home/index' })
+  },
+
+  contactStore() {
+    if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) {
+      return m.open('inquiry')
+    }
+    const phone = this.data.store && this.data.store.phone
+    if (phone) wx.makePhoneCall({ phoneNumber: String(phone) })
+    else m.tip(this.data.paymentNotice)
   },
 
   openCartProduct(event) {

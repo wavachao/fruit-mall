@@ -22,6 +22,8 @@ Page({
     productCartQty: 0,
     favorite: false,
     shippingGuarantee: deliveryHelper.buildShippingGuaranteeText(null),
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
     activeCampaign: null,
     productReviews: [],
     reviewSummary: { totalCount: 0, positiveRate: 0, topTags: [] },
@@ -102,6 +104,7 @@ Page({
       ])
       const p = m.presentation(rawProduct)
       const shippingGuarantee = deliveryHelper.buildShippingGuaranteeText(store && store.deliveryConfig)
+      const payState = m.resolvePaymentState(store)
       let activeCampaign = null
       if (!m.config.catalogOnly && campaignId && Array.isArray(campaigns)) {
         const found = campaigns.find(c => c && c.id === campaignId && c.productId === p.id)
@@ -125,6 +128,8 @@ Page({
         specs: baseSpecs,
         sku,
         shippingGuarantee,
+        paymentAvailable: payState.paymentAvailable,
+        paymentNotice: payState.paymentNotice,
         activeCampaign,
         productCartQty: 0,
         qty: Math.max(1, Math.min(this.data.qty, (sku && sku.stock) || 1)),

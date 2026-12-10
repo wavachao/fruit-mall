@@ -346,6 +346,22 @@ function confirm(title, content, editable = false, defaultValue = '') {
   })
 }
 
+function resolvePaymentState(store) {
+  const s = store && typeof store === 'object' ? store : {}
+  const paymentAvailable = s.paymentAvailable !== false
+  const paymentNotice = String(s.paymentNotice || '').trim() || '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服'
+  const demoMode = typeof s.demoMode === 'boolean' ? s.demoMode : !!config.demo
+  return { paymentAvailable, paymentNotice, demoMode }
+}
+
+function resolveLuckyDrawState(store, storefront) {
+  const s = store && typeof store === 'object' ? store : {}
+  const mods = (storefront && storefront.modules) || {}
+  const luckyDrawAvailable = mods.enableLuckyDraw !== false && s.luckyDrawAvailable !== false
+  const luckyDrawNotice = String(s.luckyDrawNotice || '').trim() || '当前暂未开放幸运抽奖活动'
+  return { luckyDrawAvailable, luckyDrawNotice }
+}
+
 module.exports = {
   ROUTE_MAP,
   request, account, admin, raw,
@@ -356,5 +372,6 @@ module.exports = {
   authService, catalogService, tradeService, reviewService, adminService, themeLib,
   maskPhone, config, money, splitPrice, date, today, picture, presentation, decorateProduct,
   attachCartState, cartCountByCategory,
-  bindLine, bindOrder, bindProfile, route, isSafeRoute, open, tip, confirm
+  bindLine, bindOrder, bindProfile, route, isSafeRoute, open, tip, confirm,
+  resolvePaymentState, resolveLuckyDrawState
 }

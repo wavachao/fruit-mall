@@ -19,8 +19,11 @@
         <image class="hero-photo" src="{{heroPhoto}}" mode="aspectFill" />
         <view class="hero-mask"></view>
         <view class="hero-copy">
-          <text class="hero-pill">{{sf.theme.heroBadge}}</text>
-          <text class="hero-title">{{sf.theme.heroTitle}}<text wx:if="{{sf.theme.heroSubtitle}}" class="block">{{sf.theme.heroSubtitle}}</text></text>
+          <view class="hero-pill">{{sf.theme.heroBadge}}</view>
+          <view class="hero-text-group">
+            <view class="hero-title">{{sf.theme.heroTitle}}</view>
+            <view wx:if="{{sf.theme.heroSubtitle}}" class="hero-sub">{{sf.theme.heroSubtitle}}</view>
+          </view>
           <view class="hero-button">立即选购 →</view>
         </view>
       </view>
@@ -31,6 +34,10 @@
         <text class="notice-tag">公告</text>
         <text class="notice-text grow">{{merchant.notice || defaultNotice}}</text>
         <view wx:if="{{sf.modules.enableInquiries}}" class="chevron"></view>
+      </view>
+      <view wx:if="{{!catalogOnly && deliverySummary}}" class="delivery-strip row">
+        <text class="delivery-strip-tag">配送</text>
+        <text class="delivery-strip-text grow">{{deliverySummary}}</text>
       </view>
 
       <view wx:if="{{error}}" class="empty section">{{error}}<button class="link" bindtap="reload">重新加载</button></view>
@@ -161,7 +168,7 @@
               <text class="strong small">新人礼包</text>
               <text class="perk-pill">立即领取</text>
             </view>
-            <view wx:if="{{sf.modules.enableLuckyDraw}}" class="perk-card perk-b" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="draw">
+            <view wx:if="{{luckyDrawAvailable}}" class="perk-card perk-b" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="draw">
               <view class="perk-icon c-rose"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
               <text class="strong small">幸运大转盘</text>
               <text class="perk-pill">每日抽奖</text>
@@ -236,7 +243,15 @@
         <view class="pass-perk-item"><text class="strong">退单返还</text><text class="tiny muted">取消退款自动退回</text></view>
       </view>
       <view class="rule"><text class="muted small">{{pass.rules || sf.privilege.rules}}</text></view>
-      <button wx:if="{{pass.id}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="pass">{{passActive ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
+      <view wx:if="{{!passActive && !paymentAvailable}}" class="payment-notice-banner">
+        <view class="strong small payment-notice-title">暂未开通在线支付</view>
+        <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+      </view>
+      <view wx:if="{{pass.id && !passActive && !paymentAvailable}}" class="row" style="gap:14rpx">
+        <button class="grow outline-muted" disabled>暂未开通在线支付</button>
+        <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="contactStore">去联系客服</button>
+      </view>
+      <button wx:elif="{{pass.id}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="pass">{{passActive ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
     </view>
     <button wx:if="{{!pass.id && error}}" class="outline" hover-class="spring-btn" hover-stay-time="60" bindtap="reload">重新加载</button>
   </view>

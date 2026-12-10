@@ -42,14 +42,18 @@
     <view wx:elif="{{mode === 'draw'}}" class="stack">
       <view class="panel stack feature-card">
         <text class="title">🎡 幸运大转盘</text>
-        <text class="muted small">每日免费抽奖一次，100% 赢积分或满减礼券</text>
+        <view wx:if="{{!luckyDrawAvailable}}" class="payment-notice-banner" style="width:100%;text-align:left">
+          <view class="strong small payment-notice-title">活动暂未开放</view>
+          <text class="tiny payment-notice-desc">{{luckyDrawNotice}}</text>
+        </view>
+        <text wx:else class="muted small">每日免费抽奖一次，100% 赢积分或满减礼券</text>
         <view class="draw-grid">
-          <view wx:for="{{drawSlots}}" wx:key="title" class="draw-slot {{drawActiveIndex === index ? 'draw-active' : ''}} {{drawWinIndex === index ? 'draw-win' : ''}}">
+          <view wx:for="{{drawSlots}}" wx:key="index" class="draw-slot {{drawActiveIndex === index ? 'draw-active' : ''}} {{drawWinIndex === index ? 'draw-win' : ''}}">
             <text class="strong price">{{item.title}}</text>
             <text class="tiny muted">{{item.sub}}</text>
           </view>
         </view>
-        <button class="primary" hover-class="spring-btn" hover-stay-time="60" style="min-width:340rpx" disabled="{{sending || drawSpinning || profile.drawnToday}}" bindtap="draw">{{drawSpinning ? '好运转动中…' : profile.drawnToday ? '今日已抽奖' : '立即抽奖'}}</button>
+        <button class="primary" hover-class="spring-btn" hover-stay-time="60" style="min-width:340rpx" disabled="{{!luckyDrawAvailable || sending || drawSpinning || profile.drawnToday}}" bindtap="draw">{{!luckyDrawAvailable ? '活动暂未开放' : drawSpinning ? '好运转动中…' : profile.drawnToday ? '今日已抽奖' : '立即抽奖'}}</button>
         <button class="link" data-mode="prizes" bindtap="go">查看我的中奖记录</button>
       </view>
     </view>
@@ -61,6 +65,10 @@
         <text class="title" style="color:#fff">{{pass.title || sf.privilege.title || '会员特权卡'}}</text>
         <text style="color:#fae39c;font-size:36rpx;font-weight:800">{{profile.pass.active ? '可用余额 ¥' + profile.pass.balanceText : '可抵扣 ¥' + pass.valueText}}</text>
       </view>
+      <view wx:if="{{!profile.pass.active && !paymentAvailable}}" class="payment-notice-banner">
+        <view class="strong small payment-notice-title">暂未开通在线支付</view>
+        <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+      </view>
       <view class="panel">
         <view class="rule row between"><text>卡券单价</text><text class="price">¥{{pass.priceText}}</text></view>
         <view class="rule row between"><text>有效期</text><text>{{profile.pass.active ? '至 ' + profile.pass.day : '购买后 ' + pass.days + ' 天'}}</text></view>
@@ -70,7 +78,11 @@
         <view class="heading">用券记录</view>
         <view wx:for="{{profile.pass.records}}" wx:key="index" class="rule">{{item}}</view>
       </view>
-      <button wx:if="{{!profile.pass.active}}" class="primary" bindtap="buyPass">立即购买特权卡</button>
+      <view wx:if="{{!profile.pass.active && !paymentAvailable}}" class="row" style="gap:14rpx">
+        <button class="grow outline-muted" disabled>暂未开通在线支付</button>
+        <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="contactStore">去联系客服</button>
+      </view>
+      <button wx:elif="{{!profile.pass.active}}" class="primary" bindtap="buyPass">立即购买特权卡</button>
     </view>
 
     <!-- CHECKIN -->

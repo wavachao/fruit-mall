@@ -11,6 +11,13 @@
   </view>
   <view wx:else class="stack">
     <block wx:if="{{items.length}}">
+      <view wx:if="{{!paymentAvailable}}" class="payment-notice-banner row between">
+        <view class="grow">
+          <view class="strong small payment-notice-title">暂未开通在线支付</view>
+          <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+        </view>
+        <button class="outline mini payment-notice-btn" hover-class="spring-btn" hover-stay-time="60" bindtap="contactStore">联系客服</button>
+      </view>
       <view wx:if="{{showShipBar}}" class="ship-bar {{freeShipReady ? 'ready' : ''}} {{freeShipJustReady ? 'ship-celebrate' : ''}}">
         <view class="row between ship-head">
           <text>{{freeShipBarText}}</text>

@@ -9,7 +9,7 @@ const states = [
   { id: 'unpaid', name: '待付款' },
   { id: 'paid', name: '待发货' },
   { id: 'shipped', name: '待收货' },
-  { id: 'after-sale', name: '退换货' }
+  { id: 'after-sale', name: '售后/退款' }
 ]
 
 Page({

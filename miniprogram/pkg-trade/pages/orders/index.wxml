@@ -20,7 +20,7 @@
       <view wx:for="{{orderItem.items}}" wx:key="sku" class="rule row">
         <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
       </view>
-      <view class="row between"><text>实付 <text class="price">¥{{orderItem.totalText}}</text></text><view class="row small muted">查看详情<view class="chevron"></view></view></view>
+      <view class="row between"><text>{{orderItem.status === 'unpaid' || orderItem.status === 'cancelled' ? '应付' : '实付'}} <text class="price">¥{{orderItem.totalText}}</text></text><view class="row small muted">查看详情<view class="chevron"></view></view></view>
     </view>
     <view wx:if="{{!items.length}}" class="empty empty-state">
       <view class="empty-icon">📦</view>
