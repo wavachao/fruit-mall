@@ -88,20 +88,23 @@ func (s *CustomerService) ClaimCoupon(u *domain.User, d *repository.StoreData, r
 }
 
 func (s *CustomerService) Draw(u *domain.User, d *repository.StoreData) (domain.DrawResult, error) {
-	day := domain.TodayCST()
-	for _, existing := range u.Prizes {
-		if existing.Day == day || existing.Date.In(domain.CSTZone).Format("2006-01-02") == day {
-			return domain.DrawResult{Prize: existing, AlreadyDrawn: true, PrizeObj: existing}, nil
-		}
-	}
 	if !s.demo {
 		return domain.DrawResult{}, domain.ErrConflict("当前没有开放的抽奖活动")
 	}
 	memberTerm := "会员"
 	if d != nil {
 		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		if !sf.Modules.EnableLuckyDraw {
+			return domain.DrawResult{}, domain.ErrConflict("当前没有开放的抽奖活动")
+		}
 		if sf.Terminology.MemberTerm != "" {
 			memberTerm = sf.Terminology.MemberTerm
+		}
+	}
+	day := domain.TodayCST()
+	for _, existing := range u.Prizes {
+		if existing.Day == day || existing.Date.In(domain.CSTZone).Format("2006-01-02") == day {
+			return domain.DrawResult{Prize: existing, AlreadyDrawn: true, PrizeObj: existing}, nil
 		}
 	}
 	sum := sha256.Sum256([]byte(u.ID + ":" + day))

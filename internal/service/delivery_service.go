@@ -722,9 +722,17 @@ func (s *DeliveryService) QueryTrack(ctx context.Context, orderID, userID string
 				}
 				return view, nil
 			}
-			view.Notice = "实时快递轨迹查询暂不可用：" + kErr.Error()
+			if isAdmin {
+				view.Notice = "实时快递轨迹查询暂不可用：" + kErr.Error()
+			} else {
+				view.Notice = "实时物流暂不可用，以下为门店发货记录"
+			}
 		} else {
-			view.Notice = "暂未配置快递100实时查询密钥（KUAIDI100_KEY / KUAIDI100_CUSTOMER），当前展示门店发货记录"
+			if isAdmin {
+				view.Notice = "暂未配置快递100实时查询密钥（KUAIDI100_KEY / KUAIDI100_CUSTOMER），当前展示门店发货记录"
+			} else {
+				view.Notice = "实时物流暂不可用，以下为门店发货记录"
+			}
 		}
 	}
 

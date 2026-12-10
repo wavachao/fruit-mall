@@ -98,7 +98,7 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 		limiter = security.NewLimiter()
 	}
 	authSvc := service.NewAuthService(store, limiter, httpClient, cfg.Demo, cfg.CatalogOnly, cfg.WeChatAppID, cfg.WeChatSecret, cfg.AdminKey)
-	catalogSvc := service.NewCatalogService(store, limiter, cfg.CatalogOnly)
+	catalogSvc := service.NewCatalogService(store, limiter, cfg.Demo, cfg.CatalogOnly)
 	customerSvc := service.NewCustomerService(store, cfg.Demo)
 	orderSvc := service.NewOrderService(store, cfg.Demo)
 	lbsClient := deliveryclient.NewTencentLBSClient(cfg.TencentMapAPIBase, cfg.TencentMapKey, cfg.TencentMapSK, httpClient)
