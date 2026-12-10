@@ -89,7 +89,8 @@ export async function saveStore() {
 
   btn.disabled = true;
   try {
-    await api('/admin/store', 'PUT', {
+    const payload = {
+      ...(state.store || {}),
       name,
       bossName: document.getElementById('stBossName').value.trim(),
       bossTitle: document.getElementById('stBossTitle').value.trim(),
@@ -118,7 +119,13 @@ export async function saveStore() {
         expressFreeThreshold: fenFromInput('dlExpressFree', 9900),
         timeSlots
       }
-    });
+    };
+    if (state.store && state.store.storefront) {
+      payload.storefront = state.store.storefront;
+    }
+    const updated = await api('/admin/store', 'PUT', payload);
+    state.store = (updated && typeof updated === 'object' && updated.name) ? updated : payload;
+    appHooks.applyStorefrontTheme(state.store);
     toast('店铺与配送规则已保存', 'success');
     appHooks.refreshAll();
   } catch (e) {

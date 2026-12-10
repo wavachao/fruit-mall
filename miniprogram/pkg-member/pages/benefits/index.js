@@ -20,8 +20,8 @@ const TITLES = {
 const drawSlots = [
   { title: '10 积分', sub: '每日幸运奖' },
   { title: '满59减5', sub: '新人礼券' },
-  { title: '20 积分', sub: '果粉福利' },
-  { title: '满99减10', sub: '鲜果满减' },
+  { title: '20 积分', sub: '会员福利' },
+  { title: '满99减10', sub: '全场满减' },
   { title: '30 积分', sub: '超级好运' },
   { title: '特权体验', sub: '会员专享' }
 ]

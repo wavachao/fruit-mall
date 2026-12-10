@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -27,7 +27,7 @@
     <block wx:else>
       <view class="merchant-hero panel stack">
         <view class="row between">
-          <text class="strong" style="color:#fff;font-size:32rpx">🏪 {{merchantStore.name || '鲜果集'}} · {{merchantInfo.name || '商家端'}}</text>
+          <text class="strong" style="color:#fff;font-size:32rpx">🏪 {{merchantStore.name || '我的门店'}} · {{merchantInfo.name || '商家端'}}</text>
           <view class="row" style="gap:18rpx">
             <text class="tiny" style="color:#fae39c" bindtap="merchantChangePwd">改密码</text>
             <text class="tiny" style="color:#d6efd9" bindtap="merchantLogout">退出</text>
@@ -46,8 +46,8 @@
       </view>
 
       <view class="row" style="gap:12rpx">
-        <button class="grow primary" style="background:linear-gradient(135deg,#0d8a72,#0f766e)" data-tab="overview" bindtap="openMerchantAnalytics">📊 经营记账报表</button>
-        <button class="grow outline" style="border-color:#0d8a72;color:#0d8a72" data-tab="replenishment" bindtap="openMerchantAnalytics">📦 智能补货清单</button>
+        <button class="grow primary bi-primary-btn" data-tab="overview" bindtap="openMerchantAnalytics">📊 经营记账报表</button>
+        <button class="grow outline bi-outline-btn" data-tab="replenishment" bindtap="openMerchantAnalytics">📦 智能补货清单</button>
       </view>
 
       <view class="row" style="gap:10rpx">
@@ -64,11 +64,11 @@
             <text class="heading">{{editingProdId ? '编辑商品与定价' : '上架新商品'}}</text>
             <button class="link small" bindtap="closeProdEditor">取消</button>
           </view>
-          <view class="field"><text class="small strong">商品名称 *</text><input value="{{prodForm.name}}" data-id="name" bindinput="prodFormInput" placeholder="如：泰国金枕榴莲" maxlength="50" /></view>
-          <view class="field"><text class="small strong">所属分类</text><picker range="{{categories}}" range-key="name" value="{{catIndex}}" bindchange="pickProdCat">{{categories[catIndex].name || '时令水果'}}</picker></view>
+          <view class="field"><text class="small strong">商品名称 *</text><input value="{{prodForm.name}}" data-id="name" bindinput="prodFormInput" placeholder="请输入商品名称" maxlength="50" /></view>
+          <view class="field"><text class="small strong">所属分类</text><picker range="{{categories}}" range-key="name" value="{{catIndex}}" bindchange="pickProdCat">{{categories[catIndex].name || '选择分类'}}</picker></view>
           <view class="row">
-            <view class="field grow"><text class="small strong">产地</text><input value="{{prodForm.origin}}" data-id="origin" bindinput="prodFormInput" placeholder="如：辽宁丹东" maxlength="30" /></view>
-            <view class="field grow"><text class="small strong">卖点标签</text><input value="{{prodForm.tag}}" data-id="tag" bindinput="prodFormInput" placeholder="当季热卖" maxlength="20" /></view>
+            <view class="field grow"><text class="small strong">{{sf.terminology.originLabel || '品牌/产地'}}</text><input value="{{prodForm.origin}}" data-id="origin" bindinput="prodFormInput" placeholder="{{'如：' + (sf.terminology.originFallback || '品质严选')}}" maxlength="30" /></view>
+            <view class="field grow"><text class="small strong">卖点标签</text><input value="{{prodForm.tag}}" data-id="tag" bindinput="prodFormInput" placeholder="门店热卖" maxlength="20" /></view>
           </view>
 
           <!-- Cover Image Upload -->
@@ -124,7 +124,7 @@
                   <text wx:if="{{prodForm.skus.length > 1}}" class="tiny danger sku-del-btn" data-index="{{index}}" bindtap="removeProdSku">删除</text>
                 </view>
                 <view class="row">
-                  <view class="field grow"><text class="tiny muted">规格名称 *</text><input value="{{item.label}}" data-index="{{index}}" data-field="label" bindinput="prodSkuInput" placeholder="如：500g / 1箱" maxlength="40" /></view>
+                  <view class="field grow"><text class="tiny muted">规格名称 *</text><input value="{{item.label}}" data-index="{{index}}" data-field="label" bindinput="prodSkuInput" placeholder="{{'如：' + skuUnitHint}}" maxlength="40" /></view>
                   <view class="field grow"><text class="tiny muted">售价 (元) *</text><input type="digit" value="{{item.priceYuan}}" data-index="{{index}}" data-field="priceYuan" bindinput="prodSkuInput" placeholder="39.90" /></view>
                 </view>
                 <view class="row">
@@ -141,14 +141,14 @@
           <!-- Product Flags -->
           <view class="prod-switch-row row between">
             <text class="small strong">门店自营标识</text>
-            <switch checked="{{prodForm.selfOperated}}" data-id="selfOperated" color="#ff5d22" bindchange="prodSwitchChange" />
+            <switch checked="{{prodForm.selfOperated}}" data-id="selfOperated" color="{{accentColor || '#ff5d22'}}" bindchange="prodSwitchChange" />
           </view>
           <view class="prod-switch-row row between">
             <text class="small strong">首页人气推荐</text>
-            <switch checked="{{prodForm.featured}}" data-id="featured" color="#ff5d22" bindchange="prodSwitchChange" />
+            <switch checked="{{prodForm.featured}}" data-id="featured" color="{{accentColor || '#ff5d22'}}" bindchange="prodSwitchChange" />
           </view>
 
-          <view class="field"><text class="small strong">商品描述</text><textarea value="{{prodForm.description}}" data-id="description" bindinput="prodFormInput" placeholder="口感、重量与保存建议" maxlength="1000" /></view>
+          <view class="field"><text class="small strong">商品描述</text><textarea value="{{prodForm.description}}" data-id="description" bindinput="prodFormInput" placeholder="商品卖点、规格参数与保存/使用说明" maxlength="1000" /></view>
           <button class="secondary" loading="{{sending}}" disabled="{{sending || prodUploading}}" bindtap="saveMerchantProduct">保存并发布</button>
           <button wx:if="{{editingProdId}}" class="outline-muted danger prod-delete-btn" disabled="{{sending || prodUploading}}" bindtap="deleteMerchantProduct">删除商品</button>
         </view>
@@ -213,7 +213,7 @@
 
       <!-- Merchant Store Settings -->
       <view wx:else class="panel stack">
-        <view class="field"><text class="small strong">店铺名称</text><input value="{{merchantStore.name}}" data-id="name" bindinput="storeFormInput" placeholder="如：鲜果集" maxlength="40" /></view>
+        <view class="field"><text class="small strong">店铺名称</text><input value="{{merchantStore.name}}" data-id="name" bindinput="storeFormInput" placeholder="请输入门店名称" maxlength="40" /></view>
         <view class="row">
           <view class="field grow"><text class="small strong">店主称呼</text><input value="{{merchantStore.bossName}}" data-id="bossName" bindinput="storeFormInput" placeholder="如：王掌柜" /></view>
           <view class="field grow"><text class="small strong">店主头衔</text><input value="{{merchantStore.bossTitle}}" data-id="bossTitle" bindinput="storeFormInput" placeholder="如：门店主理人" /></view>

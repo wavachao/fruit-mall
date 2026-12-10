@@ -3,7 +3,8 @@ Component({
     items: { type: Array, value: [] },
     catalogOnly: { type: Boolean, value: false },
     themeClass: { type: String, value: 'theme-light' },
-    glassClass: { type: String, value: 'glass-on' }
+    glassClass: { type: String, value: 'glass-on' },
+    originFallback: { type: String, value: '品质严选' }
   },
   methods: {
     noop() {},

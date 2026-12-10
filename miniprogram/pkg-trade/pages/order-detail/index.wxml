@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+<view class="page-root {{themeClass}} {{glassClass}} surface safe" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -34,7 +34,7 @@
           <text class="copy-chip" catchtap="copyText" data-text="{{order.pickupCode}}">复制</text>
         </view>
       </view>
-      <text class="small muted">{{store.name || '鲜果集门店'}} · {{store.address || '请联系门店'}}</text>
+      <text class="small muted">{{store.name || '自提门店'}} · {{store.address || '请联系门店'}}</text>
       <text wx:if="{{order.deliverySlot}}" class="tiny muted">预约时段：{{order.deliverySlot}}</text>
       <text wx:if="{{order.pickupPhone}}" class="tiny muted">自提联系：{{order.pickupPhone}}</text>
     </view>
@@ -91,7 +91,7 @@
           <image class="thumb" src="{{item.photo}}" mode="aspectFill" /><view class="grow"><view class="strong">{{item.name}}</view><text class="small muted">{{item.label}} × {{item.qty}}</text></view>
           <text class="price">¥{{item.lineTotal}}</text>
         </view>
-        <view wx:if="{{order.status === 'completed' && order.kind === 'goods' && (item.canReview || item.canAppend)}}" class="row" style="justify-content:flex-end">
+        <view wx:if="{{sf.modules.enableReviews && order.status === 'completed' && order.kind === 'goods' && (item.canReview || item.canAppend)}}" class="row" style="justify-content:flex-end">
           <button wx:if="{{item.canReview}}" class="outline mini" style="width:max-content !important;flex:none" catchtap="openOrderReview" data-sku="{{item.sku}}" data-name="{{item.name}}" data-label="{{item.label}}" data-image="{{item.image}}">去评价晒图</button>
           <button wx:elif="{{item.canAppend}}" class="outline-muted mini" style="width:max-content !important;flex:none" catchtap="openOrderAppendReview" data-review-id="{{item.reviewId}}" data-name="{{item.name}}" data-label="{{item.label}}">追加评价</button>
         </view>

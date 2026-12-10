@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">

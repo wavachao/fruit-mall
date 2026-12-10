@@ -1,17 +1,34 @@
 ---
 name: fruit-mall-release
 description: >-
-  End-to-end release runbook for Fruit Mall (鲜果集 / 鲜果集): determine SemVer from
-  git tags, run Go/JS verification, update README/docs when architecture or features
-  changed, cross-compile and deploy the Linux Go binary to the tencent server behind
-  Caddy, verify live HTTPS API and Web Admin endpoints, package and upload the WeChat
-  Mini Program via WeChat DevTools CLI, push to GitHub, and create/push a matching
-  annotated git tag (`vX.Y.Z`).
+  End-to-end multi-vertical release runbook for the Fruit Mall / Supermarket / General Retail
+  platform: determine SemVer from git tags, run Go/JS/PowerShell verification, update
+  README/docs when architecture or features changed, cross-compile and deploy the static
+  Linux Go binary behind a subpath reverse proxy (Caddy), verify live HTTPS API and Web
+  Admin endpoints, package with -Preset white-label injection and upload the WeChat Mini
+  Program via WeChat DevTools CLI, push to GitHub, and create/push a matching annotated
+  git tag (`vX.Y.Z`).
 ---
 
-# Fruit Mall Release Runbook
+# Multi-Vertical Retail Platform Release Runbook
 
-Follow these exact steps in order whenever deploying backend changes or releasing a new Mini Program version.
+Follow these exact steps in order whenever deploying backend changes or releasing a new Mini Program version for any vertical preset (`fresh_fruit`, `supermarket`, or `general_retail`).
+
+## Target Instance Profile
+Parameterize `<host>`, `<service>`, `<listen>`, `<domain>`, `<subpath>`, `<preset>`, `<appid>`, and `<appname>` per deployment target.
+
+**Default Active Production Profile (`example.com/fruit-mall`):**
+| Parameter | Current Production Value |
+| :--- | :--- |
+| `<host>` (SSH alias) | `<ssh-host>` |
+| `<service>` / binary path | `fruit-mall` / `/opt/fruit-mall/fruit-mall` |
+| `<listen>` | `127.0.0.1:18787` |
+| `<domain>` / `<subpath>` | `https://example.com` / `fruit-mall` |
+| `<preset>` (`MALL_PRESET`) | `fresh_fruit` |
+| `<appid>` / `<appname>` | `wx0000000000000000` / `鲜果集` |
+| WeChat DevTools CLI | `<path-to-wechat-devtools>\cli.bat` |
+
+For a new **Supermarket Edition** deployment, set `MALL_PRESET=supermarket` in `/etc/<service>/<service>.env` (see `deploy/supermarket.env.example`), pass `-Preset supermarket` to `package-wechat.ps1`, and substitute the target `<service>`, `<subpath>`, `<appid>`, and `<appname>`.
 
 ## 0. Version Determination & Docs Check (Single Source of Truth)
 - Always check existing tags first so WeChat Mini Program upload version (`X.Y.Z`) and Git tag (`vX.Y.Z`) NEVER drift:
@@ -19,45 +36,60 @@ Follow these exact steps in order whenever deploying backend changes or releasin
   git tag --sort=-v:refname | Select-Object -First 10
   ```
 - Choose the next SemVer (`vMAJOR.MINOR.PATCH`) strictly incremented from the latest tag (ask the user if unsure whether a bump is patch/minor/major).
-- Verify `README.md` and `AGENTS.md` accurately reflect any newly added features, APIs, architecture, or directory changes before tagging.
+- Verify `README.md` and `AGENTS.md` accurately reflect any newly added features, APIs, architecture, presets, or directory changes before tagging.
 
 ## 1. Local Verification
 ```powershell
 go test -race -v ./...
 go vet ./...
 Get-ChildItem -Recurse miniprogram, web/admin/js -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw $_.FullName } }
+$errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path deploy/package-wechat.ps1), [ref]$null, [ref]$errs); if ($errs) { throw $errs }
 ```
-Never proceed if any test or syntax check fails.
+Never proceed if any test, JS check, or script syntax check fails.
 
-## 2. Cross-Compile & Deploy Go Backend (`tencent`)
+## 2. Cross-Compile & Deploy Go Backend
+Generic template (substitute `<host>`, `<service>`, `<listen>` from the target profile above):
 ```powershell
 $env:GOOS = 'linux'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
 go build -ldflags="-s -w" -o bin/fruit-mall-linux-amd64 ./cmd/server
-scp -o BatchMode=yes bin/fruit-mall-linux-amd64 <ssh-host>:/tmp/fruit-mall-new
-ssh -o BatchMode=yes <ssh-host> 'set -e
-  sudo cp -f /opt/fruit-mall/fruit-mall /opt/fruit-mall/fruit-mall.bak 2>/dev/null || true
-  sudo install -m 0755 -o root -g root /tmp/fruit-mall-new /opt/fruit-mall/fruit-mall
-  rm -f /tmp/fruit-mall-new
-  sudo systemctl restart fruit-mall
+scp -o BatchMode=yes bin/fruit-mall-linux-amd64 <host>:/tmp/<service>-new
+ssh -o BatchMode=yes <host> 'set -e
+  sudo cp -f /opt/<service>/<service> /opt/<service>/<service>.bak 2>/dev/null || true
+  sudo install -m 0755 -o root -g root /tmp/<service>-new /opt/<service>/<service>
+  rm -f /tmp/<service>-new
+  sudo systemctl restart <service>
   sleep 1
-  sudo systemctl is-active fruit-mall
-  curl -sS http://127.0.0.1:18787/api/health'
+  sudo systemctl is-active <service>
+  curl -sS http://<listen>/api/health'
 ```
+*(For the current `example.com/fruit-mall` profile: `<host>=<ssh-host>`, `<service>=fruit-mall`, `<listen>=127.0.0.1:18787`.)*
 
-## 3. Verify Live Public Endpoints (`https://example.com`)
-- Check `https://example.com/fruit-mall/api/health` returns `ok: true` and expected `wechatLogin`/`catalogOnly`/`demo` flags.
-- Check `https://example.com/fruit-mall/api/products` returns non-empty JSON.
-- Check `https://example.com/fruit-mall/admin/` and modular assets (`/admin/js/main.js`, `/admin/styles/base.css`) return HTTP `200`.
+## 3. Verify Live Public Endpoints
+- Check `<domain>/<subpath>/api/health` returns `ok: true` and expected `wechatLogin`/`catalogOnly`/`demo` flags.
+- Check `<domain>/<subpath>/api/store` returns the expected `storefront` preset configuration and `<domain>/<subpath>/api/products` returns non-empty JSON.
+- Check `<domain>/<subpath>/admin/` and modular assets (`/admin/js/main.js`, `/admin/styles/base.css`) return HTTP `200`.
 
 ## 4. Package & Upload WeChat Mini Program
+Generic white-label packaging command (injects `preset` into `config.js` and rewrites `theme.json` for zero-flash cold start):
 ```powershell
-$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -AppName '鲜果集' -FullCommerce -Demo
+$pkg = ./deploy/package-wechat.ps1 `
+  -AppId '<appid>' `
+  -ApiBase '<domain>/<subpath>/api' `
+  -Preset '<preset>' `
+  -AppName '<appname>' `
+  -FullCommerce `
+  -Demo
 & "<path-to-wechat-devtools>\cli.bat" upload --project $pkg -v "<X.Y.Z>" -d "<concise Chinese release summary>"
 ```
-(Remove `-Demo` once WeChat Pay V3 is integrated and `MALL_DEMO=0` is set on the server.)
+Current `example.com/fruit-mall` concrete example:
+```powershell
+$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -Preset fresh_fruit -AppName '鲜果集' -FullCommerce -Demo
+& "<path-to-wechat-devtools>\cli.bat" upload --project $pkg -v "<X.Y.Z>" -d "<concise Chinese release summary>"
+```
+*(Remove `-Demo` once WeChat Pay V3 is integrated and `MALL_DEMO=0` is set on the server. Omit `-AppName` to use the preset default: `优鲜生活超市` / `鲜果集` / `精选生活馆`.)*
 
 ## 5. Git Hygiene, Annotated Tag & Push
-- Verify `git diff` contains ZERO secrets (`WECHAT_APP_SECRET`, `MALL_ADMIN_KEY`, raw credentials).
+- Verify `git diff` contains ZERO secrets (`WECHAT_APP_SECRET`, `MALL_ADMIN_KEY`, `MALL_DATABASE_URL`, raw credentials).
 - Commit with Conventional Commits (`feat(...)` / `fix(...)` / `docs(...)`).
 - Create a matching annotated Git tag `v<X.Y.Z>` on the release commit and push both `main` and the tag:
   ```powershell

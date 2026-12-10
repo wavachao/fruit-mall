@@ -1,8 +1,9 @@
 import { api, resolveImgUrl } from '../api.js';
 import { state, appHooks } from '../store.js';
 import {
-  PRESETS, ICONS, toast, yuan, esc,
+  ICONS, toast, yuan, esc,
   isImageUrl, findPreset, imgPreview,
+  getPresetsForIndustry, getStorefront,
   openModal, closeModal, askConfirm
 } from '../utils.js';
 import { uploadSingleFile } from '../components/uploader.js';
@@ -37,8 +38,19 @@ export function renderCategorySelects() {
   document.getElementById('pmCategory').innerHTML = state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
 }
 
+const DEFAULT_SPEC_LABELS = ['净含量', '保质期', '储存方式', '品牌', '产地'];
+
 export function renderProducts() {
-  const q = (document.getElementById('prodSearch').value || '').trim().toLowerCase();
+  const sf = getStorefront(state.store);
+  const lowThreshold = sf.analyticsDefaults.lowStockThreshold;
+  const originLabel = sf.terminology.originLabel || '品牌/产地';
+
+  const searchInp = document.getElementById('prodSearch');
+  if (searchInp) searchInp.placeholder = `搜索商品名 / ${originLabel} / 标签…`;
+  const lowOpt = document.querySelector('#prodStatusFilter option[value="low"]');
+  if (lowOpt) lowOpt.textContent = `低库存 (≤${lowThreshold})`;
+
+  const q = (searchInp?.value || '').trim().toLowerCase();
   const cat = document.getElementById('prodCatFilter').value;
   const status = document.getElementById('prodStatusFilter').value;
   const catName = id => (state.categories.find(c => c.id === id) || {}).name || id;
@@ -47,16 +59,16 @@ export function renderProducts() {
     if (q && !((p.name || '') + (p.origin || '') + (p.tag || '')).toLowerCase().includes(q)) return false;
     const skuList = p.skus || [];
     const totalStock = skuList.reduce((n, s) => n + Number(s.stock || 0), 0);
-    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= 10);
+    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= lowThreshold);
     if (status === 'on') return !!p.onSale;
     if (status === 'off') return !p.onSale;
     if (status === 'out') return totalStock <= 0;
-    if (status === 'low') return totalStock <= 10 || hasLowSku;
+    if (status === 'low') return totalStock <= lowThreshold || hasLowSku;
     return true;
   });
   const hasFilter = !!(q || cat || status);
   const emptyHtml = `<tr><td colspan="7"><div class="empty-state">
-    <div>${hasFilter ? '当前筛选条件下没有符合的商品' : '还没有任何商品，立即上架第一款鲜果吧'}</div>
+    <div>${hasFilter ? '当前筛选条件下没有符合的商品' : '还没有任何商品，立即上架第一款商品吧'}</div>
     <div class="row" style="justify-content:center;margin-top:4px">
       ${hasFilter ? '<button type="button" class="btn-ghost btn-sm" data-action="reset-product-filters">重置筛选</button>' : ''}
       <button type="button" class="btn-primary btn-sm" data-action="open-product-modal">上架新商品</button>
@@ -68,16 +80,16 @@ export function renderProducts() {
       const st = Number(s.stock || 0);
       const badge = st <= 0
         ? '<span class="pill pill-red pill-xs">售罄</span>'
-        : (st <= 10 ? '<span class="pill pill-amber pill-xs">低库存</span>' : '');
-      const stockColor = st <= 0 ? 'var(--danger-ink)' : (st <= 10 ? 'var(--amber-ink)' : 'var(--muted)');
+        : (st <= lowThreshold ? '<span class="pill pill-amber pill-xs">低库存</span>' : '');
+      const stockColor = st <= 0 ? 'var(--danger-ink)' : (st <= lowThreshold ? 'var(--amber-ink)' : 'var(--muted)');
       return `${esc(s.label)} <b class="price">¥${yuan(s.price)}</b> <span style="color:${stockColor}">(${st}件)</span>${badge}`;
     }).join('<br>');
     const totalStock = skuList.reduce((n, s) => n + Number(s.stock || 0), 0);
-    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= 10);
+    const hasLowSku = skuList.some(s => Number(s.stock || 0) <= lowThreshold);
     let stockCell;
     if (totalStock <= 0) {
       stockCell = '<div class="row" style="gap:6px"><span style="font-weight:700;color:var(--danger-ink)">0</span><span class="pill pill-red">已售罄</span></div>';
-    } else if (totalStock <= 10 || hasLowSku) {
+    } else if (totalStock <= lowThreshold || hasLowSku) {
       stockCell = `<div class="row" style="gap:6px"><span style="font-weight:700;color:var(--amber-ink)">${totalStock}</span><span class="pill pill-amber">低库存</span></div>`;
     } else {
       stockCell = `<span>${totalStock}</span>`;
@@ -186,7 +198,8 @@ export function renderGalleryStrip() {
 
 export function renderPresetChips() {
   const cur = document.getElementById('pmImage').value.trim();
-  document.getElementById('presetPhotos').innerHTML = PRESETS.map(([k, n, color]) =>
+  const presets = getPresetsForIndustry(getStorefront(state.store).presetId);
+  document.getElementById('presetPhotos').innerHTML = presets.map(([k, n, color]) =>
     `<button type="button" class="preset-chip ${cur === k ? 'chosen' : ''}" data-action="preset-pick" data-key="${esc(k)}"><span class="preset-dot" style="background:${color}"></span>${esc(n)}</button>`
   ).join('');
 }
@@ -254,30 +267,81 @@ export async function handleProductFiles(fileList) {
   }
 }
 
-/* === SKU Rows & Product CRUD === */
-export function addSkuRow(s = { label: '', price: 2990, originalPrice: 3990, costPrice: 0, stock: 50, id: '' }) {
+/* === SKU Rows, Specs & Product CRUD === */
+export function addSkuRow(s = { label: '', price: 2990, originalPrice: 3990, costPrice: 0, stock: 50, safetyDays: 0, id: '' }) {
+  const sf = getStorefront(state.store);
+  const defSafety = sf.analyticsDefaults.defaultSafetyDays;
+  const sampleUnit = sf.terminology.skuUnitTemplates[0] || '标准装';
   const div = document.createElement('div');
   div.className = 'sku-row';
   div.dataset.id = s.id || '';
   div.innerHTML = `
-    <input class="sku-label" placeholder="规格名（如 500g）" value="${esc(s.label)}">
+    <input class="sku-label" list="skuUnitList" placeholder="规格名（如 ${esc(sampleUnit)}）" value="${esc(s.label)}">
     <input class="sku-price" type="number" step="0.01" min="0.01" placeholder="售价" value="${s.price ? (Number(s.price) / 100).toFixed(2) : ''}">
     <input class="sku-orig" type="number" step="0.01" min="0" placeholder="原价" value="${s.originalPrice ? (Number(s.originalPrice) / 100).toFixed(2) : ''}">
     <input class="sku-cost" type="number" step="0.01" min="0" placeholder="成本(选填)" value="${s.costPrice ? (Number(s.costPrice) / 100).toFixed(2) : ''}">
     <input class="sku-stock" type="number" min="0" placeholder="库存" value="${s.stock ?? 50}">
+    <input class="sku-safety" type="number" min="0" max="365" placeholder="默认${defSafety}天" value="${Number(s.safetyDays || 0) > 0 ? Number(s.safetyDays) : ''}" title="安全库存覆盖天数（留空继承店铺默认 ${defSafety} 天）">
     <button type="button" class="btn-danger btn-sm sku-del" data-action="remove-sku">删除</button>
   `;
   document.getElementById('skuRows').appendChild(div);
 }
 
+export function addSpecRow(spec = { label: '', value: '' }) {
+  const container = document.getElementById('specRows');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = 'spec-row';
+  div.innerHTML = `
+    <input class="spec-label" maxlength="20" placeholder="参数名（如 保质期）" value="${esc(spec.label || '')}">
+    <input class="spec-value" maxlength="60" placeholder="参数值（如 12个月）" value="${esc(spec.value || '')}">
+    <button type="button" class="btn-danger btn-sm" data-action="remove-spec">删除</button>
+  `;
+  container.appendChild(div);
+}
+
+function renderSkuUnitHelpers(sf) {
+  const units = sf.terminology.skuUnitTemplates || [];
+  const dl = document.getElementById('skuUnitList');
+  if (dl) {
+    dl.innerHTML = units.map(u => `<option value="${esc(u)}"></option>`).join('');
+  }
+  const bar = document.getElementById('skuUnitSuggestions');
+  if (bar) {
+    bar.innerHTML = units.length
+      ? `<span class="sku-unit-hint">常用规格模板：</span>` + units.map(u =>
+          `<button type="button" class="preset-chip" data-action="apply-sku-unit" data-unit="${esc(u)}">+ ${esc(u)}</button>`
+        ).join('')
+      : '';
+  }
+  const specBar = document.getElementById('specQuickBar');
+  if (specBar) {
+    specBar.innerHTML = `<span class="sku-unit-hint">快捷参数项：</span>` + DEFAULT_SPEC_LABELS.map(lbl =>
+      `<button type="button" class="preset-chip" data-action="add-spec-preset" data-label="${esc(lbl)}">+ ${esc(lbl)}</button>`
+    ).join('');
+  }
+}
+
 export function openProductModal(id) {
+  const sf = getStorefront(state.store);
+  const presets = getPresetsForIndustry(sf.presetId);
+  const defaultCover = presets[0]?.[0] || 'daily';
+  const originLabel = sf.terminology.originLabel || '品牌 / 产地';
+  const originFallback = sf.terminology.originFallback || '品牌名或产地';
+  const units = sf.terminology.skuUnitTemplates || ['标准装', '家庭装'];
+
+  const originLblEl = document.getElementById('pmOriginLabel');
+  if (originLblEl) originLblEl.textContent = originLabel;
+  const originInp = document.getElementById('pmOrigin');
+  if (originInp) originInp.placeholder = `如：${originFallback}`;
+
   const p = id ? state.products.find(x => x.id === id) : null;
   document.getElementById('pmTitle').textContent = p ? '编辑商品' : '新增商品';
   document.getElementById('pmId').value = p ? p.id : '';
   document.getElementById('pmName').value = p ? p.name : '';
-  document.getElementById('pmCategory').value = p ? p.category : (state.categories[0]?.id || 'fruit');
+  document.getElementById('pmCategory').value = p ? p.category : (state.categories[0]?.id || '');
   document.getElementById('pmOrigin').value = p ? (p.origin || '') : '';
-  document.getElementById('pmTag').value = p ? (p.tag || '') : '当季直发';
+  document.getElementById('pmTag').value = p ? (p.tag || '') : '热销推荐';
   document.getElementById('pmDesc').value = p ? (p.description || '') : '';
   document.getElementById('pmSort').value = p ? (p.sortOrder ?? 1) : (state.products.length + 1);
   document.getElementById('pmOnSale').checked = p ? !!p.onSale : true;
@@ -289,15 +353,24 @@ export function openProductModal(id) {
     if (p.image && !imgs.includes(p.image)) imgs.unshift(p.image);
     productGallery = imgs.slice(0, MAX_GALLERY);
   } else {
-    productGallery = ['strawberry'];
+    productGallery = [defaultCover];
   }
   syncProductMediaUI();
+  renderSkuUnitHelpers(sf);
 
   document.getElementById('skuRows').innerHTML = '';
   (p && p.skus?.length ? p.skus : [
-    { label: '500g', price: 2990, originalPrice: 3990, stock: 50 },
-    { label: '1kg', price: 5590, originalPrice: 6990, stock: 30 }
+    { label: units[0] || '标准装', price: 2990, originalPrice: 3990, stock: 50, safetyDays: 0 },
+    { label: units[1] || '家庭装', price: 5590, originalPrice: 6990, stock: 30, safetyDays: 0 }
   ]).forEach(addSkuRow);
+
+  const specRowsEl = document.getElementById('specRows');
+  if (specRowsEl) {
+    specRowsEl.innerHTML = '';
+    if (p && Array.isArray(p.specs) && p.specs.length) {
+      p.specs.forEach(addSpecRow);
+    }
+  }
   openModal('productModal');
 }
 
@@ -321,19 +394,33 @@ export async function saveProduct() {
     const costRaw = r.querySelector('.sku-cost')?.value.trim() || '';
     const costYuan = costRaw === '' ? 0 : Number(costRaw);
     const stock = parseInt(r.querySelector('.sku-stock').value, 10);
+    const safetyRaw = r.querySelector('.sku-safety')?.value.trim() || '';
+    const safetyDays = safetyRaw === '' ? 0 : parseInt(safetyRaw, 10);
     if (!label) return toast(`第 ${i + 1} 个规格名称不能为空`, 'error');
     if (!Number.isFinite(priceYuan) || priceYuan < 0.01) return toast(`规格「${label}」售价必须大于 ¥0.01`, 'error');
     if (!Number.isFinite(origYuan) || origYuan < 0) return toast(`规格「${label}」原价不能为负数`, 'error');
     if (!Number.isFinite(costYuan) || costYuan < 0) return toast(`规格「${label}」进货价不能为负数`, 'error');
     if (!Number.isInteger(stock) || stock < 0 || stock > 99999) return toast(`规格「${label}」库存应为 0–99999 整数`, 'error');
+    if (!Number.isInteger(safetyDays) || safetyDays < 0 || safetyDays > 365) return toast(`规格「${label}」安全库存天数应为 0–365 整数`, 'error');
     skus.push({
       id: r.dataset.id || '',
       label,
       price: Math.round(priceYuan * 100),
       originalPrice: Math.round(origYuan * 100),
       costPrice: Math.round(costYuan * 100),
-      stock
+      stock,
+      safetyDays
     });
+  }
+
+  const specRows = [...document.querySelectorAll('#specRows .spec-row')];
+  const specs = [];
+  for (let i = 0; i < specRows.length; i++) {
+    const label = specRows[i].querySelector('.spec-label')?.value.trim() || '';
+    const value = specRows[i].querySelector('.spec-value')?.value.trim() || '';
+    if (!label && !value) continue;
+    if (!label || !value) return toast(`第 ${i + 1} 条规格参数请同时填写参数名和参数值`, 'error');
+    specs.push({ label, value });
   }
 
   const cover = (document.getElementById('pmImage').value || '').trim() || productGallery[0] || '';
@@ -358,6 +445,7 @@ export async function saveProduct() {
     selfOperated: document.getElementById('pmSelf').checked,
     featured: document.getElementById('pmFeatured').checked,
     sortOrder,
+    specs,
     skus
   };
 
@@ -394,7 +482,7 @@ export async function toggleSale(id) {
     name: p.name, category: p.category, origin: p.origin, tag: p.tag, image: p.image,
     images: Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : []),
     description: p.description, onSale: !p.onSale, selfOperated: p.selfOperated,
-    featured: p.featured, sortOrder: p.sortOrder, skus: p.skus
+    featured: p.featured, sortOrder: p.sortOrder, specs: Array.isArray(p.specs) ? p.specs : [], skus: p.skus
   };
   try {
     try {
@@ -456,7 +544,8 @@ export function syncCategoryPreview() {
       box.style.color = '';
     }
   }
-  document.getElementById('catPresetPhotos').innerHTML = PRESETS.map(([k, n, color]) =>
+  const presets = getPresetsForIndustry(getStorefront(state.store).presetId);
+  document.getElementById('catPresetPhotos').innerHTML = presets.map(([k, n, color]) =>
     `<button type="button" class="preset-chip ${val === k ? 'chosen' : ''}" data-action="cat-preset-pick" data-key="${esc(k)}"><span class="preset-dot" style="background:${color}"></span>${esc(n)}</button>`
   ).join('');
 }
@@ -587,6 +676,28 @@ export function handleProductsAction(act, btn) {
       return true;
     case 'remove-sku':
       btn.closest('.sku-row')?.remove();
+      return true;
+    case 'apply-sku-unit': {
+      const unit = btn.dataset.unit || '';
+      if (!unit) return true;
+      const rows = [...document.querySelectorAll('#skuRows .sku-row')];
+      const emptyInput = rows.map(r => r.querySelector('.sku-label')).find(inp => inp && !inp.value.trim());
+      if (emptyInput) {
+        emptyInput.value = unit;
+        emptyInput.focus();
+      } else {
+        addSkuRow({ label: unit, price: 1990, originalPrice: 2590, costPrice: 0, stock: 50, safetyDays: 0, id: '' });
+      }
+      return true;
+    }
+    case 'add-spec':
+      addSpecRow();
+      return true;
+    case 'add-spec-preset':
+      addSpecRow({ label: btn.dataset.label || '', value: '' });
+      return true;
+    case 'remove-spec':
+      btn.closest('.spec-row')?.remove();
       return true;
     case 'save-product':
       saveProduct();

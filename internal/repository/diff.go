@@ -439,6 +439,7 @@ func productEqual(a, b domain.Product) bool {
 		a.Views == b.Views &&
 		a.SortOrder == b.SortOrder &&
 		slices.Equal(a.Images, b.Images) &&
+		slices.Equal(a.Specs, b.Specs) &&
 		slices.Equal(a.SKUs, b.SKUs)
 }
 
@@ -533,6 +534,51 @@ func deliveryConfigEqual(a, b domain.DeliveryConfig) bool {
 		slices.Equal(a.TimeSlots, b.TimeSlots)
 }
 
+func storefrontConfigEqual(a, b domain.StorefrontConfig) bool {
+	return a.PresetID == b.PresetID &&
+		a.Theme.Primary == b.Theme.Primary &&
+		a.Theme.PrimaryDark == b.Theme.PrimaryDark &&
+		a.Theme.Accent == b.Theme.Accent &&
+		a.Theme.HeaderBgLight == b.Theme.HeaderBgLight &&
+		a.Theme.HeaderBgDark == b.Theme.HeaderBgDark &&
+		a.Theme.MeHeaderLight == b.Theme.MeHeaderLight &&
+		a.Theme.MeHeaderDark == b.Theme.MeHeaderDark &&
+		a.Theme.BrandBadgeText == b.Theme.BrandBadgeText &&
+		a.Theme.LogoURL == b.Theme.LogoURL &&
+		a.Theme.HeroImage == b.Theme.HeroImage &&
+		a.Theme.HeroBadge == b.Theme.HeroBadge &&
+		a.Theme.HeroTitle == b.Theme.HeroTitle &&
+		a.Theme.HeroSubtitle == b.Theme.HeroSubtitle &&
+		a.Theme.SiteHeroImage == b.Theme.SiteHeroImage &&
+		a.Theme.SiteTagline == b.Theme.SiteTagline &&
+		slices.Equal(a.Theme.Promises, b.Theme.Promises) &&
+		a.Terminology.MemberTerm == b.Terminology.MemberTerm &&
+		a.Terminology.AnonymousAuthor == b.Terminology.AnonymousAuthor &&
+		a.Terminology.OriginLabel == b.Terminology.OriginLabel &&
+		a.Terminology.OriginFallback == b.Terminology.OriginFallback &&
+		a.Terminology.SearchPlaceholder == b.Terminology.SearchPlaceholder &&
+		slices.Equal(a.Terminology.HotKeywords, b.Terminology.HotKeywords) &&
+		a.Terminology.HomeRecommendTitle == b.Terminology.HomeRecommendTitle &&
+		a.Terminology.EmptyShippingTip == b.Terminology.EmptyShippingTip &&
+		a.Terminology.B2BBannerText == b.Terminology.B2BBannerText &&
+		a.Terminology.ReferralTitle == b.Terminology.ReferralTitle &&
+		a.Terminology.ReferralSubtitle == b.Terminology.ReferralSubtitle &&
+		a.Terminology.OrderNotePlaceholder == b.Terminology.OrderNotePlaceholder &&
+		a.Terminology.DefaultGoodsDesc == b.Terminology.DefaultGoodsDesc &&
+		a.Terminology.DeliveredNote == b.Terminology.DeliveredNote &&
+		a.Terminology.DefaultCity == b.Terminology.DefaultCity &&
+		slices.Equal(a.Terminology.ReviewDimensions, b.Terminology.ReviewDimensions) &&
+		slices.Equal(a.Terminology.ReviewQuickTags, b.Terminology.ReviewQuickTags) &&
+		slices.Equal(a.Terminology.MerchantQuickReplies, b.Terminology.MerchantQuickReplies) &&
+		a.Terminology.ReviewPlaceholder == b.Terminology.ReviewPlaceholder &&
+		slices.Equal(a.Terminology.SKUUnitTemplates, b.Terminology.SKUUnitTemplates) &&
+		a.Terminology.CargoFirstClass == b.Terminology.CargoFirstClass &&
+		a.Terminology.CargoSecondClass == b.Terminology.CargoSecondClass &&
+		a.Modules == b.Modules &&
+		a.Privilege == b.Privilege &&
+		a.AnalyticsDefaults == b.AnalyticsDefaults
+}
+
 func storeProfileEqual(a, b domain.StoreProfile) bool {
 	return a.Name == b.Name &&
 		a.BossName == b.BossName &&
@@ -549,7 +595,8 @@ func storeProfileEqual(a, b domain.StoreProfile) bool {
 		a.Views == b.Views &&
 		a.Likes == b.Likes &&
 		a.Customized == b.Customized &&
-		deliveryConfigEqual(a.DeliveryConfig, b.DeliveryConfig)
+		deliveryConfigEqual(a.DeliveryConfig, b.DeliveryConfig) &&
+		storefrontConfigEqual(a.Storefront, b.Storefront)
 }
 
 func timePtrEqual(a, b *time.Time) bool {

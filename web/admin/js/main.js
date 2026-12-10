@@ -1,6 +1,9 @@
-import { api, getAdminToken, setAdminToken } from './api.js';
+import { api, getAdminToken, setAdminToken, resolveImgUrl } from './api.js';
 import { state, appHooks } from './store.js';
-import { ICONS, toast, esc, closeModal, resolveConfirm } from './utils.js';
+import {
+  ICONS, toast, esc, closeModal, resolveConfirm,
+  getStorefront, normalizeHex, hexToRgb, mixHex, isImageUrl
+} from './utils.js';
 import { loadOverview, renderOverview, handleOverviewAction } from './views/overview.js';
 import { loadReplenishment, renderReplenishment, handleReplenishmentAction } from './views/replenishment.js';
 import { loadReviews, renderReviews, handleReviewAction } from './views/reviews.js';
@@ -10,6 +13,7 @@ import {
 } from './views/products.js';
 import { renderOrders, handleOrdersAction, bindOrdersEvents } from './views/orders.js';
 import { renderMarketing, handleMarketingAction, bindMarketingEvents } from './views/marketing.js';
+import { loadPresets, renderStorefront, handleStorefrontAction, bindStorefrontEvents } from './views/storefront.js';
 import { renderStore, handleStoreAction } from './views/store.js';
 import { renderInquiries, handleInquiriesAction } from './views/inquiries.js';
 import { renderAccount, handleAccountAction } from './views/account.js';
@@ -23,6 +27,7 @@ const ACTION_HANDLERS = [
   handleProductsAction,
   handleOrdersAction,
   handleMarketingAction,
+  handleStorefrontAction,
   handleStoreAction,
   handleInquiriesAction,
   handleAccountAction
@@ -57,8 +62,12 @@ function syncAppearanceUI() {
 function setTheme(val) {
   const next = (val === 'light' || val === 'dark' || val === 'auto') ? val : 'auto';
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('fruitmall.admin.theme', next); } catch {}
+  try {
+    localStorage.setItem('mall.admin.theme', next);
+    localStorage.removeItem('fruitmall.admin.theme');
+  } catch {}
   syncAppearanceUI();
+  if (state.analytics) renderOverview();
 }
 
 function cycleTheme() {
@@ -70,9 +79,73 @@ function cycleTheme() {
 function toggleGlass() {
   const next = document.documentElement.dataset.glass === 'on' ? 'off' : 'on';
   document.documentElement.dataset.glass = next;
-  try { localStorage.setItem('fruitmall.admin.glass', next); } catch {}
+  try {
+    localStorage.setItem('mall.admin.glass', next);
+    localStorage.removeItem('fruitmall.admin.glass');
+  } catch {}
   syncAppearanceUI();
   toast(next === 'on' ? '已开启液态玻璃视觉效果' : '已切换为轻量化纯色高对比模式', 'info');
+}
+
+export function applyStorefrontTheme(store) {
+  const s = store || {};
+  const sf = getStorefront(s);
+  const t = sf.theme;
+  const storeName = (s.name || '').trim() || '我的店铺';
+
+  const primary = normalizeHex(t.primary, '#1668dc');
+  const primaryDark = normalizeHex(t.primaryDark, mixHex(primary, '#000000', 0.24));
+  const primaryLight = mixHex(primary, '#ffffff', 0.18);
+  const primaryOnDark = mixHex(primary, '#ffffff', 0.42);
+  const accent = normalizeHex(t.accent, '#ff5d22');
+  const accentLight = mixHex(accent, '#ffffff', 0.16);
+  const accentDark = mixHex(accent, '#000000', 0.18);
+  const accentOnDark = mixHex(accent, '#ffffff', 0.30);
+
+  const pRgb = hexToRgb(primary);
+  const aRgb = hexToRgb(accent);
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--brand-primary', primary);
+  rootStyle.setProperty('--brand-primary-dark', primaryDark);
+  rootStyle.setProperty('--brand-primary-light', primaryLight);
+  rootStyle.setProperty('--brand-primary-on-dark', primaryOnDark);
+  rootStyle.setProperty('--brand-primary-rgb', `${pRgb.r}, ${pRgb.g}, ${pRgb.b}`);
+  rootStyle.setProperty('--brand-wash', `rgba(${pRgb.r}, ${pRgb.g}, ${pRgb.b}, 0.12)`);
+
+  rootStyle.setProperty('--brand-accent', accent);
+  rootStyle.setProperty('--brand-accent-light', accentLight);
+  rootStyle.setProperty('--brand-accent-dark', accentDark);
+  rootStyle.setProperty('--brand-accent-on-dark', accentOnDark);
+  rootStyle.setProperty('--brand-accent-rgb', `${aRgb.r}, ${aRgb.g}, ${aRgb.b}`);
+
+  document.title = `${storeName} · 商家管理后台`;
+  const loginTitle = document.getElementById('loginStoreTitle');
+  if (loginTitle) loginTitle.textContent = `${storeName} · 商家管理后台`;
+  const sideName = document.getElementById('sideStoreName');
+  if (sideName) sideName.textContent = storeName;
+  const mobName = document.getElementById('mobileStoreName');
+  if (mobName) mobName.textContent = storeName;
+
+  const badgeText = ((t.brandBadgeText || '').trim() || storeName.slice(0, 1) || '店').slice(0, 2);
+  const logoUrl = (t.logoUrl || '').trim();
+  const hasLogo = !!logoUrl && isImageUrl(logoUrl);
+  const resolvedLogo = hasLogo ? resolveImgUrl(logoUrl) : '';
+
+  ['loginLogoBadge', 'mobileLogoBadge', 'sideLogoBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (hasLogo) {
+      el.classList.add('has-logo-img');
+      el.innerHTML = `<img class="logo-badge-img" src="${esc(resolvedLogo)}" alt="${esc(storeName)}" data-logo-fallback="${esc(badgeText)}">`;
+    } else {
+      el.classList.remove('has-logo-img');
+      el.innerHTML = `<span class="logo-badge-text">${esc(badgeText)}</span>`;
+    }
+  });
+
+  if (state.analytics && state.activeTab === 'overview') {
+    renderOverview();
+  }
 }
 
 function setLoginMode(mode) {
@@ -92,6 +165,10 @@ function switchTab(name) {
   });
   if (name === 'replenishment') loadReplenishment();
   if (name === 'reviews') loadReviews();
+  if (name === 'storefront') {
+    renderStorefront();
+    if (!state.presets) loadPresets(false);
+  }
 }
 
 function handleKpiJump(target) {
@@ -188,9 +265,7 @@ function recomputeStatsFromLocal() {
 }
 
 function renderAll() {
-  const storeName = (state.store || {}).name || '鲜果集';
-  document.getElementById('sideStoreName').textContent = storeName;
-  document.getElementById('mobileStoreName').textContent = storeName;
+  applyStorefrontTheme(state.store);
   updateSidebarBadges();
   if (state.currentMerchant) {
     const m = state.currentMerchant;
@@ -205,6 +280,7 @@ function renderAll() {
   renderCategories();
   renderOrders();
   renderMarketing();
+  renderStorefront();
   renderStore();
   renderInquiries();
   renderAccount();
@@ -234,10 +310,15 @@ async function refreshAll(manual = false) {
       api('/admin/delivery/capabilities').catch(() => null)
     ]);
     Object.assign(state, { stats, categories, products, orders, campaigns, coupons, store, inquiries, staff, staffError, deliveryCapabilities });
+    if (!state.replenishDaysManual) {
+      state.replenishDays = getStorefront(store).analyticsDefaults.defaultSafetyDays;
+    }
+    applyStorefrontTheme(store);
     await Promise.all([
       loadOverview().catch(() => {}),
       loadReplenishment().catch(() => {}),
-      loadReviews().catch(() => {})
+      loadReviews().catch(() => {}),
+      (state.activeTab === 'storefront' || !state.presets) ? loadPresets(false).catch(() => {}) : Promise.resolve()
     ]);
     renderAll();
     if (manual) toast('数据已刷新', 'info');
@@ -252,7 +333,7 @@ async function refreshAll(manual = false) {
 }
 
 Object.assign(appHooks, {
-  refreshAll, switchTab, renderAll, updateSidebarBadges, renderOverview, recomputeStatsFromLocal
+  refreshAll, switchTab, renderAll, updateSidebarBadges, renderOverview, recomputeStatsFromLocal, applyStorefrontTheme
 });
 
 function enterApp() {
@@ -341,6 +422,14 @@ function bindEvents() {
       fb.innerHTML = `${ICONS.image}<span>图片加载失败</span>`;
       return;
     }
+    if (img.dataset.logoFallback) {
+      const badge = img.closest('.logo-badge');
+      if (badge) {
+        badge.classList.remove('has-logo-img');
+        badge.innerHTML = `<span class="logo-badge-text">${esc(img.dataset.logoFallback)}</span>`;
+      }
+      return;
+    }
     if (img.dataset.fallback) {
       const span = document.createElement('div');
       span.className = img.classList.contains('thumb') ? 'thumb' : '';
@@ -377,7 +466,7 @@ function bindEvents() {
       const mq = window.matchMedia(q);
       const onChange = () => {
         try {
-          if (!localStorage.getItem('fruitmall.admin.glass')) {
+          if (!localStorage.getItem('mall.admin.glass') && !localStorage.getItem('fruitmall.admin.glass')) {
             document.documentElement.dataset.glass = detectGlassCapable() ? 'on' : 'off';
             syncAppearanceUI();
           }
@@ -390,17 +479,25 @@ function bindEvents() {
   bindProductsEvents();
   bindOrdersEvents();
   bindMarketingEvents();
+  bindStorefrontEvents();
 }
 
 async function init() {
   syncAppearanceUI();
   bindEvents();
-  try {
-    const health = await api('/health');
-    document.getElementById('loginHint').innerHTML = health.demo
-      ? '当前为本地演示模式，请使用启动配置的商家账号登录（登录后可在「账号与安全」修改密码；微信登录状态：<b>' + (health.wechatLogin ? '已启用' : '演示模式') + '</b>）。'
+  const [healthRes, publicStore] = await Promise.all([
+    api('/health').catch(() => null),
+    api('/store').catch(() => null)
+  ]);
+  if (publicStore && typeof publicStore === 'object') {
+    state.store = publicStore;
+    applyStorefrontTheme(publicStore);
+  }
+  if (healthRes) {
+    document.getElementById('loginHint').innerHTML = healthRes.demo
+      ? '当前为本地演示模式，请使用启动配置的商家账号登录（登录后可在「账号与安全」修改密码；微信登录状态：<b>' + (healthRes.wechatLogin ? '已启用' : '演示模式') + '</b>）。'
       : '请使用店主或店员账号密码登录（登录后可在「账号与安全」修改密码或管理店员）。';
-  } catch {
+  } else {
     document.getElementById('loginHint').textContent = '无法连接后端 API，请确认 Go 服务已启动。';
   }
   if (getAdminToken()) {

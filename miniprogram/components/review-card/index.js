@@ -17,11 +17,27 @@ Component({
     canAppend: {
       type: Boolean,
       value: false
+    },
+    dimensions: {
+      type: Array,
+      value: [],
+      observer: 'refreshMeta'
+    },
+    memberTerm: {
+      type: String,
+      value: '',
+      observer: 'refreshMeta'
+    },
+    defaultGoodsDesc: {
+      type: String,
+      value: '',
+      observer: 'refreshMeta'
     }
   },
   data: {
-    authorName: '果友',
-    authorInitial: '果',
+    authorName: '会员',
+    authorInitial: '会',
+    fallbackProductName: '精选商品',
     avatarUrl: '',
     productThumb: '',
     createdDate: '',
@@ -36,10 +52,30 @@ Component({
     }
   },
   methods: {
+    refreshMeta() {
+      this.syncReview(this.data.review)
+    },
+    getStoreTerminology() {
+      try {
+        const app = getApp()
+        const sf = app && typeof app.getStorefront === 'function' ? app.getStorefront() : null
+        return (sf && sf.terminology) || {}
+      } catch {
+        return {}
+      }
+    },
     syncReview(rev) {
       const r = rev || {}
-      const authorName = r.authorName || '果友'
-      const authorInitial = String(authorName).slice(0, 1) || '果'
+      const term = this.getStoreTerminology()
+      const memberTerm = this.data.memberTerm || term.memberTerm || '会员'
+      const fallbackProductName = this.data.defaultGoodsDesc || term.defaultGoodsDesc || '精选商品'
+      const dims = (Array.isArray(this.data.dimensions) && this.data.dimensions.length >= 3)
+        ? this.data.dimensions
+        : (Array.isArray(term.reviewDimensions) && term.reviewDimensions.length >= 3
+          ? term.reviewDimensions
+          : ['商品品质', '使用体验', '包装物流'])
+      const authorName = r.authorName || memberTerm
+      const authorInitial = Array.from(String(authorName || memberTerm))[0] || '会'
       const avatarUrl = r.authorAvatar ? m.picture(r.authorAvatar) : ''
       const productThumb = r.productImage ? m.picture(r.productImage) : m.picture('gift')
       const photos = Array.isArray(r.images) ? r.images.filter(Boolean).map(img => m.picture(img)) : []
@@ -47,12 +83,13 @@ Component({
         ? r.append.images.filter(Boolean).map(img => m.picture(img))
         : []
       const parts = []
-      if (r.freshness > 0) parts.push(`新鲜 ${r.freshness}★`)
-      if (r.taste > 0) parts.push(`口感 ${r.taste}★`)
-      if (r.packaging > 0) parts.push(`包装 ${r.packaging}★`)
+      if (r.freshness > 0) parts.push(`${dims[0]} ${r.freshness}★`)
+      if (r.taste > 0) parts.push(`${dims[1]} ${r.taste}★`)
+      if (r.packaging > 0) parts.push(`${dims[2]} ${r.packaging}★`)
       this.setData({
         authorName,
         authorInitial,
+        fallbackProductName,
         avatarUrl,
         productThumb,
         createdDate: m.date(r.createdAt),

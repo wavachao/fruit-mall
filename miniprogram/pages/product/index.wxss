@@ -36,7 +36,7 @@
 .product-footer { gap: 8rpx; padding-left: 12rpx; padding-right: 12rpx; }
 .product-footer .grow { flex: 1 1 0; width: auto !important; font-size: 25rpx; padding: 0 10rpx; line-height: 74rpx; }
 .add-cart-btn {
-  background: linear-gradient(135deg, #ffb43b, #ff8f1f); color: #ffffff;
+  background: linear-gradient(135deg, var(--brand-primary-light), var(--brand-primary)); color: #ffffff;
 }
 .product-footer .compact {
   width: 76rpx !important; min-height: 78rpx; padding: 4rpx 0;
@@ -85,12 +85,12 @@
 @keyframes fav-dot-4 { 0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } 100% { opacity: 0; transform: translate3d(0, 34rpx, 0) scale(0.15); } }
 @keyframes fav-dot-5 { 0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } 100% { opacity: 0; transform: translate3d(-30rpx, 17rpx, 0) scale(0.15); } }
 @keyframes fav-dot-6 { 0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } 100% { opacity: 0; transform: translate3d(-30rpx, -17rpx, 0) scale(0.15); } }
-.fav-dot.d1 { background: #ff5d22; animation: fav-dot-1 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.fav-dot.d1 { background: var(--brand-accent); animation: fav-dot-1 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .fav-dot.d2 { background: #ffc107; animation: fav-dot-2 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.fav-dot.d3 { background: #ff7043; animation: fav-dot-3 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.fav-dot.d3 { background: var(--brand-accent-light); animation: fav-dot-3 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .fav-dot.d4 { background: #ffd54f; animation: fav-dot-4 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.fav-dot.d5 { background: #ff5d22; animation: fav-dot-5 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.fav-dot.d6 { background: #ffab40; animation: fav-dot-6 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.fav-dot.d5 { background: var(--brand-accent); animation: fav-dot-5 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.fav-dot.d6 { background: var(--brand-primary-light); animation: fav-dot-6 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .glass-off .fav-sparks { display: none !important; }
 
 .spec-selection-info { gap: 12rpx; flex-wrap: wrap; min-width: 0; }

@@ -1,4 +1,5 @@
 const m = require('./mall')
+const themeLib = require('./theme')
 
 function haptic(type = 'light') {
   try {
@@ -65,16 +66,34 @@ function cleanupTimers(page) {
 
 function applyAppearanceSnapshot(page, ap, navType = 'view') {
   const app = getApp()
+  const sfFallback = themeLib.getDefaultStorefront(m.config.preset)
   const info = ap || (app && app.getAppearance ? app.getAppearance() : {
-    themeClass: 'theme-light', glassClass: 'glass-on', themePref: 'auto', glassPref: 'auto', autoGlass: true
+    themeClass: 'theme-light',
+    glassClass: 'glass-on',
+    themePref: 'auto',
+    glassPref: 'auto',
+    autoGlass: true,
+    storefront: sfFallback,
+    brandStyle: themeLib.buildBrandStyle(sfFallback, false),
+    primaryColor: sfFallback.theme.primary,
+    accentColor: sfFallback.theme.accent
   })
+  const sf = info.storefront || sfFallback
+  const isDark = info.themeClass === 'theme-dark'
   page.setData({
     themeClass: info.themeClass,
     glassClass: info.glassClass,
     themePref: info.themePref,
     glassPref: info.glassPref,
-    autoGlass: info.autoGlass
+    autoGlass: info.autoGlass,
+    brandStyle: info.brandStyle || themeLib.buildBrandStyle(sf, isDark),
+    primaryColor: info.primaryColor || themeLib.resolvePrimaryColor(sf, isDark),
+    accentColor: info.accentColor || themeLib.resolveAccentColor(sf, isDark),
+    sf
   })
+  if (typeof page.onStorefrontChange === 'function') {
+    try { page.onStorefrontChange(sf, info) } catch {}
+  }
   if (app && typeof app.syncNavBar === 'function') app.syncNavBar(navType)
 }
 

@@ -31,6 +31,8 @@ func (s *AdminService) Stats() (domain.AdminStats, error) {
 				st.RefundCount++
 			}
 		}
+		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		lowStockThreshold := sf.AnalyticsDefaults.LowStockThreshold
 		st.ProductCount = len(d.Products)
 		for _, p := range d.Products {
 			if !p.OnSale {
@@ -38,7 +40,7 @@ func (s *AdminService) Stats() (domain.AdminStats, error) {
 			}
 			st.OnSaleCount++
 			for _, sk := range p.SKUs {
-				if d.Stock[sk.ID] <= 10 {
+				if d.Stock[sk.ID] <= lowStockThreshold {
 					st.LowStockCount++
 				}
 			}
@@ -91,8 +93,8 @@ func validateProductPayload(d *repository.StoreData, req domain.ProductPayload, 
 	if !domain.Bounded(req.Origin, 0, 30) || !domain.Bounded(req.Tag, 0, 20) || !domain.Bounded(req.Description, 0, 1000) {
 		return domain.Product{}, domain.ErrInvalid("产地、标签或详情描述超出长度限制")
 	}
-	if req.Category == "" {
-		req.Category = "fruit"
+	if req.Category == "" && len(d.Categories) > 0 {
+		req.Category = repository.SortedCategories(d.Categories)[0].ID
 	}
 	if !slices.ContainsFunc(d.Categories, func(c domain.Category) bool { return c.ID == req.Category }) {
 		return domain.Product{}, domain.ErrInvalid("所选商品分类不存在")
@@ -119,7 +121,20 @@ func validateProductPayload(d *repository.StoreData, req domain.ProductPayload, 
 		if len(images) > 0 {
 			req.Image = images[0]
 		} else {
-			req.Image = "gift"
+			presetID := domain.NormalizePresetID(d.Store.Storefront.PresetID)
+			if presetID == domain.PresetFreshFruit {
+				req.Image = "gift"
+			} else {
+				for _, c := range d.Categories {
+					if c.ID == req.Category && c.Image != "" {
+						req.Image = c.Image
+						break
+					}
+				}
+				if req.Image == "" {
+					req.Image = "daily"
+				}
+			}
 		}
 	} else if len(images) > 0 && !seenImg[req.Image] {
 		images = append([]string{req.Image}, images...)
@@ -129,6 +144,24 @@ func validateProductPayload(d *repository.StoreData, req domain.ProductPayload, 
 	}
 	if len(images) == 0 {
 		images = nil
+	}
+	specs := make([]domain.ProductSpec, 0, len(req.Specs))
+	for _, sp := range req.Specs {
+		label := strings.TrimSpace(sp.Label)
+		val := strings.TrimSpace(sp.Value)
+		if label == "" && val == "" {
+			continue
+		}
+		if !domain.Bounded(label, 1, 20) || !domain.Bounded(val, 1, 60) {
+			return domain.Product{}, domain.ErrInvalid("商品参数名需为 1–20 字，参数值需为 1–60 字")
+		}
+		specs = append(specs, domain.ProductSpec{Label: label, Value: val})
+	}
+	if len(specs) > 12 {
+		return domain.Product{}, domain.ErrInvalid("商品参数最多配置 12 项")
+	}
+	if len(specs) == 0 {
+		specs = nil
 	}
 	if len(req.SKUs) == 0 || len(req.SKUs) > 20 {
 		return domain.Product{}, domain.ErrInvalid("请至少配置 1 个商品规格（最多 20 个）")
@@ -210,6 +243,7 @@ func validateProductPayload(d *repository.StoreData, req domain.ProductPayload, 
 		Tag:          req.Tag,
 		Image:        req.Image,
 		Images:       images,
+		Specs:        specs,
 		Description:  req.Description,
 		SKUs:         skus,
 		OnSale:       onSale,
@@ -374,7 +408,12 @@ func (s *AdminService) DeleteCategory(cid string) ([]domain.Category, error) {
 func (s *AdminService) GetStore() (domain.StoreProfile, error) {
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
 		st := d.Store
+		presetID := domain.NormalizePresetID(st.Storefront.PresetID)
+		if st.Name == "" {
+			st = repository.DefaultStoreProfileForPreset(presetID, "")
+		}
 		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
+		st.Storefront = domain.NormalizeStorefrontConfig(presetID, st.Storefront)
 		return st, nil
 	})
 	if err != nil {
@@ -393,6 +432,15 @@ func (s *AdminService) UpdateStore(req domain.StoreProfile) (domain.StoreProfile
 		!domain.Bounded(req.Latitude, 0, 32) || !domain.Bounded(req.Longitude, 0, 32) ||
 		!domain.Bounded(req.Notice, 0, 300) || !domain.Bounded(req.Hours, 0, 60) || !domain.Bounded(req.Description, 0, 1000) {
 		return domain.StoreProfile{}, domain.ErrInvalid("门店信息字段超出长度限制")
+	}
+	if logo := strings.TrimSpace(req.Storefront.Theme.LogoURL); logo != "" && !domain.ValidImageURL(logo) {
+		return domain.StoreProfile{}, domain.ErrInvalid("品牌 Logo 图片地址无效")
+	}
+	if hero := strings.TrimSpace(req.Storefront.Theme.HeroImage); hero != "" && !domain.ValidImageURL(hero) {
+		return domain.StoreProfile{}, domain.ErrInvalid("首页主视觉图片地址无效")
+	}
+	if siteHero := strings.TrimSpace(req.Storefront.Theme.SiteHeroImage); siteHero != "" && !domain.ValidImageURL(siteHero) {
+		return domain.StoreProfile{}, domain.ErrInvalid("官网头图地址无效")
 	}
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		req.Views = d.Store.Views
@@ -418,6 +466,36 @@ func (s *AdminService) UpdateStore(req domain.StoreProfile) (domain.StoreProfile
 				return nil, domain.ErrInvalid("请至少开启一种履约方式（同城配送、到店自提或快递发货）")
 			}
 		}
+
+		existingSF := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		if domain.IsZeroStorefrontConfig(req.Storefront) {
+			req.Storefront = existingSF
+		} else {
+			targetPreset := existingSF.PresetID
+			if domain.IsValidPresetID(req.Storefront.PresetID) {
+				targetPreset = domain.NormalizePresetID(req.Storefront.PresetID)
+			}
+			merged := req.Storefront
+			merged.PresetID = targetPreset
+			if targetPreset == existingSF.PresetID {
+				if domain.IsZeroThemeConfig(merged.Theme) {
+					merged.Theme = existingSF.Theme
+				}
+				if domain.IsZeroTerminologyConfig(merged.Terminology) {
+					merged.Terminology = existingSF.Terminology
+				}
+				if domain.IsZeroStorefrontModules(merged.Modules) {
+					merged.Modules = existingSF.Modules
+				}
+				if domain.IsZeroBenefit(merged.Privilege) {
+					merged.Privilege = existingSF.Privilege
+				}
+				if domain.IsZeroAnalyticsDefaults(merged.AnalyticsDefaults) {
+					merged.AnalyticsDefaults = existingSF.AnalyticsDefaults
+				}
+			}
+			req.Storefront = domain.NormalizeStorefrontConfig(targetPreset, merged)
+		}
 		d.Store = req
 		return d.Store, nil
 	})
@@ -425,6 +503,101 @@ func (s *AdminService) UpdateStore(req domain.StoreProfile) (domain.StoreProfile
 		return domain.StoreProfile{}, err
 	}
 	return res.(domain.StoreProfile), nil
+}
+
+func (s *AdminService) ListPresets() []domain.IndustryPresetSummary {
+	return repository.ListIndustryPresetSummaries()
+}
+
+func boolPtrOrDefault(p *bool, def bool) bool {
+	if p == nil {
+		return def
+	}
+	return *p
+}
+
+func (s *AdminService) ApplyPreset(req domain.ApplyPresetRequest) (domain.ApplyPresetResult, error) {
+	if !domain.IsValidPresetID(req.PresetID) {
+		return domain.ApplyPresetResult{}, domain.ErrInvalid("不支持的行业模板")
+	}
+	presetID := domain.NormalizePresetID(req.PresetID)
+	spec := domain.GetPresetSpec(presetID)
+	defProfile := repository.DefaultStoreProfileForPreset(presetID, spec.DefaultStoreName)
+
+	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
+		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		sf.PresetID = presetID
+		if boolPtrOrDefault(req.ApplyTheme, true) {
+			sf.Theme = spec.Storefront.Theme
+		}
+		if boolPtrOrDefault(req.ApplyTerminology, true) {
+			sf.Terminology = spec.Storefront.Terminology
+		}
+		if boolPtrOrDefault(req.ApplyModules, true) {
+			sf.Modules = spec.Storefront.Modules
+		}
+		if boolPtrOrDefault(req.ApplyPrivilege, true) {
+			sf.Privilege = spec.Storefront.Privilege
+		}
+		if boolPtrOrDefault(req.ApplyAnalytics, true) {
+			sf.AnalyticsDefaults = spec.Storefront.AnalyticsDefaults
+		}
+		d.Store.Storefront = domain.NormalizeStorefrontConfig(presetID, sf)
+
+		if boolPtrOrDefault(req.ApplyDelivery, true) {
+			d.Store.DeliveryConfig = domain.NormalizeDeliveryConfig(spec.DeliveryConfig)
+		} else {
+			d.Store.DeliveryConfig = domain.NormalizeDeliveryConfig(d.Store.DeliveryConfig)
+		}
+
+		if boolPtrOrDefault(req.ApplyStoreCopy, true) {
+			d.Store.Name = spec.DefaultStoreName
+			d.Store.Hours = defProfile.Hours
+			d.Store.Notice = defProfile.Notice
+			d.Store.Description = defProfile.Description
+		} else if strings.TrimSpace(d.Store.Name) == "" {
+			d.Store.Name = spec.DefaultStoreName
+		}
+		d.Store.Customized = true
+
+		if req.ReplaceCatalog {
+			for _, oldP := range d.Products {
+				for _, oldSKU := range oldP.SKUs {
+					delete(d.Stock, oldSKU.ID)
+				}
+			}
+			tpl := repository.CatalogTemplateForPreset(presetID)
+			d.Categories = tpl.Categories
+			d.Products = make([]domain.Product, len(tpl.Products))
+			for i, p := range tpl.Products {
+				norm := repository.NormalizeProduct(p)
+				d.Products[i] = norm
+				for _, sk := range norm.SKUs {
+					stock := sk.Stock
+					if stock <= 0 && sk.Initial > 0 {
+						stock = sk.Initial
+					}
+					d.Stock[sk.ID] = stock
+				}
+			}
+			d.Campaigns = tpl.Campaigns
+			d.Rewards = tpl.Rewards
+		}
+
+		return domain.ApplyPresetResult{
+			Store:           d.Store,
+			PresetID:        presetID,
+			CatalogReplaced: req.ReplaceCatalog,
+			CategoryCount:   len(d.Categories),
+			ProductCount:    len(d.Products),
+			CampaignCount:   len(d.Campaigns),
+			RewardCount:     len(d.Rewards),
+		}, nil
+	})
+	if err != nil {
+		return domain.ApplyPresetResult{}, err
+	}
+	return res.(domain.ApplyPresetResult), nil
 }
 
 func (s *AdminService) ListCampaigns() ([]domain.Campaign, error) {

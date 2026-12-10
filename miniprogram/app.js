@@ -1,14 +1,38 @@
-const THEME_PREF_KEY = 'fruitmall.themePref'
-const GLASS_PREF_KEY = 'fruitmall.glassPref'
+const config = require('./config')
+const themeLib = require('./lib/theme')
+
+const THEME_PREF_KEY = 'mall.themePref'
+const LEGACY_THEME_PREF_KEY = 'fruitmall.themePref'
+const GLASS_PREF_KEY = 'mall.glassPref'
+const LEGACY_GLASS_PREF_KEY = 'fruitmall.glassPref'
+const STOREFRONT_KEY = 'mall.storefront'
+
 const VALID_THEME_PREFS = ['auto', 'light', 'dark']
 const VALID_GLASS_PREFS = ['auto', 'on', 'off']
 
-function readStorage(key, valid, fallback) {
+function readStorageWithFallback(primaryKey, legacyKey, valid, fallback) {
   try {
-    const val = wx.getStorageSync(key)
+    const val = wx.getStorageSync(primaryKey)
     if (valid.includes(val)) return val
   } catch {}
+  if (legacyKey) {
+    try {
+      const legacy = wx.getStorageSync(legacyKey)
+      if (valid.includes(legacy)) {
+        try { wx.setStorageSync(primaryKey, legacy) } catch {}
+        return legacy
+      }
+    } catch {}
+  }
   return fallback
+}
+
+function readCachedStorefront() {
+  try {
+    const raw = wx.getStorageSync(STOREFRONT_KEY)
+    if (raw && typeof raw === 'object') return raw
+  } catch {}
+  return null
 }
 
 function parseMajorVersion(systemStr) {
@@ -62,17 +86,23 @@ App({
     glassPref: 'auto',
     autoGlass: true
   },
+  storefront: null,
+  _storefrontSig: '',
   _appearanceListeners: [],
+  _lastNav: { pageType: 'view', tab: 'shop' },
 
   onLaunch() {
     const baseInfo = safeGetAppBaseInfo()
     const deviceInfo = safeGetDeviceInfo()
     const systemTheme = baseInfo.theme === 'dark' ? 'dark' : 'light'
-    const themePref = readStorage(THEME_PREF_KEY, VALID_THEME_PREFS, 'auto')
-    const glassPref = readStorage(GLASS_PREF_KEY, VALID_GLASS_PREFS, 'auto')
+    const themePref = readStorageWithFallback(THEME_PREF_KEY, LEGACY_THEME_PREF_KEY, VALID_THEME_PREFS, 'auto')
+    const glassPref = readStorageWithFallback(GLASS_PREF_KEY, LEGACY_GLASS_PREF_KEY, VALID_GLASS_PREFS, 'auto')
     const autoGlass = detectInitialGlass(deviceInfo)
 
     this.appearanceState = { systemTheme, themePref, glassPref, autoGlass }
+    const cachedSf = readCachedStorefront()
+    this.storefront = themeLib.normalizeStorefront(cachedSf, config.preset)
+    try { this._storefrontSig = JSON.stringify(this.storefront) } catch {}
 
     if (typeof wx.onThemeChange === 'function') {
       try {
@@ -112,18 +142,50 @@ App({
     }
   },
 
+  getStorefront() {
+    if (!this.storefront) {
+      const cachedSf = readCachedStorefront()
+      this.storefront = themeLib.normalizeStorefront(cachedSf, config.preset)
+      try { this._storefrontSig = JSON.stringify(this.storefront) } catch {}
+    }
+    return this.storefront
+  },
+
+  setStorefront(rawStorefront) {
+    if (!rawStorefront || typeof rawStorefront !== 'object') return this.getStorefront()
+    const normalized = themeLib.normalizeStorefront(rawStorefront, config.preset)
+    let sig = ''
+    try { sig = JSON.stringify(normalized) } catch {}
+    if (sig && sig === this._storefrontSig) return this.storefront
+
+    this.storefront = normalized
+    this._storefrontSig = sig
+    try { wx.setStorageSync(STOREFRONT_KEY, normalized) } catch {}
+    this._notifyAppearance()
+    if (this._lastNav) {
+      this.syncNavBar(this._lastNav.pageType, this._lastNav.tab)
+    }
+    return this.storefront
+  },
+
   getAppearance() {
     const st = this.appearanceState || { systemTheme: 'light', themePref: 'auto', glassPref: 'auto', autoGlass: true }
     const theme = st.themePref === 'auto' ? st.systemTheme : st.themePref
+    const isDark = theme === 'dark'
     const glassOn = st.glassPref === 'auto' ? !!st.autoGlass : (st.glassPref === 'on')
+    const storefront = this.getStorefront()
     return {
       theme,
-      themeClass: theme === 'dark' ? 'theme-dark' : 'theme-light',
+      themeClass: isDark ? 'theme-dark' : 'theme-light',
       glassOn,
       glassClass: glassOn ? 'glass-on' : 'glass-off',
       themePref: st.themePref,
       glassPref: st.glassPref,
-      autoGlass: !!st.autoGlass
+      autoGlass: !!st.autoGlass,
+      storefront,
+      brandStyle: themeLib.buildBrandStyle(storefront, isDark),
+      primaryColor: themeLib.resolvePrimaryColor(storefront, isDark),
+      accentColor: themeLib.resolveAccentColor(storefront, isDark)
     }
   },
 
@@ -160,21 +222,15 @@ App({
   },
 
   syncNavBar(pageType = 'view', tab = 'shop') {
+    this._lastNav = { pageType, tab }
     const { theme } = this.getAppearance()
     const isDark = theme === 'dark'
-    let backgroundColor = isDark ? '#111914' : '#f4f7f2'
-    let frontColor = isDark ? '#ffffff' : '#000000'
-    const canvasColor = isDark ? '#0e1511' : '#f4f7f2'
-
-    if (pageType === 'home') {
-      if (tab === 'shop') {
-        backgroundColor = isDark ? '#14241a' : '#d3efb6'
-        frontColor = isDark ? '#ffffff' : '#000000'
-      } else if (tab === 'me') {
-        backgroundColor = isDark ? '#321c12' : '#ff8c3e'
-        frontColor = '#ffffff'
-      }
-    }
+    const { backgroundColor, frontColor, canvasColor } = themeLib.buildNavColors(
+      this.getStorefront(),
+      isDark,
+      pageType,
+      tab
+    )
 
     try {
       wx.setNavigationBarColor({

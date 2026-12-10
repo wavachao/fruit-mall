@@ -23,7 +23,7 @@ func (h *AnalyticsHandler) Overview(c *gin.Context) {
 }
 
 func (h *AnalyticsHandler) Replenishment(c *gin.Context) {
-	targetDays, _ := strconv.Atoi(c.DefaultQuery("days", "15"))
+	targetDays, _ := strconv.Atoi(c.Query("days"))
 	res, err := h.analytics.Replenishment(c.Query("filter"), c.Query("sort"), targetDays)
 	Respond(c, res, err)
 }

@@ -100,7 +100,7 @@ func loadRevision(ctx context.Context, q ExecQuerier) (int64, error) {
 func loadStoreProfile(ctx context.Context, q ExecQuerier, d *repository.StoreData) error {
 	rows, err := q.Query(ctx, `
 		SELECT name, boss_name, boss_title, contact, phone, wechat, address,
-		       latitude, longitude, notice, hours, description, delivery_config, views, likes, customized
+		       latitude, longitude, notice, hours, description, delivery_config, storefront_config, views, likes, customized
 		FROM store_profile
 		WHERE id = 1`)
 	if err != nil {
@@ -110,12 +110,13 @@ func loadStoreProfile(ctx context.Context, q ExecQuerier, d *repository.StoreDat
 
 	if rows.Next() {
 		var (
-			p                 domain.StoreProfile
-			deliveryConfigRaw []byte
+			p                   domain.StoreProfile
+			deliveryConfigRaw   []byte
+			storefrontConfigRaw []byte
 		)
 		if err := rows.Scan(
 			&p.Name, &p.BossName, &p.BossTitle, &p.Contact, &p.Phone, &p.WeChat, &p.Address,
-			&p.Latitude, &p.Longitude, &p.Notice, &p.Hours, &p.Description, &deliveryConfigRaw, &p.Views, &p.Likes, &p.Customized,
+			&p.Latitude, &p.Longitude, &p.Notice, &p.Hours, &p.Description, &deliveryConfigRaw, &storefrontConfigRaw, &p.Views, &p.Likes, &p.Customized,
 		); err != nil {
 			return fmt.Errorf("scan store_profile: %w", err)
 		}
@@ -124,7 +125,13 @@ func loadStoreProfile(ctx context.Context, q ExecQuerier, d *repository.StoreDat
 				return fmt.Errorf("unmarshal store_profile delivery_config: %w", err)
 			}
 		}
+		if isPresentJSON(storefrontConfigRaw) {
+			if err := json.Unmarshal(storefrontConfigRaw, &p.Storefront); err != nil {
+				return fmt.Errorf("unmarshal store_profile storefront_config: %w", err)
+			}
+		}
 		p.DeliveryConfig = domain.NormalizeDeliveryConfig(p.DeliveryConfig)
+		p.Storefront = domain.NormalizeStorefrontConfig(p.Storefront.PresetID, p.Storefront)
 		d.Store = p
 	}
 	if err := rows.Err(); err != nil {
@@ -158,7 +165,7 @@ func loadCategories(ctx context.Context, q ExecQuerier, d *repository.StoreData)
 
 func loadProducts(ctx context.Context, q ExecQuerier, d *repository.StoreData) error {
 	rows, err := q.Query(ctx, `
-		SELECT id, category, name, origin, tag, image, images, description, skus,
+		SELECT id, category, name, origin, tag, image, images, specs, description, skus,
 		       price, original_price, sold, rating_avg, review_count,
 		       on_sale, self_operated, featured, views, sort_order
 		FROM products
@@ -172,10 +179,11 @@ func loadProducts(ctx context.Context, q ExecQuerier, d *repository.StoreData) e
 		var (
 			p         domain.Product
 			imagesRaw []byte
+			specsRaw  []byte
 			skusRaw   []byte
 		)
 		if err := rows.Scan(
-			&p.ID, &p.Category, &p.Name, &p.Origin, &p.Tag, &p.Image, &imagesRaw, &p.Description, &skusRaw,
+			&p.ID, &p.Category, &p.Name, &p.Origin, &p.Tag, &p.Image, &imagesRaw, &specsRaw, &p.Description, &skusRaw,
 			&p.Price, &p.OriginalPrice, &p.Sold, &p.RatingAvg, &p.ReviewCount,
 			&p.OnSale, &p.SelfOperated, &p.Featured, &p.Views, &p.SortOrder,
 		); err != nil {
@@ -183,6 +191,9 @@ func loadProducts(ctx context.Context, q ExecQuerier, d *repository.StoreData) e
 		}
 		if err := unmarshalJSONBytes(imagesRaw, &p.Images); err != nil {
 			return fmt.Errorf("unmarshal product %s images: %w", p.ID, err)
+		}
+		if err := unmarshalJSONBytes(specsRaw, &p.Specs); err != nil {
+			return fmt.Errorf("unmarshal product %s specs: %w", p.ID, err)
 		}
 		if err := unmarshalJSONBytes(skusRaw, &p.SKUs); err != nil {
 			return fmt.Errorf("unmarshal product %s skus: %w", p.ID, err)
@@ -627,13 +638,17 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 		if err != nil {
 			return nil, 0, fmt.Errorf("marshal store_profile delivery_config: %w", err)
 		}
+		storefrontCfgJSON, err := json.Marshal(domain.NormalizeStorefrontConfig(p.Storefront.PresetID, p.Storefront))
+		if err != nil {
+			return nil, 0, fmt.Errorf("marshal store_profile storefront_config: %w", err)
+		}
 		batch.Queue(`
 			INSERT INTO store_profile (
 				id, name, boss_name, boss_title, contact, phone, wechat, address,
-				latitude, longitude, notice, hours, description, delivery_config, views, likes, customized
+				latitude, longitude, notice, hours, description, delivery_config, storefront_config, views, likes, customized
 			) VALUES (
 				1, $1, $2, $3, $4, $5, $6, $7,
-				$8, $9, $10, $11, $12, $13, $14, $15, $16
+				$8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 			)
 			ON CONFLICT (id) DO UPDATE SET
 				name = EXCLUDED.name,
@@ -649,11 +664,12 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				hours = EXCLUDED.hours,
 				description = EXCLUDED.description,
 				delivery_config = EXCLUDED.delivery_config,
+				storefront_config = EXCLUDED.storefront_config,
 				views = EXCLUDED.views,
 				likes = EXCLUDED.likes,
 				customized = EXCLUDED.customized`,
 			p.Name, p.BossName, p.BossTitle, p.Contact, p.Phone, p.WeChat, p.Address,
-			p.Latitude, p.Longitude, p.Notice, p.Hours, p.Description, deliveryCfgJSON, p.Views, p.Likes, p.Customized,
+			p.Latitude, p.Longitude, p.Notice, p.Hours, p.Description, deliveryCfgJSON, storefrontCfgJSON, p.Views, p.Likes, p.Customized,
 		)
 	}
 
@@ -683,19 +699,23 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 		if err != nil {
 			return nil, 0, fmt.Errorf("marshal product %s images: %w", p.ID, err)
 		}
+		specsJSON, err := marshalJSONArray(p.Specs)
+		if err != nil {
+			return nil, 0, fmt.Errorf("marshal product %s specs: %w", p.ID, err)
+		}
 		skusJSON, err := marshalJSONArray(p.SKUs)
 		if err != nil {
 			return nil, 0, fmt.Errorf("marshal product %s skus: %w", p.ID, err)
 		}
 		batch.Queue(`
 			INSERT INTO products (
-				id, category, name, origin, tag, image, images, description, skus,
+				id, category, name, origin, tag, image, images, specs, description, skus,
 				price, original_price, sold, rating_avg, review_count,
 				on_sale, self_operated, featured, views, sort_order
 			) VALUES (
-				$1, $2, $3, $4, $5, $6, $7, $8, $9,
-				$10, $11, $12, $13, $14,
-				$15, $16, $17, $18, $19
+				$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+				$11, $12, $13, $14, $15,
+				$16, $17, $18, $19, $20
 			)
 			ON CONFLICT (id) DO UPDATE SET
 				category = EXCLUDED.category,
@@ -704,6 +724,7 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				tag = EXCLUDED.tag,
 				image = EXCLUDED.image,
 				images = EXCLUDED.images,
+				specs = EXCLUDED.specs,
 				description = EXCLUDED.description,
 				skus = EXCLUDED.skus,
 				price = EXCLUDED.price,
@@ -716,7 +737,7 @@ func BuildDiffBatch(diff *repository.StoreDiff) (*pgx.Batch, int, error) {
 				featured = EXCLUDED.featured,
 				views = EXCLUDED.views,
 				sort_order = EXCLUDED.sort_order`,
-			p.ID, p.Category, p.Name, p.Origin, p.Tag, p.Image, imagesJSON, p.Description, skusJSON,
+			p.ID, p.Category, p.Name, p.Origin, p.Tag, p.Image, imagesJSON, specsJSON, p.Description, skusJSON,
 			p.Price, p.OriginalPrice, p.Sold, p.RatingAvg, p.ReviewCount,
 			p.OnSale, p.SelfOperated, p.Featured, p.Views, p.SortOrder,
 		)

@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+<view class="page-root {{themeClass}} {{glassClass}} surface safe" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -29,7 +29,7 @@
       <view wx:if="{{deliveryMethod === 'pickup'}}" class="stack" style="gap:14rpx">
         <view class="pickup-store-box stack" style="gap:8rpx">
           <view class="row between">
-            <text class="strong">🏪 {{store.name || '鲜果集门店'}}</text>
+            <text class="strong">🏪 {{store.name || '自提门店'}}</text>
             <button wx:if="{{store.latitude && store.longitude}}" class="chip" style="width:max-content !important;flex:none" bindtap="openStoreMap">导航到店</button>
           </view>
           <text class="small muted">{{store.address || '请联系门店确认具体取货地址'}}</text>
@@ -110,7 +110,7 @@
           <view class="chevron"></view>
         </view>
       </view>
-      <view wx:if="{{profile.pass.active && profile.pass.balance}}" class="rule row between"><text>使用特权卡抵扣 (余 ¥{{profile.pass.balanceText}})</text><switch checked="{{usePass}}" color="#ff5d22" bindchange="togglePass" /></view>
+      <view wx:if="{{profile.pass.active && profile.pass.balance}}" class="rule row between"><text>使用{{sf.privilege.title || '特权卡'}}抵扣 (余 ¥{{profile.pass.balanceText}})</text><switch checked="{{usePass}}" color="{{accentColor || '#ff5d22'}}" bindchange="togglePass" /></view>
       <view class="rule row between">
         <text>{{deliveryMethod === 'pickup' ? '自提费用' : (deliveryMethod === 'local' ? '同城配送费' : '快递运费')}}</text>
         <view class="row" style="gap:8rpx">
@@ -120,7 +120,7 @@
       </view>
       <view wx:if="{{quote.discount}}" class="rule row between"><text>优惠券抵扣</text><text class="price">−¥{{quote.discountText}}</text></view>
       <view wx:if="{{quote.passUsed}}" class="rule row between"><text>特权卡抵扣</text><text class="price">−¥{{quote.passText}}</text></view>
-      <view class="rule"><input placeholder="选填订单备注（如：放门口 / 挑选偏硬一点的）" maxlength="200" value="{{note}}" bindinput="noteInput" /></view>
+      <view class="rule"><input placeholder="{{sf.terminology.orderNotePlaceholder || '选填订单备注'}}" maxlength="200" value="{{note}}" bindinput="noteInput" /></view>
     </view>
 
     <view class="fixed checkout-bottom-bar">

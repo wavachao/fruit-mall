@@ -1,6 +1,7 @@
 const m = require('../../../lib/mall')
 const pb = require('../../../lib/page-base')
 const authService = require('../../../services/auth')
+const themeLib = require('../../../lib/theme')
 
 const merchantOrderTabs = [
   { id: 'all', name: '全部' },
@@ -11,22 +12,15 @@ const merchantOrderTabs = [
   { id: 'refunded', name: '已退款' }
 ]
 
-const photoPresets = [
-  { id: 'strawberry', name: '草莓' }, { id: 'grape', name: '青提' }, { id: 'orange', name: '脐橙' },
-  { id: 'blueberry', name: '蓝莓' }, { id: 'apple', name: '苹果' }, { id: 'mango', name: '芒果' },
-  { id: 'mushroom', name: '香菇' }, { id: 'date', name: '红枣' }, { id: 'chili', name: '剁椒' },
-  { id: 'bacon', name: '腊肉' }, { id: 'gift', name: '礼盒' }
-]
-
-function makeBlankSku() {
-  return { id: '', label: '500g', priceYuan: '29.90', origYuan: '', costYuan: '', safetyDays: 0, stock: '50' }
+function makeBlankSku(defaultLabel = '标准装') {
+  return { id: '', label: defaultLabel, priceYuan: '29.90', origYuan: '', costYuan: '', safetyDays: 0, stock: '50' }
 }
 
-function makeBlankProdForm() {
+function makeBlankProdForm(defaultCat = '', defaultImg = 'gift', defaultSkuLabel = '标准装') {
   return {
-    name: '', category: 'fruit', origin: '', tag: '当季直发',
-    image: 'strawberry', coverUrl: m.picture('strawberry'), images: [],
-    skus: [makeBlankSku()], selfOperated: true, featured: true, onSale: true,
+    name: '', category: defaultCat, origin: '', tag: '门店热卖',
+    image: defaultImg, coverUrl: m.picture(defaultImg), images: [],
+    skus: [makeBlankSku(defaultSkuLabel)], selfOperated: true, featured: true, onSale: true,
     description: ''
   }
 }
@@ -34,7 +28,8 @@ function makeBlankProdForm() {
 Page({
   data: {
     merchantOrderTabs,
-    photoPresets,
+    photoPresets: themeLib.getPresetAssets(m.config.preset),
+    skuUnitHint: '标准装 / 礼盒装',
     busy: true,
     sending: false,
     error: '',
@@ -57,6 +52,15 @@ Page({
     catIndex: 0,
     themeClass: 'theme-light',
     glassClass: 'glass-on'
+  },
+
+  onStorefrontChange(sf) {
+    const presets = themeLib.getPresetAssets(sf && sf.presetId)
+    const templates = (sf && sf.terminology && Array.isArray(sf.terminology.skuUnitTemplates))
+      ? sf.terminology.skuUnitTemplates
+      : []
+    const skuUnitHint = templates.length ? templates.slice(0, 2).join(' / ') : '标准装 / 礼盒装'
+    this.setData({ photoPresets: presets, skuUnitHint })
   },
 
   onLoad() {
@@ -116,6 +120,10 @@ Page({
     this._merchantStoreCoords = {
       latitude: store && store.latitude ? store.latitude : '',
       longitude: store && store.longitude ? store.longitude : ''
+    }
+    if (store && store.storefront) {
+      const app = getApp()
+      if (app && typeof app.setStorefront === 'function') app.setStorefront(store.storefront)
     }
     show({
       merchantAuthed: true,
@@ -245,6 +253,10 @@ Page({
   openProdEditor(event) {
     const id = event.currentTarget.dataset.id || ''
     const existing = id ? this.data.merchantProducts.find(p => p.id === id) : null
+    const defaultCat = (this.data.categories[0] && this.data.categories[0].id) || ''
+    const defaultImg = (this.data.photoPresets[0] && this.data.photoPresets[0].id) || 'gift'
+    const templates = (this.data.sf && this.data.sf.terminology && this.data.sf.terminology.skuUnitTemplates) || []
+    const defaultSkuLabel = templates[0] || '标准装'
     const catIdx = existing ? Math.max(0, this.data.categories.findIndex(c => c.id === existing.category)) : 0
     if (existing) {
       const gallery = []
@@ -259,7 +271,7 @@ Page({
       if (Array.isArray(existing.images)) {
         for (const img of existing.images) addImg(img)
       }
-      const coverRaw = existing.image || (gallery[0] && gallery[0].raw) || 'strawberry'
+      const coverRaw = existing.image || (gallery[0] && gallery[0].raw) || defaultImg
       const skus = existing.skus && existing.skus.length
         ? existing.skus.map(s => ({
           id: s.id || '',
@@ -270,14 +282,14 @@ Page({
           safetyDays: s.safetyDays || 0,
           stock: String(s.stock != null ? s.stock : 0)
         }))
-        : [makeBlankSku()]
+        : [makeBlankSku(defaultSkuLabel)]
       this.setData({
         prodEditorOpen: true,
         editingProdId: id,
         catIndex: catIdx,
         prodForm: {
           name: existing.name || '',
-          category: existing.category || 'fruit',
+          category: existing.category || defaultCat,
           origin: existing.origin || '',
           tag: existing.tag || '',
           image: coverRaw,
@@ -295,7 +307,7 @@ Page({
         prodEditorOpen: true,
         editingProdId: '',
         catIndex: 0,
-        prodForm: makeBlankProdForm()
+        prodForm: makeBlankProdForm(defaultCat, defaultImg, defaultSkuLabel)
       })
     }
   },
@@ -521,15 +533,17 @@ Page({
       parsedSkus.push(skuPayload)
     }
     const existing = this.data.editingProdId ? this.data.merchantProducts.find(p => p.id === this.data.editingProdId) : null
+    const defaultCat = (this.data.categories[0] && this.data.categories[0].id) || ''
+    const defaultImg = (this.data.photoPresets[0] && this.data.photoPresets[0].id) || 'gift'
     const galleryRaw = (f.images || []).map(x => x.raw).filter(Boolean)
-    const cover = String(f.image || '').trim() || galleryRaw[0] || 'strawberry'
+    const cover = String(f.image || '').trim() || galleryRaw[0] || defaultImg
     const images = galleryRaw.length
       ? [cover, ...galleryRaw.filter(x => x !== cover)].slice(0, 6)
       : []
     pb.runSubmit(this, async () => {
       const payload = {
         name,
-        category: f.category || 'fruit',
+        category: f.category || defaultCat,
         origin: String(f.origin || '').trim(),
         tag: String(f.tag || '').trim(),
         image: cover,

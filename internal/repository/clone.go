@@ -24,11 +24,13 @@ func (d *StoreData) Clone() StoreData {
 	}
 	out.Store.Customized = d.Store.Customized
 	out.Store.DeliveryConfig.TimeSlots = slices.Clone(d.Store.DeliveryConfig.TimeSlots)
+	out.Store.Storefront = cloneStorefrontConfig(d.Store.Storefront)
 
 	if d.Products != nil {
 		out.Products = make([]domain.Product, len(d.Products))
 		for i, p := range d.Products {
 			p.Images = slices.Clone(p.Images)
+			p.Specs = slices.Clone(p.Specs)
 			p.SKUs = slices.Clone(p.SKUs)
 			out.Products[i] = p
 		}
@@ -104,6 +106,16 @@ func (d *StoreData) Clone() StoreData {
 
 	EnsureMaps(&out)
 	return out
+}
+
+func cloneStorefrontConfig(sf domain.StorefrontConfig) domain.StorefrontConfig {
+	sf.Theme.Promises = slices.Clone(sf.Theme.Promises)
+	sf.Terminology.HotKeywords = slices.Clone(sf.Terminology.HotKeywords)
+	sf.Terminology.ReviewDimensions = slices.Clone(sf.Terminology.ReviewDimensions)
+	sf.Terminology.ReviewQuickTags = slices.Clone(sf.Terminology.ReviewQuickTags)
+	sf.Terminology.MerchantQuickReplies = slices.Clone(sf.Terminology.MerchantQuickReplies)
+	sf.Terminology.SKUUnitTemplates = slices.Clone(sf.Terminology.SKUUnitTemplates)
+	return sf
 }
 
 func cloneUser(u *domain.User) *domain.User {

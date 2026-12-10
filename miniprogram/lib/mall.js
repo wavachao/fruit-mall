@@ -4,6 +4,7 @@ const catalogService = require('../services/catalog')
 const tradeService = require('../services/trade')
 const reviewService = require('../services/review')
 const adminService = require('../services/admin')
+const themeLib = require('./theme')
 
 const {
   config, serverOrigin, raw, request, account, admin,
@@ -352,7 +353,7 @@ module.exports = {
   wechatLogin, phoneLogin, phoneRegister, logout,
   getAdminToken, setAdminToken, merchantLogin, merchantLogout,
   merchantSSO, merchantBindCurrentWechat, merchantUnbindCurrentWechat,
-  authService, catalogService, tradeService, reviewService, adminService,
+  authService, catalogService, tradeService, reviewService, adminService, themeLib,
   maskPhone, config, money, splitPrice, date, today, picture, presentation, decorateProduct,
   attachCartState, cartCountByCategory,
   bindLine, bindOrder, bindProfile, route, isSafeRoute, open, tip, confirm

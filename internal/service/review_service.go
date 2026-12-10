@@ -21,10 +21,20 @@ func NewReviewService(store repository.Store) *ReviewService {
 	return &ReviewService{store: store}
 }
 
-func maskAuthorName(name string) string {
+func storeTerminology(d *repository.StoreData) domain.TerminologyConfig {
+	if d == nil {
+		return domain.DefaultStorefrontConfig(domain.PresetFreshFruit).Terminology
+	}
+	return domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront).Terminology
+}
+
+func maskAuthorName(name, anonymousAuthor string) string {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
-		return "匿名果友"
+		if strings.TrimSpace(anonymousAuthor) != "" {
+			return strings.TrimSpace(anonymousAuthor)
+		}
+		return "匿名顾客"
 	}
 	runes := []rune(trimmed)
 	return string(runes[0]) + "**"
@@ -55,7 +65,7 @@ func cloneReview(r domain.Review) domain.Review {
 	return r
 }
 
-func sanitizePublicReview(r domain.Review, viewerUserID string) domain.Review {
+func sanitizePublicReview(r domain.Review, viewerUserID, anonymousAuthor string) domain.Review {
 	out := cloneReview(r)
 	out.LikedByMe = viewerUserID != "" && slices.Contains(r.HelpfulUsers, viewerUserID)
 	out.HelpfulUsers = nil
@@ -66,18 +76,18 @@ func sanitizePublicReview(r domain.Review, viewerUserID string) domain.Review {
 		out.Reply.MerchantID = ""
 	}
 	if out.IsAnonymous {
-		out.AuthorName = maskAuthorName(out.AuthorName)
+		out.AuthorName = maskAuthorName(out.AuthorName, anonymousAuthor)
 		out.AuthorAvatar = ""
 	}
 	return out
 }
 
-func sanitizeOwnReview(r domain.Review, viewerUserID string, maskAnonymous bool) domain.Review {
+func sanitizeOwnReview(r domain.Review, viewerUserID string, maskAnonymous bool, anonymousAuthor string) domain.Review {
 	out := cloneReview(r)
 	out.LikedByMe = viewerUserID != "" && slices.Contains(r.HelpfulUsers, viewerUserID)
 	out.HelpfulUsers = nil
 	if maskAnonymous && out.IsAnonymous {
-		out.AuthorName = maskAuthorName(out.AuthorName)
+		out.AuthorName = maskAuthorName(out.AuthorName, anonymousAuthor)
 		out.AuthorAvatar = ""
 	}
 	return out
@@ -279,9 +289,10 @@ func (s *ReviewService) ListProductReviews(productID, viewerUserID, filter, skuI
 		end := min(start+limit, total)
 		pageSlice := filtered[start:end]
 
+		term := storeTerminology(d)
 		items := make([]domain.Review, 0, len(pageSlice))
 		for _, r := range pageSlice {
-			items = append(items, sanitizePublicReview(r, viewerUserID))
+			items = append(items, sanitizePublicReview(r, viewerUserID, term.AnonymousAuthor))
 		}
 
 		return domain.ReviewListResponse{
@@ -364,9 +375,10 @@ func (s *ReviewService) CreateReview(u *domain.User, d *repository.StoreData, re
 		}
 	}
 
+	term := storeTerminology(d)
 	authorName := strings.TrimSpace(u.Name)
 	if authorName == "" {
-		authorName = "果友"
+		authorName = term.MemberTerm
 	}
 
 	rev := domain.Review{
@@ -393,7 +405,7 @@ func (s *ReviewService) CreateReview(u *domain.User, d *repository.StoreData, re
 		CreatedAt:    time.Now(),
 	}
 	d.Reviews = append(d.Reviews, rev)
-	return sanitizeOwnReview(rev, u.ID, true), nil
+	return sanitizeOwnReview(rev, u.ID, true, term.AnonymousAuthor), nil
 }
 
 func (s *ReviewService) AppendReview(u *domain.User, d *repository.StoreData, reviewID string, req domain.AppendReviewRequest) (domain.Review, error) {
@@ -436,7 +448,8 @@ func (s *ReviewService) AppendReview(u *domain.User, d *repository.StoreData, re
 		CreatedAt: time.Now(),
 		DaysAfter: daysAfter,
 	}
-	return sanitizeOwnReview(*rev, u.ID, true), nil
+	term := storeTerminology(d)
+	return sanitizeOwnReview(*rev, u.ID, true, term.AnonymousAuthor), nil
 }
 
 func (s *ReviewService) ToggleHelpful(u *domain.User, d *repository.StoreData, reviewID string) (map[string]any, error) {
@@ -471,10 +484,11 @@ func (s *ReviewService) ToggleHelpful(u *domain.User, d *repository.StoreData, r
 }
 
 func (s *ReviewService) ListMyReviews(u *domain.User, d *repository.StoreData) []domain.Review {
+	term := storeTerminology(d)
 	out := make([]domain.Review, 0)
 	for _, r := range d.Reviews {
 		if r.UserID == u.ID {
-			out = append(out, sanitizeOwnReview(r, u.ID, false))
+			out = append(out, sanitizeOwnReview(r, u.ID, false, term.AnonymousAuthor))
 		}
 	}
 	slices.SortFunc(out, func(a, b domain.Review) int {

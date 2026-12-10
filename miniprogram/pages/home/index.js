@@ -1,7 +1,8 @@
 const m = require('../../lib/mall')
 const deliveryHelper = require('../../lib/delivery')
+const themeLib = require('../../lib/theme')
 
-const tabs = [
+const ALL_TABS = [
   { id: 'shop', name: '商城', icon: 'shop' },
   { id: 'pass', name: '特权卡', icon: 'ticket' },
   { id: 'card', name: '名片', icon: 'card' },
@@ -14,28 +15,76 @@ const orderLinks = [
   { id: 'shipped', name: '待收货', icon: 'truck', count: 0 },
   { id: 'after-sale', name: '退换货', icon: 'undo', count: 0 }
 ]
-const apps = [
-  { id: 'flash', name: '限时抢购', icon: 'clock', bg: 'c-orange' },
-  { id: 'group', name: '拼团活动', icon: 'group', bg: 'c-rose' },
-  { id: 'checkin', name: '每日签到', icon: 'calendar', bg: 'c-amber' },
-  { id: 'points', name: '积分商城', icon: 'star', bg: 'c-gold' },
+const ALL_APPS = [
+  { id: 'flash', name: '限时抢购', icon: 'clock', bg: 'c-orange', mod: 'enableFlashSale' },
+  { id: 'group', name: '拼团活动', icon: 'group', bg: 'c-rose', mod: 'enableGroupBuy' },
+  { id: 'checkin', name: '每日签到', icon: 'calendar', bg: 'c-amber', mod: 'enablePointsCheckIn' },
+  { id: 'points', name: '积分商城', icon: 'star', bg: 'c-gold', mod: 'enablePointsCheckIn' },
   { id: 'coupons', name: '领券中心', icon: 'ticket', bg: 'c-mint' },
-  { id: 'draw', name: '幸运大转盘', icon: 'gift', bg: 'c-purple' },
-  { id: 'pass', name: '特权卡', icon: 'ticket', bg: 'c-blue' },
+  { id: 'draw', name: '幸运大转盘', icon: 'gift', bg: 'c-purple', mod: 'enableLuckyDraw' },
+  { id: 'pass', name: '特权卡', icon: 'ticket', bg: 'c-blue', mod: 'enablePrivilegePass' },
   { id: 'wallet', name: '我的券包', icon: 'wallet', bg: 'c-teal' },
-  { id: 'prizes', name: '中奖记录', icon: 'gift', bg: 'c-pink' },
+  { id: 'prizes', name: '中奖记录', icon: 'gift', bg: 'c-pink', mod: 'enableLuckyDraw' },
   { id: 'addresses', name: '收货地址', icon: 'location', bg: 'c-indigo' },
-  { id: 'inquiry', name: '联系客服', icon: 'chat', bg: 'c-green' },
+  { id: 'inquiry', name: '联系客服', icon: 'chat', bg: 'c-green', mod: 'enableInquiries' },
   { id: 'settings', name: '账号设置', icon: 'settings', bg: 'c-emerald' }
 ]
-const promises = [
-  { title: '产地直采', desc: '源头果园每日现摘', icon: 'shop' },
-  { title: '新鲜直达', desc: '冷链保鲜当日发货', icon: 'truck' },
-  { title: '坏果包赔', desc: '签收24h极速售后', icon: 'check' },
-  { title: '企采定制', desc: '礼盒团购专属报价', icon: 'gift' }
-]
-const merchantFallback = { name: m.config.appName || '鲜果集', bossName: '门店主理人', bossTitle: '店长', contact: '门店客服', views: 411, likes: 86 }
-const initialOf = name => Array.from(String(name || '').trim())[0] || '鲜'
+
+const merchantFallback = {
+  name: m.config.appName || '精选商城',
+  bossName: '门店主理人',
+  bossTitle: '店长',
+  contact: '门店客服',
+  views: 411,
+  likes: 86
+}
+const initialOf = (name, badge) => Array.from(String(name || '').trim())[0] || badge || '店'
+
+function buildTabsForStorefront(sf, catalogOnly) {
+  const mods = (sf && sf.modules) || {}
+  const passTitle = (sf && sf.privilege && sf.privilege.title) || '特权卡'
+  const passTabName = passTitle.length <= 5 ? passTitle : '特权卡'
+  return ALL_TABS.filter(t => {
+    if (t.id === 'pass') return !catalogOnly && mods.enablePrivilegePass !== false
+    if (t.id === 'card') return mods.enableBusinessCard !== false
+    if (t.id === 'site') return mods.enableOfficialSite !== false
+    if (t.id === 'me') return !catalogOnly
+    return true
+  }).map(t => (t.id === 'pass' ? { ...t, name: passTabName } : t))
+}
+
+function buildAppsForStorefront(sf) {
+  const mods = (sf && sf.modules) || {}
+  const passTitle = (sf && sf.privilege && sf.privilege.title) || '特权卡'
+  return ALL_APPS.filter(a => !a.mod || mods[a.mod] !== false).map(a =>
+    a.id === 'pass' ? { ...a, name: passTitle.length <= 5 ? passTitle : '特权卡' } : a
+  )
+}
+
+function filterCampaignsForStorefront(list, sf) {
+  const mods = (sf && sf.modules) || {}
+  return (list || []).filter(c => {
+    if (!c) return false
+    if (c.kind === 'group') return mods.enableGroupBuy !== false
+    return mods.enableFlashSale !== false
+  })
+}
+
+function buildCampaignsMeta(sf) {
+  const mods = (sf && sf.modules) || {}
+  const hasFlash = mods.enableFlashSale !== false
+  const hasGroup = mods.enableGroupBuy !== false
+  if (hasFlash && hasGroup) return { heading: '限时秒杀 · 超值拼团', defaultMode: 'flash' }
+  if (hasFlash) return { heading: '限时秒杀', defaultMode: 'flash' }
+  if (hasGroup) return { heading: '超值拼团', defaultMode: 'group' }
+  return { heading: '优惠活动', defaultMode: 'flash' }
+}
+
+function buildPerkColsClass(sf) {
+  const mods = (sf && sf.modules) || {}
+  const count = 1 + (mods.enableLuckyDraw !== false ? 1 : 0) + (mods.enablePrivilegePass !== false ? 1 : 0)
+  return 'cols-' + count
+}
 
 function haptic(type = 'light') {
   try {
@@ -59,23 +108,60 @@ function getWindowMetrics() {
   return { windowWidth: 375, windowHeight: 667 }
 }
 
+const initSf = themeLib.getDefaultStorefront(m.config.preset)
+const initCampaignMeta = buildCampaignsMeta(initSf)
+
 Page({
   data: {
-    tabs: m.config.catalogOnly ? tabs.filter(t => t.id !== 'pass' && t.id !== 'me') : tabs,
-    orderLinks, apps, promises, tab: 'shop', activeTabIndex: 0,
-    categories: [], products: [], campaigns: [],
-    catalogOnly: m.config.catalogOnly, merchant: merchantFallback,
-    defaultNotice: deliveryHelper.buildDefaultNotice(null, m.config.catalogOnly),
-    merchantInitial: initialOf(merchantFallback.name), loggedIn: m.isLoggedIn(),
-    cartCount: 0, usableCoupons: 0, historyCount: 0, favoritesCount: 0, profile: {}, maskedPhone: '',
-    memberCode: '800001', pass: {}, passBalance: '', passExpiry: '', passActive: false,
-    checked: false, busy: true, error: '', liked: false,
-    siteCategoriesText: '时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒',
+    sf: initSf,
+    brandStyle: themeLib.buildBrandStyle(initSf, false),
+    primaryColor: initSf.theme.primary,
+    accentColor: initSf.theme.accent,
+    heroPhoto: m.picture(initSf.theme.heroImage),
+    siteHeroPhoto: m.picture(initSf.theme.siteHeroImage || initSf.theme.heroImage),
+    firstCategoryId: '',
+    tabs: buildTabsForStorefront(initSf, m.config.catalogOnly),
+    orderLinks,
+    apps: buildAppsForStorefront(initSf),
+    promises: initSf.theme.promises,
+    perkColsClass: buildPerkColsClass(initSf),
+    campaignsHeading: initCampaignMeta.heading,
+    campaignsMoreMode: initCampaignMeta.defaultMode,
+    tab: 'shop',
+    activeTabIndex: 0,
+    categories: [],
+    products: [],
+    campaigns: [],
+    catalogOnly: m.config.catalogOnly,
+    merchant: merchantFallback,
+    defaultNotice: deliveryHelper.buildDefaultNotice(null, m.config.catalogOnly, initSf),
+    merchantInitial: initialOf(merchantFallback.name, initSf.theme.brandBadgeText),
+    loggedIn: m.isLoggedIn(),
+    cartCount: 0,
+    usableCoupons: 0,
+    historyCount: 0,
+    favoritesCount: 0,
+    profile: {},
+    maskedPhone: '',
+    memberCode: '800001',
+    pass: {},
+    passBalance: '',
+    passExpiry: '',
+    passActive: false,
+    checked: false,
+    busy: true,
+    error: '',
+    liked: false,
+    siteCategoriesText: '严选全品类好物',
     showFloatTools: false,
-    themeClass: 'theme-light', glassClass: 'glass-on',
+    themeClass: 'theme-light',
+    glassClass: 'glass-on',
     // Motion & micro-interaction state
-    flyOrbs: [], cartBump: false, likePop: false,
-    fxToast: '', fxToastKey: 0
+    flyOrbs: [],
+    cartBump: false,
+    likePop: false,
+    fxToast: '',
+    fxToastKey: 0
   },
   schedule(fn, delay) {
     if (!this._timers) this._timers = new Set()
@@ -91,27 +177,67 @@ Page({
     clearTimeout(id)
     if (this._timers) this._timers.delete(id)
   },
-  tabIndexOf(tabId) {
-    const idx = (this.data.tabs || []).findIndex(t => t.id === tabId)
+  tabIndexOf(tabId, list) {
+    const arr = list || this.data.tabs || []
+    const idx = arr.findIndex(t => t.id === tabId)
     return idx >= 0 ? idx : 0
   },
   applyAppearance(ap) {
     const app = getApp()
-    const info = ap || (app && app.getAppearance ? app.getAppearance() : { themeClass: 'theme-light', glassClass: 'glass-on' })
-    this.setData({ themeClass: info.themeClass, glassClass: info.glassClass })
-    if (app && app.syncNavBar) app.syncNavBar('home', this.data.tab)
+    const info = ap || (app && app.getAppearance ? app.getAppearance() : {
+      themeClass: 'theme-light',
+      glassClass: 'glass-on',
+      storefront: initSf,
+      brandStyle: themeLib.buildBrandStyle(initSf, false),
+      primaryColor: initSf.theme.primary,
+      accentColor: initSf.theme.accent
+    })
+    const sf = info.storefront || initSf
+    const nextTabs = buildTabsForStorefront(sf, m.config.catalogOnly)
+    const curTab = nextTabs.some(t => t.id === this.data.tab) ? this.data.tab : 'shop'
+    const campMeta = buildCampaignsMeta(sf)
+    const patch = {
+      themeClass: info.themeClass,
+      glassClass: info.glassClass,
+      brandStyle: info.brandStyle || themeLib.buildBrandStyle(sf, info.themeClass === 'theme-dark'),
+      primaryColor: info.primaryColor || sf.theme.primary,
+      accentColor: info.accentColor || sf.theme.accent,
+      sf,
+      tabs: nextTabs,
+      tab: curTab,
+      activeTabIndex: this.tabIndexOf(curTab, nextTabs),
+      apps: buildAppsForStorefront(sf),
+      promises: sf.theme.promises || [],
+      heroPhoto: m.picture(sf.theme.heroImage),
+      siteHeroPhoto: m.picture(sf.theme.siteHeroImage || sf.theme.heroImage),
+      perkColsClass: buildPerkColsClass(sf),
+      campaignsHeading: campMeta.heading,
+      campaignsMoreMode: campMeta.defaultMode,
+      defaultNotice: deliveryHelper.buildDefaultNotice(this._deliveryConfig || null, m.config.catalogOnly, sf),
+      merchantInitial: initialOf((this.data.merchant && this.data.merchant.name) || merchantFallback.name, sf.theme.brandBadgeText)
+    }
+    if (Array.isArray(this._rawCampaigns)) {
+      patch.campaigns = filterCampaignsForStorefront(this._rawCampaigns, sf)
+    }
+    this.setData(patch)
+    if (app && app.syncNavBar) app.syncNavBar('home', curTab)
   },
-  onLoad(options) {
+  onLoad(options = {}) {
     this._unloaded = false
     this._timers = new Set()
     this._orbSeq = 0
     this._cartLines = []
     this._rawProducts = []
-    const tab = this.data.tabs.some(t => t.id === options.tab) ? options.tab : 'shop'
-    this.setData({ tab, activeTabIndex: this.tabIndexOf(tab) })
+    this._rawCampaigns = null
+    this._deliveryConfig = null
     const app = getApp()
+    const initAp = app && app.getAppearance ? app.getAppearance() : null
+    const sf = (initAp && initAp.storefront) || initSf
+    const initTabs = buildTabsForStorefront(sf, m.config.catalogOnly)
+    const tab = initTabs.some(t => t.id === options.tab) ? options.tab : 'shop'
+    this.setData({ tab, tabs: initTabs, activeTabIndex: this.tabIndexOf(tab, initTabs) })
     if (app && app.getAppearance) {
-      this.applyAppearance(app.getAppearance())
+      this.applyAppearance(initAp)
       this._unsubAppearance = app.subscribeAppearance(ap => this.applyAppearance(ap))
     }
     this.load()
@@ -245,31 +371,42 @@ Page({
       const [categories, products, merchant, pass, campaigns] = await Promise.all([
         m.request('/categories'),
         m.request('/products'),
-        m.request('/store'),
+        m.catalogService.getStore(),
         m.config.catalogOnly ? null : m.request('/benefit'),
         m.config.catalogOnly ? [] : m.request('/campaigns').catch(() => [])
       ])
+      const app = getApp()
+      if (merchant && merchant.storefront && app && typeof app.setStorefront === 'function') {
+        app.setStorefront(merchant.storefront)
+      }
+      const sf = (app && typeof app.getStorefront === 'function' ? app.getStorefront() : null) || this.data.sf || initSf
+      this._deliveryConfig = (merchant && merchant.deliveryConfig) || null
+
       const formattedCampaigns = (campaigns || []).map(c => ({
         ...c,
         photo: m.picture(c.image),
         priceText: m.money(c.price),
         origText: m.money(c.originalPrice)
       }))
+      this._rawCampaigns = formattedCampaigns
       this._rawProducts = products.map(m.presentation)
+      const visibleCategories = (categories || []).filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) }))
+      const firstCategoryId = (visibleCategories[0] && visibleCategories[0].id) || (categories && categories[0] && categories[0].id) || ''
       const catNames = (categories || []).map(c => c.name).filter(Boolean)
-      const siteCategoriesText = catNames.length ? catNames.join(' · ') : '时令水果 · 南北干货 · 湖南特产 · 鲜果礼盒'
+      const siteCategoriesText = catNames.length ? catNames.join(' · ') : '严选全品类好物'
       this.setData({
-        categories: categories.filter(c => c.image).map(c => ({ ...c, photo: m.picture(c.image) })),
+        categories: visibleCategories,
+        firstCategoryId,
         products: m.attachCartState(this._rawProducts, this._cartLines || []),
-        campaigns: formattedCampaigns,
+        campaigns: filterCampaignsForStorefront(formattedCampaigns, sf),
         merchant: { ...merchantFallback, ...merchant },
-        defaultNotice: deliveryHelper.buildDefaultNotice(merchant && merchant.deliveryConfig, m.config.catalogOnly),
-        merchantInitial: initialOf(merchant.name || merchantFallback.name),
+        defaultNotice: deliveryHelper.buildDefaultNotice(this._deliveryConfig, m.config.catalogOnly, sf),
+        merchantInitial: initialOf((merchant && merchant.name) || merchantFallback.name, sf.theme.brandBadgeText),
         siteCategoriesText,
         pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {},
         error: ''
       })
-      wx.setNavigationBarTitle({ title: merchant.name || merchantFallback.name })
+      wx.setNavigationBarTitle({ title: (merchant && merchant.name) || merchantFallback.name })
     } catch (error) {
       if (!silent) this.setData({ error: error.message })
     } finally {
@@ -335,10 +472,18 @@ Page({
     wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     if (tab === 'me' || tab === 'pass') this.refreshAccount()
   },
+  onNoticeTap() {
+    const sf = this.data.sf || initSf
+    if (sf.modules && sf.modules.enableInquiries === false) return
+    m.open('inquiry', { id: 'business' })
+  },
   go(event) {
     const { mode, id } = event.currentTarget.dataset
     const app = getApp()
     if (mode === 'passTab') {
+      if (!this.data.tabs.some(t => t.id === 'pass')) {
+        return m.open('pass')
+      }
       haptic('light')
       this.setData({ tab: 'pass', activeTabIndex: this.tabIndexOf('pass'), showFloatTools: false })
       if (app && app.syncNavBar) app.syncNavBar('home', 'pass')
@@ -453,7 +598,8 @@ Page({
   },
   call() {
     if (this.data.merchant.phone) wx.makePhoneCall({ phoneNumber: this.data.merchant.phone })
-    else m.open('inquiry')
+    else if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) m.open('inquiry')
+    else m.tip('门店暂未配置联系电话')
   },
   copyAddress() {
     const { address } = this.data.merchant
@@ -463,7 +609,8 @@ Page({
   copyWeChat() {
     const { wechat } = this.data.merchant
     if (wechat) wx.setClipboardData({ data: wechat })
-    else m.open('inquiry')
+    else if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) m.open('inquiry')
+    else m.tip('门店暂未配置微信号')
   },
   saveContact() {
     const merchant = this.data.merchant
@@ -497,8 +644,10 @@ Page({
   },
   onShareAppMessage(event) {
     const tab = event.target && event.target.dataset.tab || this.data.tab
+    const sf = this.data.sf || initSf
+    const suffix = tab === 'card' ? ' · 门店名片' : (' · ' + ((sf.theme && sf.theme.heroTitle) || '品质好物'))
     return {
-      title: this.data.merchant.name + (tab === 'card' ? ' · 门店名片' : ' · 当季鲜果直采'),
+      title: this.data.merchant.name + suffix,
       path: '/pages/home/index?tab=' + tab
     }
   },

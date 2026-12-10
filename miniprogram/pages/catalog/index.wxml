@@ -1,10 +1,10 @@
-<view class="page-root {{themeClass}} {{glassClass}} catalog-page">
+<view class="page-root {{themeClass}} {{glassClass}} catalog-page" style="{{brandStyle}}">
   <view class="catalog-shell">
     <view class="cat-top">
       <view class="row cat-search-row">
         <view class="searchbar row grow">
           <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" style="opacity:.6" />
-          <input class="grow" placeholder="搜索水果、干货、产地" value="{{query}}" focus="{{searchFocus}}" confirm-type="search" bindinput="queryInput" bindconfirm="search" />
+          <input class="grow" placeholder="{{sf.terminology.searchPlaceholder || '搜索商品名称或关键词'}}" value="{{query}}" focus="{{searchFocus}}" confirm-type="search" bindinput="queryInput" bindconfirm="search" />
           <view wx:if="{{query}}" class="search-clear-btn" bindtap="clear" role="button" aria-label="清空搜索">×</view>
           <button class="primary mini" hover-class="spring-btn" hover-stay-time="60" bindtap="search">搜索</button>
         </view>
@@ -54,9 +54,9 @@
           </view>
         </view>
         <view wx:elif="{{!items.length}}" class="empty empty-state">
-          <view class="empty-icon">🍊</view>
+          <view class="empty-icon">🛍️</view>
           <text class="empty-title">{{query || selfOnly || inStock ? '没有找到匹配的商品' : '该分类下暂无商品'}}</text>
-          <text class="empty-desc">{{query || selfOnly || inStock ? '换个关键词或清空筛选条件试试' : '逛逛其他当季鲜果分类吧'}}</text>
+          <text class="empty-desc">{{query || selfOnly || inStock ? '换个关键词或清空筛选条件试试' : '逛逛其他商品分类吧'}}</text>
           <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="resetCatalogFilters">{{query || selfOnly || inStock ? '清空搜索与筛选' : '查看全部商品'}}</button>
         </view>
         <block wx:else>
@@ -77,7 +77,7 @@
                       <text class="strong">{{item.name}}</text>
                     </view>
                     <view class="row cat-prod-meta">
-                      <text class="tiny muted">{{item.origin || '产地直发'}}{{item.tag ? ' · ' + item.tag : ''}}</text>
+                      <text class="tiny muted">{{item.origin || sf.terminology.originFallback || '品质严选'}}{{item.tag ? ' · ' + item.tag : ''}}</text>
                       <text wx:if="{{item.multiSku && !item.soldOut}}" class="multi-sku-chip">多规格</text>
                     </view>
                   </navigator>

@@ -201,17 +201,20 @@ type InstantContact struct {
 }
 
 type InstantOrderParams struct {
-	ShopOrderID    string
-	DeliveryID     string
-	OpenID         string
-	Sender         InstantContact
-	Receiver       InstantContact
-	GoodsValueYuan float64
-	GoodsWeightKG  float64
-	GoodsCount     int
-	GoodsName      string
-	Note           string
-	DeliveryToken  string
+	ShopOrderID      string
+	DeliveryID       string
+	OpenID           string
+	Sender           InstantContact
+	Receiver         InstantContact
+	GoodsValueYuan   float64
+	GoodsWeightKG    float64
+	GoodsCount       int
+	GoodsName        string
+	CargoFirstClass  string
+	CargoSecondClass string
+	DefaultGoodsDesc string
+	Note             string
+	DeliveryToken    string
 }
 
 type InstantDispatchResult struct {
@@ -421,7 +424,7 @@ func (c *WeChatDeliveryClient) GetOrder(ctx context.Context, shopOrderID string)
 
 // UploadShippingInfo calls WeChat Mini Program Shipping Info Management API
 // (wxa/sec/order/upload_shipping_info) required for physical commerce with WeChat Pay.
-func (c *WeChatDeliveryClient) UploadShippingInfo(ctx context.Context, order *domain.Order, openID string) error {
+func (c *WeChatDeliveryClient) UploadShippingInfo(ctx context.Context, order *domain.Order, openID string, defaultGoodsDesc ...string) error {
 	if !c.ShippingUploadConfigured() || order == nil || strings.TrimSpace(openID) == "" {
 		return nil
 	}
@@ -438,7 +441,10 @@ func (c *WeChatDeliveryClient) UploadShippingInfo(ctx context.Context, order *do
 			logisticsType = 4
 		}
 	}
-	itemDesc := "鲜果商品"
+	itemDesc := "门店商品"
+	if len(defaultGoodsDesc) > 0 && strings.TrimSpace(defaultGoodsDesc[0]) != "" {
+		itemDesc = strings.TrimSpace(defaultGoodsDesc[0])
+	}
 	if len(order.Items) > 0 {
 		itemDesc = order.Items[0].Name
 		if len(order.Items) > 1 {
@@ -501,7 +507,18 @@ func (c *WeChatDeliveryClient) buildInstantPayload(p InstantOrderParams, deliver
 	}
 	goodsName := strings.TrimSpace(p.GoodsName)
 	if goodsName == "" {
-		goodsName = "鲜果生鲜"
+		goodsName = strings.TrimSpace(p.DefaultGoodsDesc)
+	}
+	if goodsName == "" {
+		goodsName = "门店商品"
+	}
+	cargoFirst := strings.TrimSpace(p.CargoFirstClass)
+	if cargoFirst == "" {
+		cargoFirst = "百货"
+	}
+	cargoSecond := strings.TrimSpace(p.CargoSecondClass)
+	if cargoSecond == "" {
+		cargoSecond = "日用百货"
 	}
 	return map[string]any{
 		"shopid":        c.shopID,
@@ -531,10 +548,10 @@ func (c *WeChatDeliveryClient) buildInstantPayload(p InstantOrderParams, deliver
 			"coordinate_type": 0, // GCJ-02
 		},
 		"cargo": map[string]any{
-			"goods_value":       p.GoodsValueYuan,
-			"goods_weight":      weight,
-			"cargo_first_class": "美食夜宵",
-			"cargo_second_class": "水果生鲜",
+			"goods_value":        p.GoodsValueYuan,
+			"goods_weight":       weight,
+			"cargo_first_class":  cargoFirst,
+			"cargo_second_class": cargoSecond,
 			"goods_detail": map[string]any{
 				"goods": []map[string]any{
 					{

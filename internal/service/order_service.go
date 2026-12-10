@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -8,6 +9,14 @@ import (
 	"fruitmall/internal/domain"
 	"fruitmall/internal/repository"
 )
+
+func activePrivilege(d *repository.StoreData) domain.Benefit {
+	if d == nil {
+		return domain.Privilege
+	}
+	sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+	return sf.Privilege
+}
 
 // QuoteMeta carries pre-resolved external LBS measurements computed outside store write locks.
 type QuoteMeta struct {
@@ -48,13 +57,14 @@ func (StandardPricingPolicy) CalculateWithMeta(u *domain.User, d *repository.Sto
 				return nil, domain.ErrConflict("已有待付款的特权卡订单")
 			}
 		}
+		priv := activePrivilege(d)
 		o.Items = append(o.Items, domain.OrderLine{
-			CartEntry: domain.CartEntry{SKU: domain.Privilege.ID, Qty: 1},
-			Name:      domain.Privilege.Title,
-			Label:     "有效期 365 天",
-			Price:     domain.Privilege.Price,
+			CartEntry: domain.CartEntry{SKU: priv.ID, Qty: 1},
+			Name:      priv.Title,
+			Label:     fmt.Sprintf("有效期 %d 天", priv.Days),
+			Price:     priv.Price,
 		})
-		o.Subtotal, o.Total = domain.Privilege.Price, domain.Privilege.Price
+		o.Subtotal, o.Total = priv.Price, priv.Price
 		return o, nil
 	}
 	if req.Kind != "goods" || len(req.Items) < 1 || len(req.Items) > 50 {
@@ -340,11 +350,12 @@ func (s *OrderService) CustomerAction(u *domain.User, d *repository.StoreData, o
 		}
 		o.Status = domain.OrderPaid
 		if o.Kind == "pass" {
+			priv := activePrivilege(d)
 			u.Pass = &domain.Pass{
 				OrderID:   o.ID,
-				Balance:   domain.Privilege.Value,
-				ExpiresAt: time.Now().AddDate(0, 0, domain.Privilege.Days),
-				Records:   []string{"特权卡已开通"},
+				Balance:   priv.Value,
+				ExpiresAt: time.Now().AddDate(0, 0, priv.Days),
+				Records:   []string{priv.Title + "已开通"},
 			}
 			o.Status = domain.OrderCompleted
 		} else if o.Delivery != nil {

@@ -1,7 +1,9 @@
 const config = require('../config')
 
-const TOKEN_KEY = 'fruitmall.session'
-const ADMIN_TOKEN_KEY = 'fruitmall.adminToken'
+const TOKEN_KEY = 'mall.session'
+const LEGACY_TOKEN_KEY = 'fruitmall.session'
+const ADMIN_TOKEN_KEY = 'mall.adminToken'
+const LEGACY_ADMIN_TOKEN_KEY = 'fruitmall.adminToken'
 
 function serverOrigin() {
   return String(config.baseURL || '').replace(/\/api\/?$/, '')
@@ -35,21 +37,49 @@ function raw(path, method, data, token) {
 }
 
 function getCustomerToken() {
-  return wx.getStorageSync(TOKEN_KEY) || ''
+  try {
+    const val = wx.getStorageSync(TOKEN_KEY)
+    if (val) return val
+    const legacy = wx.getStorageSync(LEGACY_TOKEN_KEY)
+    if (legacy) {
+      wx.setStorageSync(TOKEN_KEY, legacy)
+      return legacy
+    }
+  } catch {}
+  return ''
 }
 
 function setCustomerToken(token) {
-  if (token) wx.setStorageSync(TOKEN_KEY, token)
-  else wx.removeStorageSync(TOKEN_KEY)
+  try {
+    if (token) wx.setStorageSync(TOKEN_KEY, token)
+    else {
+      wx.removeStorageSync(TOKEN_KEY)
+      wx.removeStorageSync(LEGACY_TOKEN_KEY)
+    }
+  } catch {}
 }
 
 function getAdminToken() {
-  return wx.getStorageSync(ADMIN_TOKEN_KEY) || ''
+  try {
+    const val = wx.getStorageSync(ADMIN_TOKEN_KEY)
+    if (val) return val
+    const legacy = wx.getStorageSync(LEGACY_ADMIN_TOKEN_KEY)
+    if (legacy) {
+      wx.setStorageSync(ADMIN_TOKEN_KEY, legacy)
+      return legacy
+    }
+  } catch {}
+  return ''
 }
 
 function setAdminToken(token) {
-  if (token) wx.setStorageSync(ADMIN_TOKEN_KEY, token)
-  else wx.removeStorageSync(ADMIN_TOKEN_KEY)
+  try {
+    if (token) wx.setStorageSync(ADMIN_TOKEN_KEY, token)
+    else {
+      wx.removeStorageSync(ADMIN_TOKEN_KEY)
+      wx.removeStorageSync(LEGACY_ADMIN_TOKEN_KEY)
+    }
+  } catch {}
 }
 
 async function request(path, method = 'GET', data, privateRoute = false) {

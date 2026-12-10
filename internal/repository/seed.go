@@ -11,9 +11,11 @@ import (
 
 // SeedOptions configures initial store seeding behavior shared across repository backends.
 type SeedOptions struct {
-	Demo     bool
-	BossUser string
-	BossPass string
+	Demo      bool
+	BossUser  string
+	BossPass  string
+	PresetID  string
+	StoreName string
 }
 
 // NewBossMerchant creates an initial owner merchant account with explicit credentials.
@@ -100,24 +102,7 @@ func DefaultRewards() []domain.Reward {
 }
 
 func DefaultStoreProfile() domain.StoreProfile {
-	name := config.Env("MALL_STORE_NAME", "鲜果集")
-	return domain.StoreProfile{
-		Name:        name,
-		BossName:    config.Env("MALL_CONTACT_NAME", "门店主理人"),
-		BossTitle:   "店长",
-		Contact:     config.Env("MALL_CONTACT_NAME", "门店客服"),
-		Phone:       config.Env("MALL_CONTACT_PHONE", ""),
-		WeChat:      config.Env("MALL_CONTACT_WECHAT", ""),
-		Address:     config.Env("MALL_CONTACT_ADDRESS", ""),
-		Latitude:    config.Env("MALL_CONTACT_LATITUDE", ""),
-		Longitude:   config.Env("MALL_CONTACT_LONGITUDE", ""),
-		Notice:      "承接单位团购、企业采购、批发合作 · 每日现摘直发 · 坏果包赔",
-		Hours:          "每日 08:30 – 21:30",
-		Description:    name + "深耕社区、链接产地，精选时令水果、南北干货、湖南特产与精品礼盒，支持在线下单、社区团购及企业定制采购。",
-		DeliveryConfig: domain.DefaultDeliveryConfig(),
-		Views:          411,
-		Likes:          86,
-	}
+	return DefaultStoreProfileForPreset(domain.PresetFreshFruit, "")
 }
 
 // SeedDefaults populates missing default collections, normalizes product prices, and initializes
@@ -127,6 +112,12 @@ func SeedDefaults(d *StoreData, opts SeedOptions) bool {
 		return false
 	}
 	EnsureMaps(d)
+
+	presetID := domain.NormalizePresetID(opts.PresetID)
+	if strings.TrimSpace(opts.PresetID) == "" && domain.IsValidPresetID(d.Store.Storefront.PresetID) {
+		presetID = domain.NormalizePresetID(d.Store.Storefront.PresetID)
+	}
+	tpl := CatalogTemplateForPreset(presetID)
 
 	changed := false
 
@@ -146,30 +137,35 @@ func SeedDefaults(d *StoreData, opts SeedOptions) bool {
 	}
 
 	if len(d.Categories) == 0 {
-		d.Categories = DefaultCategories()
+		d.Categories = tpl.Categories
 		changed = true
 	}
 	if len(d.Products) == 0 {
-		d.Products = DefaultCatalog()
+		d.Products = tpl.Products
 		changed = true
 	}
 	if len(d.Campaigns) == 0 {
-		d.Campaigns = DefaultCampaigns()
+		d.Campaigns = tpl.Campaigns
 		changed = true
 	}
 	if len(d.Rewards) == 0 {
-		d.Rewards = DefaultRewards()
+		d.Rewards = tpl.Rewards
 		changed = true
 	}
 
 	if d.Store.Name == "" {
-		d.Store = DefaultStoreProfile()
+		d.Store = DefaultStoreProfileForPreset(presetID, opts.StoreName)
 		changed = true
 	} else {
 		d.Store.Customized = true
 		normCfg := domain.NormalizeDeliveryConfig(d.Store.DeliveryConfig)
-		if !d.Store.DeliveryConfig.Configured || d.Store.DeliveryConfig.PickupNote != normCfg.PickupNote {
+		if !deliveryConfigEqual(d.Store.DeliveryConfig, normCfg) {
 			d.Store.DeliveryConfig = normCfg
+			changed = true
+		}
+		normSF := domain.NormalizeStorefrontConfig(presetID, d.Store.Storefront)
+		if !storefrontConfigEqual(d.Store.Storefront, normSF) {
+			d.Store.Storefront = normSF
 			changed = true
 		}
 	}

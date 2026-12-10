@@ -16,9 +16,11 @@ const maxWriteBatchSize = 64
 
 // OpenOptions configures initial store seeding behavior.
 type OpenOptions struct {
-	Demo     bool
-	BossUser string
-	BossPass string
+	Demo      bool
+	BossUser  string
+	BossPass  string
+	PresetID  string
+	StoreName string
 }
 
 type writeReq struct {
@@ -47,9 +49,11 @@ var _ repository.Store = (*JSONStore)(nil)
 func Open(path string) (*JSONStore, error) {
 	cfg := config.Load()
 	return OpenWithOptions(path, OpenOptions{
-		Demo:     cfg.Demo,
-		BossUser: cfg.BossUser,
-		BossPass: cfg.BossPass,
+		Demo:      cfg.Demo,
+		BossUser:  cfg.BossUser,
+		BossPass:  cfg.BossPass,
+		PresetID:  cfg.PresetID,
+		StoreName: cfg.StoreName,
 	})
 }
 
@@ -65,9 +69,11 @@ func OpenWithOptions(path string, opts OpenOptions) (*JSONStore, error) {
 		return nil, err
 	}
 	repository.SeedDefaults(initial, repository.SeedOptions{
-		Demo:     opts.Demo,
-		BossUser: opts.BossUser,
-		BossPass: opts.BossPass,
+		Demo:      opts.Demo,
+		BossUser:  opts.BossUser,
+		BossPass:  opts.BossPass,
+		PresetID:  opts.PresetID,
+		StoreName: opts.StoreName,
 	})
 	return &JSONStore{
 		path: path,

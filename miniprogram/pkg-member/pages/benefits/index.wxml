@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view wx:if="{{mode === 'favorites' || mode === 'history'}}" class="skeleton-grid">
@@ -29,11 +29,11 @@
           <text wx:if="{{cartCount}}" class="pill-count {{cartBump ? 'badge-bump' : ''}}">{{cartCount > 99 ? '99+' : cartCount}}</text>
         </view>
       </view>
-      <product-grid wx:if="{{items.length}}" items="{{items}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" bind:quickadd="quickAddFromGrid" bind:quicksub="quickSubFromGrid" />
+      <product-grid wx:if="{{items.length}}" items="{{items}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" origin-fallback="{{sf.terminology.originFallback}}" bind:quickadd="quickAddFromGrid" bind:quicksub="quickSubFromGrid" />
       <view wx:else class="empty empty-state">
         <view class="empty-icon">{{mode === 'history' ? '👣' : '⭐'}}</view>
         <text class="empty-title">{{mode === 'history' ? '暂无浏览记录' : '还没有收藏商品'}}</text>
-        <text class="empty-desc">发现心仪鲜果后可以随时收藏对比</text>
+        <text class="empty-desc">发现心仪商品后可以随时收藏对比</text>
         <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
       </view>
     </block>
@@ -58,7 +58,7 @@
     <view wx:elif="{{mode === 'pass'}}" class="stack">
       <view class="order-heading panel stack">
         <text class="tag">尊享特权卡</text>
-        <text class="title" style="color:#fff">{{pass.title}}</text>
+        <text class="title" style="color:#fff">{{pass.title || sf.privilege.title || '会员特权卡'}}</text>
         <text style="color:#fae39c;font-size:36rpx;font-weight:800">{{profile.pass.active ? '可用余额 ¥' + profile.pass.balanceText : '可抵扣 ¥' + pass.valueText}}</text>
       </view>
       <view class="panel">
@@ -76,7 +76,7 @@
     <!-- CHECKIN -->
     <view wx:elif="{{mode === 'checkin'}}" class="panel stack feature-card">
       <view class="feature-icon"><image src="/assets/ui/calendar.png" mode="aspectFit" /></view>
-      <text class="title">每日签到</text><text class="muted">每天签到领取 10 积分，积分可兑换鲜果满减券</text>
+      <text class="title">每日签到</text><text class="muted">每天签到领取 10 积分，积分可兑换全场满减券</text>
       <text class="price" style="font-size:40rpx">当前积分 {{profile.points}}</text>
       <button class="primary" hover-class="spring-btn" hover-stay-time="60" disabled="{{profile.checked || sending}}" bindtap="checkIn">{{profile.checked ? '今日已签到' : '立即签到 +10 积分'}}</button>
       <button class="link" data-mode="points" bindtap="go">去积分商城兑换 →</button>
@@ -131,7 +131,7 @@
       <view wx:else class="empty empty-state">
         <view class="empty-icon">🏪</view>
         <text class="empty-title">暂无关注的门店</text>
-        <text class="empty-desc">关注门店可第一时间获取当季上新与团购通知</text>
+        <text class="empty-desc">关注门店可第一时间获取上新与优惠通知</text>
         <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="goCard">去门店名片看看</button>
       </view>
     </view>

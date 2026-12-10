@@ -6,6 +6,7 @@ export const state = {
   replenishFilter: 'all',
   replenishSort: 'days',
   replenishDays: 15,
+  replenishDaysManual: false,
   reviews: [],
   reviewFilter: 'all',
   reviewSearch: '',
@@ -17,6 +18,7 @@ export const state = {
   campaigns: [],
   coupons: [],
   store: {},
+  presets: null,
   deliveryCapabilities: null,
   inquiries: [],
   staff: [],
@@ -30,5 +32,6 @@ export const appHooks = {
   refreshAll: async () => {},
   switchTab: () => {},
   renderAll: () => {},
-  updateSidebarBadges: () => {}
+  updateSidebarBadges: () => {},
+  applyStorefrontTheme: () => {}
 };

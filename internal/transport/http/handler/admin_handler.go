@@ -103,6 +103,20 @@ func (h *AdminHandler) UpdateStore(c *gin.Context) {
 	Respond(c, res, err)
 }
 
+func (h *AdminHandler) ListPresets(c *gin.Context) {
+	Respond(c, h.admin.ListPresets(), nil)
+}
+
+func (h *AdminHandler) ApplyPreset(c *gin.Context) {
+	var req domain.ApplyPresetRequest
+	if err := DecodeJSON(c, &req); err != nil {
+		Respond(c, nil, err)
+		return
+	}
+	res, err := h.admin.ApplyPreset(req)
+	Respond(c, res, err)
+}
+
 func (h *AdminHandler) ListCampaigns(c *gin.Context) {
 	res, err := h.admin.ListCampaigns()
 	Respond(c, res, err)
