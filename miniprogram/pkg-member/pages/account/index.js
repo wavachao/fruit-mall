@@ -19,7 +19,8 @@ Page({
     // Login state
     loginTab: 'phone',
     loginForm: { phone: '', password: '', name: '' },
-    storeName: m.config.appName || '鲜果集',
+    storeName: m.config.appName || '精选商城',
+    loginLogoUrl: '',
     // Settings state
     profile: {},
     themeClass: 'theme-light',
@@ -32,6 +33,11 @@ Page({
     inquiryProduct: null,
     form: {},
     sent: false
+  },
+
+  onStorefrontChange(sf) {
+    const logoUrl = (sf && sf.theme && sf.theme.logoUrl) ? m.picture(sf.theme.logoUrl) : ''
+    this.setData({ loginLogoUrl: logoUrl })
   },
 
   onLoad(options = {}) {
@@ -96,7 +102,7 @@ Page({
         }
       } else {
         const st = await catalogService.getStore().catch(() => ({}))
-        show({ storeName: st.name || m.config.appName || '鲜果集' })
+        show({ storeName: st.name || m.config.appName || '精选商城' })
       }
     } catch (error) {
       if (error && error.authRequired) {

@@ -150,7 +150,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: (m.config.appName || '鲜果集') + ' · ' + (TITLES[this.data.mode] || '限时特惠'),
+      title: (m.config.appName || '精选商城') + ' · ' + (TITLES[this.data.mode] || '限时特惠'),
       path: m.route(this.data.mode)
     }
   }

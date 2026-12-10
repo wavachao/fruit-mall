@@ -11,7 +11,7 @@
           <text class="name">{{item.name}}</text>
         </view>
         <view class="meta-line">
-          <text class="origin">{{item.origin || '产地直发'}}</text>
+          <text class="origin">{{item.origin || originFallback || '品质严选'}}</text>
           <text wx:if="{{item.multiSku && !item.soldOut}}" class="multi-sku-chip">多规格</text>
           <text wx:if="{{!catalogOnly && item.sold}}" class="sold">已售 {{item.sold}}</text>
         </view>

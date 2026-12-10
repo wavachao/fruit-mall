@@ -69,7 +69,7 @@ Page({
       ])
       show({
         items: (items || []).map(m.bindOrder),
-        emptyShippingTip: deliveryHelper.buildEmptyShippingTip(store && store.deliveryConfig)
+        emptyShippingTip: deliveryHelper.buildEmptyShippingTip(store && store.deliveryConfig, this.data.sf)
       })
     } catch (error) {
       if (error && error.authRequired) {

@@ -29,11 +29,11 @@
 }
 .ma-seg-btn.active {
   background: var(--card);
-  color: #0d8a72;
-  box-shadow: 0 4rpx 14rpx rgba(13, 138, 114, 0.14);
+  color: var(--brand-primary);
+  box-shadow: 0 4rpx 14rpx var(--brand-shadow);
 }
 .theme-dark .ma-seg-btn.active {
-  color: #34d399;
+  color: var(--brand-primary-light);
 }
 .ma-seg-badge {
   padding: 2rpx 12rpx;
@@ -48,14 +48,14 @@
   padding-top: 8rpx;
 }
 
-/* === Emerald Hero (图 1) === */
+/* === Brand Business Ledger Hero (图 1) === */
 .ma-hero {
   border-radius: 28rpx;
   padding: 28rpx 26rpx 24rpx;
   margin-bottom: 20rpx;
   color: #ffffff;
-  background: linear-gradient(135deg, #0d8a72 0%, #0f766e 60%, #0b5a55 100%);
-  box-shadow: 0 14rpx 36rpx rgba(13, 138, 114, 0.26);
+  background: linear-gradient(135deg, var(--brand-pass-end) 0%, var(--brand-pass-mid) 56%, var(--brand-pass-start) 100%);
+  box-shadow: 0 14rpx 36rpx var(--brand-shadow);
 }
 .ma-hero-top {
   display: flex;
@@ -205,8 +205,8 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.ma-mini-val.emerald { color: #0d8a72; }
-.theme-dark .ma-mini-val.emerald { color: #34d399; }
+.ma-mini-val.emerald { color: var(--brand-primary); }
+.theme-dark .ma-mini-val.emerald { color: var(--brand-primary-light); }
 .ma-mini-val.orange { color: var(--orange); }
 .ma-mini-sub {
   font-size: 20rpx;
@@ -327,7 +327,7 @@
   width: 100%;
   min-height: 8rpx;
   border-radius: 10rpx 10rpx 4rpx 4rpx;
-  background: linear-gradient(180deg, #14b8a6, #0d8a72);
+  background: linear-gradient(180deg, var(--brand-primary-light), var(--brand-primary));
 }
 .ma-bar-col.is-trough .ma-bar-fill {
   background: linear-gradient(180deg, #f87171, #dc2626);
@@ -371,10 +371,10 @@
   width: 100%;
   min-height: 8rpx;
   border-radius: 8rpx;
-  background: linear-gradient(180deg, #2dd4bf, #0d8a72);
+  background: linear-gradient(180deg, var(--brand-primary-light), var(--brand-primary));
 }
 .ma-trend-col.is-cur .ma-trend-fill {
-  background: linear-gradient(180deg, #ff8a3d, #ff5d22);
+  background: linear-gradient(180deg, var(--brand-accent-light), var(--brand-accent));
 }
 .ma-trend-lbl {
   font-size: 18rpx;
@@ -470,7 +470,7 @@
   border-radius: 22rpx;
   background: var(--card);
   border: 1rpx solid var(--line);
-  border-top: 6rpx solid #0d8a72;
+  border-top: 6rpx solid var(--brand-primary);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
@@ -484,8 +484,8 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.ma-rep-sum-val.emerald { color: #0d8a72; }
-.theme-dark .ma-rep-sum-val.emerald { color: #34d399; }
+.ma-rep-sum-val.emerald { color: var(--brand-primary); }
+.theme-dark .ma-rep-sum-val.emerald { color: var(--brand-primary-light); }
 .ma-rep-sum-val.orange { color: var(--orange); }
 .ma-unit {
   font-size: 22rpx;
@@ -514,7 +514,7 @@
   color: var(--muted);
 }
 .ma-pill.active {
-  background: #0d8a72;
+  background: var(--brand-primary);
   border-color: transparent;
   color: #ffffff;
 }
@@ -643,7 +643,7 @@
 
 .ma-rep-foot {
   padding: 16rpx 22rpx;
-  background: linear-gradient(135deg, #0d8a72 0%, #0f766e 100%);
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-deep) 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -678,9 +678,9 @@
   font-weight: 700 !important;
   border-radius: 999rpx !important;
   background: #ffffff !important;
-  color: #0f766e !important;
+  color: var(--brand-primary-deep) !important;
 }
 .ma-rep-foot.lvl-healthy .ma-restock-btn {
-  background: linear-gradient(135deg, #3c9b59 0%, #27733f 100%) !important;
+  background: linear-gradient(135deg, var(--brand-primary-light) 0%, var(--brand-primary) 100%) !important;
   color: #ffffff !important;
 }

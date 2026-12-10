@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface safe">
+<view class="page-root {{themeClass}} {{glassClass}} surface safe" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -35,8 +35,9 @@
         <text class="title" style="font-size:36rpx">{{product.name}}</text>
       </view>
       <view class="guarantee-bar row between">
-        <text class="tiny">✓ 产地直发 · {{product.origin || '源头严选'}}</text>
-        <text class="tiny">✓ 坏果包赔</text>
+        <text class="tiny">✓ {{sf.terminology.originLabel || '产地'}} · {{product.origin || sf.terminology.originFallback || '品质严选'}}</text>
+        <text wx:if="{{sf.theme.promises[0]}}" class="tiny">✓ {{sf.theme.promises[0].title}}</text>
+        <text wx:if="{{sf.theme.promises[1]}}" class="tiny">✓ {{sf.theme.promises[1].title}}</text>
         <text wx:if="{{!catalogOnly}}" class="tiny">{{shippingGuarantee}}</text>
       </view>
       <view wx:if="{{!catalogOnly && activeCampaign}}" class="campaign-banner stack">
@@ -61,7 +62,7 @@
     </view>
 
     <!-- PRODUCT REVIEWS PREVIEW -->
-    <view class="panel stack" wx:if="{{!catalogOnly}}">
+    <view class="panel stack" wx:if="{{!catalogOnly && sf.modules.enableReviews}}">
       <view class="row between" bindtap="openProductReviews" role="button">
         <view class="row" style="gap:10rpx">
           <text class="heading">商品评价</text>
@@ -77,7 +78,7 @@
         <text wx:for="{{reviewSummary.topTags}}" wx:key="tag" class="tag tag-green">{{item.tag}} {{item.count}}</text>
       </view>
       <block wx:if="{{productReviews.length}}">
-        <review-card wx:for="{{productReviews}}" wx:key="id" review="{{item}}" bind:helpful="onProductReviewHelpful" />
+        <review-card wx:for="{{productReviews}}" wx:key="id" review="{{item}}" dimensions="{{sf.terminology.reviewDimensions}}" memberTerm="{{sf.terminology.memberTerm}}" defaultGoodsDesc="{{sf.terminology.defaultGoodsDesc}}" bind:helpful="onProductReviewHelpful" />
         <button class="outline-muted" bindtap="openProductReviews">查看全部 {{reviewSummary.totalCount}} 条评价</button>
       </block>
       <view wx:else class="small muted">购后确认收货即可发表真实晒图评价</view>
@@ -90,7 +91,11 @@
       </view>
       <view wx:if="{{detailTab === 'details'}}" class="detail-copy">{{product.description}}</view>
       <view wx:else class="stack">
-        <view class="rule row between"><text class="muted">产地</text><text class="strong">{{product.origin || '产地严选'}}</text></view>
+        <view class="rule row between"><text class="muted">{{sf.terminology.originLabel || '产地'}}</text><text class="strong">{{product.origin || sf.terminology.originFallback || '品质严选'}}</text></view>
+        <view wx:for="{{product.specs}}" wx:key="label" class="rule row between">
+          <text class="muted">{{item.label}}</text>
+          <text class="strong">{{item.value}}</text>
+        </view>
         <view wx:for="{{specs}}" wx:key="id" class="rule row between">
           <text class="muted">规格 {{item.label}}</text>
           <text class="strong"><text wx:if="{{!catalogOnly}}">¥{{item.shownPrice}} · </text>库存 {{item.stock}} 件</text>

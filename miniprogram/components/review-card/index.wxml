@@ -3,7 +3,7 @@
   <view wx:if="{{showProduct}}" class="rc-product" bindtap="onTapProduct">
     <image class="rc-prod-img" src="{{productThumb}}" mode="aspectFill" lazy-load />
     <view class="rc-prod-info">
-      <view class="rc-prod-name">{{review.productName || '鲜果商品'}}</view>
+      <view class="rc-prod-name">{{review.productName || fallbackProductName}}</view>
       <view class="rc-prod-sku">{{review.skuLabel || '默认规格'}}</view>
     </view>
     <view class="chevron" wx:if="{{review.productId}}"></view>

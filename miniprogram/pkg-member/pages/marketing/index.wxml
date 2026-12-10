@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -33,7 +33,7 @@
       <view wx:if="{{!campaigns.length}}" class="empty empty-state">
         <view class="empty-icon">⚡</view>
         <text class="empty-title">当前暂无进行中的限时抢购</text>
-        <text class="empty-desc">去商城看看今日热卖当季鲜果吧</text>
+        <text class="empty-desc">去商城看看今日热卖精选好物吧</text>
         <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
       </view>
     </view>
@@ -71,7 +71,7 @@
       <view wx:if="{{!campaigns.length}}" class="empty empty-state">
         <view class="empty-icon">🤝</view>
         <text class="empty-title">暂无开放的拼团活动</text>
-        <text class="empty-desc">先逛逛商城挑选当季直采鲜果吧</text>
+        <text class="empty-desc">先逛逛商城挑选今日精选好物吧</text>
         <button class="outline empty-cta" hover-class="spring-btn" hover-stay-time="60" bindtap="home">去逛逛商城</button>
       </view>
     </view>

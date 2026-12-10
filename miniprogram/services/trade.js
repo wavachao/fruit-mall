@@ -1,6 +1,7 @@
 const http = require('./http')
 
-const DRAFT_KEY = 'fruitmall.checkout'
+const DRAFT_KEY = 'mall.checkout'
+const LEGACY_DRAFT_KEY = 'fruitmall.checkout'
 
 function getCart() {
   return http.account('/cart', 'GET')
@@ -52,7 +53,14 @@ function joinGroup(groupId) {
 
 function getCheckoutDraft() {
   try {
-    return wx.getStorageSync(DRAFT_KEY) || { kind: 'goods', items: [] }
+    const draft = wx.getStorageSync(DRAFT_KEY)
+    if (draft) return draft
+    const legacy = wx.getStorageSync(LEGACY_DRAFT_KEY)
+    if (legacy) {
+      wx.setStorageSync(DRAFT_KEY, legacy)
+      return legacy
+    }
+    return { kind: 'goods', items: [] }
   } catch {
     return { kind: 'goods', items: [] }
   }
@@ -67,6 +75,7 @@ function setCheckoutDraft(draft) {
 function clearCheckoutDraft() {
   try {
     wx.removeStorageSync(DRAFT_KEY)
+    wx.removeStorageSync(LEGACY_DRAFT_KEY)
   } catch {}
 }
 
