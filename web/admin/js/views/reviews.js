@@ -1,6 +1,6 @@
 import { api, resolveImgUrl } from '../api.js';
 import { state, appHooks } from '../store.js';
-import { esc, imgPreview, shortOrderId, toast, askConfirm, isImageUrl } from '../utils.js';
+import { esc, imgPreview, shortOrderId, toast, askConfirm, isImageUrl, getStorefront } from '../utils.js';
 
 const FILTER_TABS = [
   { id: 'all', label: '全部评价' },
@@ -10,11 +10,13 @@ const FILTER_TABS = [
   { id: 'hidden', label: '已隐藏' }
 ];
 
-const QUICK_REPLIES = [
-  '感谢您的用心好评！当季鲜果每日直采直发，期待您的再次光临～',
-  '非常抱歉给您带来不佳体验，请联系店内客服，我们将第一时间为您安排坏果赔付或补发！',
-  '谢谢您对新鲜度与包装的认可，我们会继续严控品质与冷链包装！'
-];
+function getQuickReplies() {
+  return getStorefront(state.store).terminology.merchantQuickReplies;
+}
+
+function getReviewDimensions() {
+  return getStorefront(state.store).terminology.reviewDimensions;
+}
 
 let allReviewsCache = [];
 let openReplyIds = new Set();
@@ -178,13 +180,16 @@ function renderCard(rev) {
   const isNeg = Number(rev.rating || 0) <= 2;
   const isFeatured = !!rev.featured;
   const replyOpen = openReplyIds.has(rev.id);
-  const authorName = rev.authorName || '果友';
+  const sf = getStorefront(state.store);
+  const dims = getReviewDimensions();
+  const quickReplies = getQuickReplies();
+  const authorName = rev.authorName || sf.terminology.anonymousAuthor || sf.terminology.memberTerm || '顾客';
   const initial = authorName.slice(0, 1);
 
   const subScores = [];
-  if (rev.freshness > 0) subScores.push(`新鲜度 ${rev.freshness}★`);
-  if (rev.taste > 0) subScores.push(`口感 ${rev.taste}★`);
-  if (rev.packaging > 0) subScores.push(`包装 ${rev.packaging}★`);
+  if (rev.freshness > 0) subScores.push(`${dims[0]} ${rev.freshness}★`);
+  if (rev.taste > 0) subScores.push(`${dims[1]} ${rev.taste}★`);
+  if (rev.packaging > 0) subScores.push(`${dims[2]} ${rev.packaging}★`);
 
   const tagsHtml = Array.isArray(rev.tags) && rev.tags.length
     ? `<div class="rev-tags">${rev.tags.map(t => `<span class="rev-tag-chip"># ${esc(t)}</span>`).join('')}</div>`
@@ -218,7 +223,7 @@ function renderCard(rev) {
   const editorHtml = replyOpen
     ? `<div class="rev-reply-editor">
         <div class="rev-reply-presets">
-          ${QUICK_REPLIES.map((txt, idx) => `<button type="button" class="preset-chip" data-action="review-reply-preset" data-id="${esc(rev.id)}" data-idx="${idx}">快捷话术 ${idx + 1}</button>`).join('')}
+          ${quickReplies.map((txt, idx) => `<button type="button" class="preset-chip" data-action="review-reply-preset" data-id="${esc(rev.id)}" data-idx="${idx}" title="${esc(txt)}">快捷话术 ${idx + 1}</button>`).join('')}
         </div>
         <textarea id="revReplyInput-${esc(rev.id)}" maxlength="300" placeholder="输入官方商家回复（2–300字），将公开展示在该评价下方…">${esc(rev.reply ? rev.reply.content : '')}</textarea>
         <div class="rev-reply-editor-actions">
@@ -361,7 +366,7 @@ export function renderReviews() {
       <button type="button" class="rev-metric" data-action="review-filter" data-val="negative">
         <div class="rev-metric-label"><span>中差评预警</span>${sum.negative > 0 ? '<span class="pill pill-red">1–2星</span>' : '<span class="pill pill-green">口碑良好</span>'}</div>
         <div class="rev-metric-val ${sum.negative > 0 ? 'danger' : 'green'}">${sum.negative}</div>
-        <div class="rev-metric-sub">建议优先核查物流与果品鲜度</div>
+        <div class="rev-metric-sub">建议优先核查物流履约与商品品质</div>
       </button>
       <button type="button" class="rev-metric" data-action="review-filter" data-val="all">
         <div class="rev-metric-label"><span>综合好评率</span><span class="pill pill-amber">4–5星</span></div>
@@ -525,9 +530,10 @@ export function handleReviewAction(act, btn) {
     case 'review-reply-preset': {
       const id = btn.dataset.id;
       const idx = Number(btn.dataset.idx);
+      const quickReplies = getQuickReplies();
       const ta = document.getElementById('revReplyInput-' + id);
-      if (ta && QUICK_REPLIES[idx]) {
-        ta.value = QUICK_REPLIES[idx];
+      if (ta && quickReplies[idx]) {
+        ta.value = quickReplies[idx];
         ta.focus();
       }
       return true;

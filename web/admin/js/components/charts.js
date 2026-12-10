@@ -1,6 +1,25 @@
 import { esc, yuan, yuanComma } from '../utils.js';
 
-const CAT_COLORS = ['#0d8a72', '#ff5d22', '#d97706', '#2563eb', '#9333ea', '#059669', '#e11d48'];
+const BASE_PALETTE = ['#d97706', '#2563eb', '#9333ea', '#059669', '#e11d48', '#0891b2'];
+
+function getChartColors() {
+  const styles = typeof window !== 'undefined' && window.getComputedStyle
+    ? window.getComputedStyle(document.documentElement)
+    : null;
+  const read = (prop, fallback) => {
+    const val = styles ? styles.getPropertyValue(prop).trim() : '';
+    return val || fallback;
+  };
+  const primary = read('--chart-primary', read('--brand-primary', '#1668dc'));
+  const accent = read('--chart-accent', read('--brand-accent', '#ff5d22'));
+  const palette = [primary, accent];
+  for (const c of BASE_PALETTE) {
+    if (!palette.some(p => p.toLowerCase() === c.toLowerCase())) {
+      palette.push(c);
+    }
+  }
+  return { primary, accent, palette };
+}
 
 function compactYuan(cents) {
   const v = Number(cents || 0) / 100;
@@ -84,9 +103,11 @@ export function renderWeeklyTrend(points = [], wowPct = 0) {
       ` L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
     : '';
 
+  const { primary, accent } = getChartColors();
+
   const nodes = coords.map((c, idx) => {
     const isLast = idx === coords.length - 1;
-    const fill = isLast ? '#ff5d22' : '#0d8a72';
+    const fill = isLast ? accent : primary;
     const r = isLast ? 5.2 : 3.8;
     const valLbl = c.rev > 0 ? compactYuan(c.rev) : '';
     return `<g>
@@ -109,13 +130,13 @@ export function renderWeeklyTrend(points = [], wowPct = 0) {
       <svg class="bi-trend-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="最近8周营收趋势图">
         <defs>
           <linearGradient id="biTrendGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0d8a72" stop-opacity="0.32"/>
-            <stop offset="100%" stop-color="#0d8a72" stop-opacity="0.02"/>
+            <stop offset="0%" stop-color="${esc(primary)}" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="${esc(primary)}" stop-opacity="0.02"/>
           </linearGradient>
         </defs>
         ${gridLines}
         ${areaPath ? `<path d="${areaPath}" fill="url(#biTrendGrad)"/>` : ''}
-        ${linePts ? `<polyline points="${linePts}" fill="none" stroke="#0d8a72" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${linePts ? `<polyline points="${linePts}" fill="none" stroke="${esc(primary)}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
         ${nodes}
       </svg>
     </div>
@@ -131,16 +152,17 @@ export function renderCategoryBars(shares = []) {
   if (!list.length) {
     return '<div class="empty-state">本月暂无品类销售数据</div>';
   }
+  const { palette } = getChartColors();
   return `<div class="bi-cat-list">${list.map((c, idx) => {
-    const color = CAT_COLORS[idx % CAT_COLORS.length];
+    const color = palette[idx % palette.length];
     const pct = Math.max(0, Math.min(100, Number(c.sharePct || 0)));
     return `<div class="bi-cat-row">
       <div class="bi-cat-head">
-        <span class="bi-cat-name"><span class="bi-cat-dot" style="background:${color}"></span>${esc(c.categoryName || c.categoryId)}</span>
+        <span class="bi-cat-name"><span class="bi-cat-dot" style="background:${esc(color)}"></span>${esc(c.categoryName || c.categoryId)}</span>
         <span class="bi-cat-nums"><strong>¥${esc(yuanComma(c.revenue))}</strong>${Number(c.orderQty || 0)} 件 · ${pct.toFixed(1)}%</span>
       </div>
       <div class="bi-cat-track">
-        <div class="bi-cat-fill" style="width:${Math.max(pct, 2)}%;background:${color}"></div>
+        <div class="bi-cat-fill" style="width:${Math.max(pct, 2)}%;background:${esc(color)}"></div>
       </div>
     </div>`;
   }).join('')}</div>`;

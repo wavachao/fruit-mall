@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { state, appHooks } from '../store.js';
 import {
-  STATUS_MAP, toast, yuan, esc, shortOrderId,
+  STATUS_MAP, toast, yuan, esc, shortOrderId, getStorefront,
   openModal, closeModal, askConfirm
 } from '../utils.js';
 
@@ -146,6 +146,7 @@ export function renderOrders() {
       actions.push(`<button type="button" class="btn-danger btn-sm" data-action="order-act" data-id="${esc(o.id)}" data-act="reject-refund">驳回售后</button>`);
     }
 
+    const privTitle = getStorefront(state.store).privilege.title || '特权卡';
     return `<div class="card">
       <div class="row between" style="margin-bottom:10px">
         <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -162,7 +163,7 @@ export function renderOrders() {
       ${deliveryDetailLines.join('')}
       ${o.refundReason ? `<div style="font-size:13px;color:var(--danger-ink);margin-top:3px">售后原因：${esc(o.refundReason)}</div>` : ''}
       <div class="row between" style="margin-top:14px;flex-wrap:wrap;gap:10px">
-        <div>实付 <b class="price" style="font-size:18px">¥${yuan(o.total)}</b> <span style="font-size:12px;color:var(--muted)">(含运费 ¥${yuan(o.freight)}${o.discount ? `，券减 ¥${yuan(o.discount)}` : ''}${o.passUsed ? `，卡抵 ¥${yuan(o.passUsed)}` : ''})</span></div>
+        <div>实付 <b class="price" style="font-size:18px">¥${yuan(o.total)}</b> <span style="font-size:12px;color:var(--muted)">(含运费 ¥${yuan(o.freight)}${o.discount ? `，券减 ¥${yuan(o.discount)}` : ''}${o.passUsed ? `，${esc(privTitle)}抵 ¥${yuan(o.passUsed)}` : ''})</span></div>
         <div class="row" style="gap:8px;flex-wrap:wrap">${actions.join('')}</div>
       </div>
     </div>`;
@@ -397,10 +398,11 @@ export async function viewTrack(id) {
 
 export async function orderAct(id, act) {
   const isApprove = act === 'approve-refund';
+  const privTitle = getStorefront(state.store).privilege.title || '特权卡';
   const ok = await askConfirm({
     title: isApprove ? '确认同意退款' : '确认驳回售后',
     message: isApprove
-      ? `确定同意订单 #${shortOrderId(id)} 的退款申请？系统将自动恢复商品库存、退回已抵扣特权卡余额及已使用的优惠券。`
+      ? `确定同意订单 #${shortOrderId(id)} 的退款申请？系统将自动恢复商品库存、退回已抵扣${privTitle}余额及已使用的优惠券。`
       : `确定驳回订单 #${shortOrderId(id)} 的售后申请并恢复原订单状态？`,
     okText: isApprove ? '同意退款' : '确认驳回',
     danger: !isApprove
