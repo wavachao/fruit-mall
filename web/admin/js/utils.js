@@ -362,30 +362,30 @@ function syncBackgroundInert() {
   });
 }
 
-function focusInsideModal(mask, initialFocus) {
-  if (!mask) return;
-  const modal = mask.querySelector('.modal') || mask;
-  // Flush style so .modal-mask.open visibility applies immediately.
-  void mask.offsetWidth;
-
-  let target = null;
+function resolveInitialFocusTarget(modal, initialFocus) {
   if (initialFocus) {
     const cand = typeof initialFocus === 'string' ? modal.querySelector(initialFocus) : initialFocus;
     if (cand && !cand.disabled && isElementFocusableVisible(cand)) {
-      target = cand;
+      return cand;
     }
   }
-  if (!target) {
-    const fields = Array.from(modal.querySelectorAll(PREFERRED_FIELD_SELECTOR)).filter(isElementFocusableVisible);
-    if (fields.length) {
-      target = fields[0];
-    }
+  const fields = Array.from(modal.querySelectorAll(PREFERRED_FIELD_SELECTOR)).filter(isElementFocusableVisible);
+  if (fields.length) {
+    return fields[0];
   }
-  if (!target) {
-    const focusables = getFocusableElements(modal);
-    target = focusables[0] || modal;
-  }
-  if (target && typeof target.focus === 'function') {
+  const focusables = getFocusableElements(modal);
+  return focusables[0] || modal;
+}
+
+function focusInsideModal(mask, initialFocus) {
+  if (!mask) return;
+  const modal = mask.querySelector('.modal') || mask;
+  const applyFocus = () => {
+    if (!mask.classList.contains('open')) return;
+    // Flush style so .modal-mask.open visibility applies immediately.
+    void mask.offsetWidth;
+    const target = resolveInitialFocusTarget(modal, initialFocus);
+    if (!target || typeof target.focus !== 'function') return;
     if (target === modal && !modal.hasAttribute('tabindex')) {
       modal.setAttribute('tabindex', '-1');
     }
@@ -394,16 +394,13 @@ function focusInsideModal(mask, initialFocus) {
     } catch {
       target.focus();
     }
-    requestAnimationFrame(() => {
-      if (mask.classList.contains('open') && !modal.contains(document.activeElement)) {
-        try {
-          target.focus({ preventScroll: true });
-        } catch {
-          target.focus();
-        }
-      }
-    });
-  }
+  };
+  applyFocus();
+  requestAnimationFrame(() => {
+    if (mask.classList.contains('open') && (!modal.contains(document.activeElement) || document.activeElement === modal)) {
+      applyFocus();
+    }
+  });
 }
 
 export function getTopOpenModal() {
