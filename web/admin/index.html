@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>鲜果集 · 商家管理后台</title>
+<title>商家管理后台</title>
 <script>
 (function(){
   try {
-    const savedTheme = localStorage.getItem('fruitmall.admin.theme');
+    const savedTheme = localStorage.getItem('mall.admin.theme') || localStorage.getItem('fruitmall.admin.theme');
     if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'auto') {
       document.documentElement.dataset.theme = savedTheme;
     }
-    const savedGlass = localStorage.getItem('fruitmall.admin.glass');
+    const savedGlass = localStorage.getItem('mall.admin.glass') || localStorage.getItem('fruitmall.admin.glass');
     if (savedGlass === 'on' || savedGlass === 'off') {
       document.documentElement.dataset.glass = savedGlass;
     } else {
@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="./styles/base.css">
 <link rel="stylesheet" href="./styles/analytics.css">
 <link rel="stylesheet" href="./styles/reviews.css">
+<link rel="stylesheet" href="./styles/storefront.css">
 </head>
 <body>
 <div id="toast" class="toast" role="status" aria-live="polite" data-kind="info">
@@ -51,12 +52,12 @@
 
   <div class="login-card">
     <div class="login-logo">
-      <div class="logo-badge lg" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      <div class="logo-badge lg" id="loginLogoBadge" aria-hidden="true">
+        <span class="logo-badge-text">商</span>
       </div>
       <div>
-        <h1>鲜果集 · 商家管理后台</h1>
-        <p class="login-sub">经营统计 · 智能补货 · 商品评价 · 订单发货</p>
+        <h1 id="loginStoreTitle">商家管理后台</h1>
+        <p class="login-sub">经营统计 · 智能补货 · 店铺装修 · 订单履约</p>
       </div>
     </div>
 
@@ -92,10 +93,10 @@
 <div id="appView" class="shell hidden">
   <header class="mobile-topbar">
     <div class="mobile-brand">
-      <div class="logo-badge sm" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      <div class="logo-badge sm" id="mobileLogoBadge" aria-hidden="true">
+        <span class="logo-badge-text">商</span>
       </div>
-      <span class="mobile-brand-name" id="mobileStoreName">鲜果集</span>
+      <span class="mobile-brand-name" id="mobileStoreName">我的店铺</span>
     </div>
     <div class="mobile-actions">
       <button type="button" class="glass-pill" data-action="cycle-theme" id="mobileThemeBtn" title="切换外观主题">主题: 自动</button>
@@ -106,11 +107,11 @@
 
   <aside class="sidebar">
     <div class="brand-row">
-      <div class="logo-badge sm" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c4.5 0 7.5-3.2 7.5-7.6 0-3.8-2.6-6.9-6.2-7.3-.9-.1-1.7-.1-2.6 0-3.6.4-6.2 3.5-6.2 7.3C4.5 17.8 7.5 21 12 21Z"/><path d="M12 6c0-2 1.4-3.6 3.5-4 0 2.1-1.4 3.7-3.5 4Z"/><path d="M12 6C11.4 4.2 10 3 8.2 2.8"/></svg>
+      <div class="logo-badge sm" id="sideLogoBadge" aria-hidden="true">
+        <span class="logo-badge-text">商</span>
       </div>
       <div style="min-width:0">
-        <div class="brand-title" id="sideStoreName">鲜果集</div>
+        <div class="brand-title" id="sideStoreName">我的店铺</div>
         <div class="brand-sub">商家管理后台</div>
       </div>
     </div>
@@ -142,6 +143,10 @@
     <button type="button" class="nav-btn" data-action="switch-tab" data-tab="marketing">
       <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/><circle cx="12" cy="12" r="3"/></svg>
       <span>营销与优惠券</span>
+    </button>
+    <button type="button" class="nav-btn" data-action="switch-tab" data-tab="storefront">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
+      <span>店铺装修</span>
     </button>
     <button type="button" class="nav-btn" data-action="switch-tab" data-tab="store">
       <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
@@ -208,7 +213,7 @@
     <!-- REPLENISHMENT (图 2 Smart Replenishment) -->
     <section id="tab-replenishment" class="tab-panel hidden">
       <div class="topbar-bar">
-        <div><h2>需补货清单</h2><div class="sub">基于历史动销速度与安全库存天数（默认半月）自动预测断货天数与补货资金</div></div>
+        <div><h2>需补货清单</h2><div class="sub" id="replenishSub">基于历史动销速度与安全库存天数自动预测断货天数与补货资金</div></div>
         <div class="row">
           <button type="button" class="btn-ghost" data-action="refresh-replenishment">刷新预测</button>
         </div>
@@ -237,7 +242,7 @@
             <div class="row">
               <div class="search-box">
                 <svg class="btn-icon search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input id="prodSearch" placeholder="搜索商品名 / 产地 / 标签…">
+                <input id="prodSearch" placeholder="搜索商品名 / 品牌产地 / 标签…">
               </div>
               <select id="prodCatFilter" style="width:160px" aria-label="按分类筛选"></select>
               <select id="prodStatusFilter" style="width:155px" aria-label="按状态或库存筛选">
@@ -342,6 +347,21 @@
       </div>
     </section>
 
+    <!-- STOREFRONT CUSTOMIZATION STUDIO -->
+    <section id="tab-storefront" class="tab-panel hidden">
+      <div class="topbar-bar">
+        <div>
+          <h2>行业与店铺装修</h2>
+          <div class="sub">一键切换行业模板、自定义品牌视觉配色、首页主图、行业话术、模块开关与经营参数</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn-ghost" data-action="sf-reset">还原已保存</button>
+          <button type="button" id="saveStorefrontBtn" class="btn-primary" data-action="save-storefront">保存店铺装修配置</button>
+        </div>
+      </div>
+      <div id="storefrontRoot"></div>
+    </section>
+
     <!-- STORE -->
     <section id="tab-store" class="tab-panel hidden">
       <div class="topbar-bar">
@@ -350,7 +370,7 @@
       </div>
       <div class="card">
         <div class="grid-2">
-          <div class="field"><label for="stName">店铺名称 *</label><input id="stName" placeholder="如：鲜果集"></div>
+          <div class="field"><label for="stName">店铺名称 *</label><input id="stName" placeholder="如：邻里优选超市 / 品牌门店名"></div>
           <div class="field"><label for="stBossName">店主 / 主理人姓名</label><input id="stBossName"></div>
           <div class="field"><label for="stBossTitle">头衔（如：店长 / 主理人）</label><input id="stBossTitle"></div>
           <div class="field"><label for="stContact">客服联系人</label><input id="stContact" placeholder="如：门店客服（留空默认同店主）"></div>
@@ -361,7 +381,7 @@
           <div class="field"><label for="stLat">门店纬度（Latitude）</label><input id="stLat" placeholder="如：28.228209"></div>
           <div class="field"><label for="stLng">门店经度（Longitude）</label><input id="stLng" placeholder="如：112.938814"></div>
         </div>
-        <div class="field"><label for="stNotice">首页顶部公告条文案</label><input id="stNotice" placeholder="承接单位团购、企业采购..."></div>
+        <div class="field"><label for="stNotice">首页顶部公告条文案</label><input id="stNotice" placeholder="如：满额包邮、支持同城配送与到店自提…"></div>
         <div class="field" style="margin-bottom:0"><label for="stDesc">品牌 / 官网介绍</label><textarea id="stDesc"></textarea></div>
       </div>
 
@@ -456,10 +476,10 @@
     </div>
     <input type="hidden" id="pmId">
     <div class="grid-2">
-      <div class="field"><label for="pmName">商品名称 *</label><input id="pmName" placeholder="如：丹东红颜草莓" maxlength="50"></div>
+      <div class="field"><label for="pmName">商品名称 *</label><input id="pmName" placeholder="如：商品名称" maxlength="50"></div>
       <div class="field"><label for="pmCategory">所属分类 *</label><select id="pmCategory"></select></div>
-      <div class="field"><label for="pmOrigin">产地</label><input id="pmOrigin" placeholder="如：辽宁丹东" maxlength="30"></div>
-      <div class="field"><label for="pmTag">卖点标签</label><input id="pmTag" placeholder="如：当季热卖 / 产地直发" maxlength="20"></div>
+      <div class="field"><label id="pmOriginLabel" for="pmOrigin">品牌 / 产地</label><input id="pmOrigin" placeholder="如：品牌名或产地" maxlength="30"></div>
+      <div class="field"><label for="pmTag">卖点标签</label><input id="pmTag" placeholder="如：热销推荐 / 门店直供" maxlength="20"></div>
     </div>
 
     <div class="field">
@@ -482,20 +502,31 @@
       </div>
       <div class="gallery-strip" id="pmGallery"></div>
       <div class="row" style="margin-top:10px">
-        <input id="pmImage" placeholder="封面地址（如 /api/uploads/... 或内置代号 strawberry）" style="flex:1">
+        <input id="pmImage" placeholder="封面地址（如 /api/uploads/... 或内置代号 market-hero）" style="flex:1">
       </div>
       <div class="preset-bar" id="presetPhotos"></div>
     </div>
 
     <div class="field">
       <div class="row between" style="margin-bottom:8px">
-        <label style="margin:0">多规格定价、进货成本与库存 *</label>
+        <label style="margin:0">多规格定价、进货成本、库存与安全天数 *</label>
         <button type="button" class="btn-ghost btn-sm" data-action="add-sku">添加规格</button>
       </div>
+      <datalist id="skuUnitList"></datalist>
+      <div class="sku-unit-bar" id="skuUnitSuggestions"></div>
       <div class="sku-head">
-        <div>规格名</div><div>售价 (元)</div><div>原价 (元)</div><div>进货成本 (元)</div><div>库存 (件)</div><div></div>
+        <div>规格名</div><div>售价 (元)</div><div>原价 (元)</div><div>进货成本 (元)</div><div>库存 (件)</div><div>安全天数</div><div></div>
       </div>
       <div id="skuRows"></div>
+    </div>
+
+    <div class="field">
+      <div class="row between" style="margin-bottom:8px">
+        <label style="margin:0">规格参数（可选，如保质期 / 净含量 / 储存方式）</label>
+        <button type="button" class="btn-ghost btn-sm" data-action="add-spec">添加参数</button>
+      </div>
+      <div class="sku-unit-bar" id="specQuickBar"></div>
+      <div id="specRows"></div>
     </div>
 
     <div class="grid-2" style="align-items:center">
@@ -510,7 +541,7 @@
       </div>
     </div>
 
-    <div class="field"><label for="pmDesc">商品详情描述</label><textarea id="pmDesc" placeholder="描述口感、甜度、规格重量及保存建议..." maxlength="1000"></textarea></div>
+    <div class="field"><label for="pmDesc">商品详情描述</label><textarea id="pmDesc" placeholder="描述商品卖点、规格参数、使用或储存建议…" maxlength="1000"></textarea></div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="btn-ghost" data-action="close-modal" data-modal="productModal">取消</button>
       <button type="button" id="pmSaveBtn" class="btn-primary" data-action="save-product">保存商品</button>
@@ -527,7 +558,7 @@
     </div>
     <input type="hidden" id="catId">
     <div class="grid-2">
-      <div class="field"><label for="catName">分类名称 * (1–20字)</label><input id="catName" placeholder="如：当季鲜果" maxlength="20"></div>
+      <div class="field"><label for="catName">分类名称 * (1–20字)</label><input id="catName" placeholder="如：乳品烘焙 / 日用百货" maxlength="20"></div>
       <div class="field"><label for="catSort">排序权重</label><input id="catSort" type="number" min="1" max="9999" value="1"></div>
     </div>
     <div class="field">
@@ -690,7 +721,7 @@
 
     <div class="field">
       <label for="shipNote">发货备注（选填）</label>
-      <input id="shipNote" placeholder="如：已放冰袋保温 / 已备好待自提">
+      <input id="shipNote" placeholder="如：已核对打包发出 / 已备好待自提">
     </div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="btn-ghost" data-action="close-modal" data-modal="shipModal">取消</button>

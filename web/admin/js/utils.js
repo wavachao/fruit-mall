@@ -1,6 +1,17 @@
 import { resolveImgUrl } from './api.js';
 
-export const PRESETS = [
+export const SUPERMARKET_PRESETS = [
+  ['market-hero', '超市主图', '#1668DC'],
+  ['dairy', '乳品烘焙', '#0ea5e9'],
+  ['beverage', '酒水饮料', '#06b6d4'],
+  ['grain-oil', '米面粮油', '#d97706'],
+  ['snacks', '休闲零食', '#f97316'],
+  ['daily', '日用百货', '#64748b'],
+  ['care', '个人护理', '#ec4899'],
+  ['cleaning', '家居清洁', '#14b8a6']
+];
+
+export const FRUIT_PRESETS = [
   ['strawberry', '草莓', '#ef4444'],
   ['grape', '青提', '#84cc16'],
   ['orange', '脐橙', '#f97316'],
@@ -12,8 +23,187 @@ export const PRESETS = [
   ['chili', '剁椒', '#e11d48'],
   ['bacon', '腊肉', '#9a3412'],
   ['gift', '礼盒', '#ec4899'],
-  ['basket', '果篮', '#10b981']
+  ['basket', '果篮', '#10b981'],
+  ['seasonal', '当季热卖', '#16a34a']
 ];
+
+export const PRESETS = [...SUPERMARKET_PRESETS, ...FRUIT_PRESETS];
+
+export function getPresetsForIndustry(presetId) {
+  if (presetId === 'fresh_fruit') {
+    return [...FRUIT_PRESETS, ...SUPERMARKET_PRESETS];
+  }
+  return [...SUPERMARKET_PRESETS, ...FRUIT_PRESETS];
+}
+
+export const DEFAULT_STOREFRONT = {
+  presetId: 'supermarket',
+  theme: {
+    primary: '#1668DC',
+    primaryDark: '#0F4FB0',
+    accent: '#FF5D22',
+    headerBgLight: '#EFF6FF',
+    headerBgDark: '#0F1B2E',
+    meHeaderLight: '#1668DC',
+    meHeaderDark: '#0F2547',
+    brandBadgeText: '商',
+    logoUrl: '',
+    heroImage: 'market-hero',
+    heroBadge: '品质直供',
+    heroTitle: '每日精选好物',
+    heroSubtitle: '同城极速送达 · 到店便捷自提',
+    siteHeroImage: 'market-hero',
+    siteTagline: '用心严选每一件日常好物',
+    promises: [
+      { title: '正品保障', desc: '源头直采严控品质', icon: 'shield' },
+      { title: '同城速达', desc: '门店现配最快30分钟', icon: 'truck' },
+      { title: '到店自提', desc: '线上下单到店免排队', icon: 'store' },
+      { title: '无忧售后', desc: '破损少件极速处理', icon: 'check' }
+    ]
+  },
+  terminology: {
+    memberTerm: '会员',
+    anonymousAuthor: '匿名顾客',
+    originLabel: '品牌 / 产地',
+    originFallback: '门店严选',
+    searchPlaceholder: '搜索商品名称、品牌或标签',
+    hotKeywords: [],
+    homeRecommendTitle: '门店热销推荐',
+    emptyShippingTip: '满额即享免运费配送',
+    b2bBannerText: '支持企业团购与大宗采购，欢迎咨询报价',
+    referralTitle: '邀请好友领好礼',
+    referralSubtitle: '好友首单立享优惠',
+    orderNotePlaceholder: '可备注送达时间、门牌信息或包装需求',
+    defaultGoodsDesc: '品质严选，放心选购',
+    deliveredNote: '订单已送达，感谢您的惠顾',
+    defaultCity: '',
+    reviewDimensions: ['商品品质', '包装外观', '物流服务'],
+    reviewQuickTags: ['品质很赞', '包装完好', '配送很快', '性价比高'],
+    merchantQuickReplies: [
+      '感谢您的用心好评！我们会持续严选好物并做好履约服务，期待您的再次光临～',
+      '非常抱歉给您带来不佳体验，请联系店内客服，我们将第一时间为您妥善处理或补发！',
+      '谢谢您对商品品质与包装的认可，有任何需求欢迎随时联系门店客服！'
+    ],
+    reviewPlaceholder: '分享您的使用感受，帮助更多顾客参考…',
+    skuUnitTemplates: ['标准装', '家庭装', '整箱', '500g', '1kg'],
+    cargoFirstClass: '食品饮料',
+    cargoSecondClass: '商超百货'
+  },
+  modules: {
+    enableFlashSale: true,
+    enableGroupBuy: true,
+    enablePointsCheckIn: true,
+    enableLuckyDraw: true,
+    enablePrivilegePass: true,
+    enableReviews: true,
+    enableBusinessCard: true,
+    enableOfficialSite: true,
+    enableInquiries: true
+  },
+  privilege: {
+    id: 'vip-pass',
+    title: '特权卡',
+    price: 3000,
+    value: 3000,
+    days: 365,
+    rules: '有效期内可抵扣普通商品订单金额，余额用完为止，可与门店优惠券叠加使用。'
+  },
+  analyticsDefaults: {
+    defaultMarginPct: 28,
+    defaultSafetyDays: 15,
+    lowStockThreshold: 10
+  }
+};
+
+export function getStorefront(store) {
+  const sf = (store && store.storefront) || {};
+  const t = sf.theme || {};
+  const term = sf.terminology || {};
+  const mod = sf.modules || {};
+  const priv = sf.privilege || {};
+  const ana = sf.analyticsDefaults || {};
+  const rawDims = Array.isArray(term.reviewDimensions) ? term.reviewDimensions.filter(Boolean) : [];
+  const reviewDimensions = [
+    rawDims[0] || DEFAULT_STOREFRONT.terminology.reviewDimensions[0],
+    rawDims[1] || DEFAULT_STOREFRONT.terminology.reviewDimensions[1],
+    rawDims[2] || DEFAULT_STOREFRONT.terminology.reviewDimensions[2]
+  ];
+  const rawReplies = Array.isArray(term.merchantQuickReplies) ? term.merchantQuickReplies.filter(Boolean) : [];
+  const rawMargin = Number(ana.defaultMarginPct);
+  const defaultMarginPct = Number.isFinite(rawMargin) && rawMargin > 0
+    ? (rawMargin < 1 ? Math.round(rawMargin * 100) : Math.round(rawMargin))
+    : DEFAULT_STOREFRONT.analyticsDefaults.defaultMarginPct;
+  const rawSafety = Number(ana.defaultSafetyDays);
+  const defaultSafetyDays = Number.isFinite(rawSafety) && rawSafety > 0
+    ? Math.round(rawSafety)
+    : DEFAULT_STOREFRONT.analyticsDefaults.defaultSafetyDays;
+  const rawLow = Number(ana.lowStockThreshold);
+  const lowStockThreshold = Number.isFinite(rawLow) && rawLow > 0
+    ? Math.round(rawLow)
+    : DEFAULT_STOREFRONT.analyticsDefaults.lowStockThreshold;
+
+  return {
+    presetId: sf.presetId || DEFAULT_STOREFRONT.presetId,
+    theme: {
+      ...DEFAULT_STOREFRONT.theme,
+      ...t,
+      promises: Array.isArray(t.promises) && t.promises.length
+        ? t.promises.map(p => ({ title: p?.title || '', desc: p?.desc || '', icon: p?.icon || '' }))
+        : DEFAULT_STOREFRONT.theme.promises.map(p => ({ ...p }))
+    },
+    terminology: {
+      ...DEFAULT_STOREFRONT.terminology,
+      ...term,
+      hotKeywords: Array.isArray(term.hotKeywords) ? term.hotKeywords.filter(Boolean) : [],
+      reviewDimensions,
+      reviewQuickTags: Array.isArray(term.reviewQuickTags) ? term.reviewQuickTags.filter(Boolean) : DEFAULT_STOREFRONT.terminology.reviewQuickTags.slice(),
+      merchantQuickReplies: rawReplies.length ? rawReplies : DEFAULT_STOREFRONT.terminology.merchantQuickReplies.slice(),
+      skuUnitTemplates: Array.isArray(term.skuUnitTemplates) && term.skuUnitTemplates.length
+        ? term.skuUnitTemplates.filter(Boolean)
+        : DEFAULT_STOREFRONT.terminology.skuUnitTemplates.slice()
+    },
+    modules: {
+      ...DEFAULT_STOREFRONT.modules,
+      ...mod
+    },
+    privilege: {
+      ...DEFAULT_STOREFRONT.privilege,
+      ...priv
+    },
+    analyticsDefaults: {
+      defaultMarginPct,
+      defaultSafetyDays,
+      lowStockThreshold
+    }
+  };
+}
+
+export function normalizeHex(hex, fallback = '#1668DC') {
+  const raw = String(hex || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(raw)) {
+    const [, r, g, b] = raw;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return fallback.toLowerCase();
+}
+
+export function hexToRgb(hex) {
+  const n = normalizeHex(hex);
+  return {
+    r: parseInt(n.slice(1, 3), 16),
+    g: parseInt(n.slice(3, 5), 16),
+    b: parseInt(n.slice(5, 7), 16)
+  };
+}
+
+export function mixHex(hexA, hexB, weightB = 0.2) {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const w = Math.max(0, Math.min(1, Number(weightB) || 0));
+  const blend = (x, y) => Math.round(x * (1 - w) + y * w).toString(16).padStart(2, '0');
+  return `#${blend(a.r, b.r)}${blend(a.g, b.g)}${blend(a.b, b.b)}`;
+}
 
 export const STATUS_MAP = {
   unpaid: ['待付款', 'pill-orange'],

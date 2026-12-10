@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { state, appHooks } from '../store.js';
-import { esc, yuan, yuanComma, imgPreview, toast } from '../utils.js';
+import { esc, yuan, yuanComma, imgPreview, toast, getStorefront } from '../utils.js';
 
 let eventsBound = false;
 let restockingSku = '';
@@ -22,13 +22,18 @@ function ensureEventsBound() {
       state.replenishSort = el.value || 'days';
       loadReplenishment(false);
     } else if (el.id === 'repDaysSelect') {
-      state.replenishDays = Number(el.value || 15);
+      state.replenishDays = Number(el.value || getStorefront(state.store).analyticsDefaults.defaultSafetyDays);
+      state.replenishDaysManual = true;
       loadReplenishment(false);
     }
   });
 }
 
 export async function loadReplenishment(manual = false) {
+  const defaultDays = getStorefront(state.store).analyticsDefaults.defaultSafetyDays;
+  if (!state.replenishDaysManual) {
+    state.replenishDays = defaultDays;
+  }
   const params = new URLSearchParams();
   if (state.replenishFilter && state.replenishFilter !== 'all') {
     params.set('filter', state.replenishFilter);
@@ -36,7 +41,7 @@ export async function loadReplenishment(manual = false) {
   if (state.replenishSort) {
     params.set('sort', state.replenishSort);
   }
-  params.set('days', String(state.replenishDays || 15));
+  params.set('days', String(state.replenishDays || defaultDays));
 
   try {
     const data = await api('/admin/analytics/replenishment?' + params.toString());
@@ -72,14 +77,26 @@ export function renderReplenishment() {
   const root = document.getElementById('replenishmentRoot');
   if (!root) return;
 
+  const sf = getStorefront(state.store);
+  const defaultDays = sf.analyticsDefaults.defaultSafetyDays;
+  const subEl = document.getElementById('replenishSub');
+  if (subEl) {
+    subEl.textContent = `基于历史动销速度与安全库存天数（默认 ${defaultDays} 天）自动预测断货天数与补货资金`;
+  }
+
   const rep = state.replenishment;
   if (!rep) {
     root.innerHTML = '<div class="card"><div class="empty-state">正在加载智能补货清单…</div></div>';
     return;
   }
 
-  const targetDays = Number(rep.targetDays || state.replenishDays || 15);
-  const daysLabel = targetDays === 15 ? '补足半月（15天）' : `补足 ${targetDays} 天库存`;
+  const targetDays = Number(rep.targetDays || state.replenishDays || defaultDays);
+  const daysLabel = `补足 ${targetDays} 天库存`;
+  const dayChoices = Array.from(new Set([7, 15, 30, defaultDays, targetDays])).filter(d => d > 0).sort((a, b) => a - b);
+  const dayOptionsHtml = dayChoices.map(d => {
+    const suffix = d === defaultDays ? '（店铺默认）' : (d === 15 ? '（半月）' : (d === 30 ? '（整月）' : ''));
+    return `<option value="${d}" ${targetDays === d ? 'selected' : ''}>补货周期：${d} 天${suffix}</option>`;
+  }).join('');
   const totalCount = Number(rep.outOfStockCount || 0) + Number(rep.urgentCount || 0) + Number(rep.lowCount || 0) + Number(rep.healthyCount || 0);
   const actionableCount = Number(rep.outOfStockCount || 0) + Number(rep.urgentCount || 0) + Number(rep.lowCount || 0);
   const curFilter = state.replenishFilter || 'all';
@@ -189,9 +206,7 @@ export function renderReplenishment() {
       </div>
       <div class="rep-controls">
         <select id="repDaysSelect" aria-label="安全库存覆盖天数">
-          <option value="7" ${targetDays === 7 ? 'selected' : ''}>补货周期：7 天</option>
-          <option value="15" ${targetDays === 15 ? 'selected' : ''}>补货周期：15 天（半月）</option>
-          <option value="30" ${targetDays === 30 ? 'selected' : ''}>补货周期：30 天（整月）</option>
+          ${dayOptionsHtml}
         </select>
         <select id="repSortSelect" aria-label="补货排序方式">
           <option value="days" ${curSort === 'days' ? 'selected' : ''}>按断货紧急度排序</option>

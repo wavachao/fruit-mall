@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { state, appHooks } from '../store.js';
-import { esc, yuan, yuanComma, shortOrderId, imgPreview, STATUS_MAP, ICONS, toast } from '../utils.js';
+import { esc, yuan, yuanComma, shortOrderId, imgPreview, STATUS_MAP, ICONS, toast, getStorefront } from '../utils.js';
 import { renderWeekdayBars, renderWeeklyTrend, renderCategoryBars } from '../components/charts.js';
 
 let editingProfit = false;
@@ -91,6 +91,10 @@ export function renderOverview() {
         <div class="stat"><div class="stat-head"><div class="label">待跟进留言</div><div class="icon-badge">${ICONS.chat}</div></div><div class="val">${Number(s.unreadInquiries || 0)}</div><div class="meta">累计咨询 ${Number(s.inquiryCount || 0)} 条</div></div>
       </div>`;
     } else {
+      const sf = getStorefront(state.store);
+      const privTitle = sf.privilege.title || '特权卡';
+      const defaultMarginPct = sf.analyticsDefaults.defaultMarginPct;
+
       const months = (ov.availableMonths && ov.availableMonths.length) ? ov.availableMonths : [ov.month];
       const monthOptions = months.map(m =>
         `<option value="${esc(m)}" ${m === ov.month ? 'selected' : ''}>${esc(m.replace('-', ' 年 '))} 月</option>`
@@ -174,14 +178,14 @@ export function renderOverview() {
                 <span class="bi-metric-tag">${ov.profitEstimatedByMargin ? '含参考毛利' : '按进货成本'}</span>
               </div>
               <div class="bi-metric-val">¥${esc(yuanComma(ov.estimatedNetProfit))}</div>
-              <div class="bi-metric-sub">${ov.profitEstimatedByMargin ? '部分规格未填成本价，按 28% 毛利估算' : '已按商品进货成本精确核算'}</div>
+              <div class="bi-metric-sub">${ov.profitEstimatedByMargin ? `部分规格未填成本价，按 ${defaultMarginPct}% 参考毛利估算` : '已按商品进货成本精确核算'}</div>
             </div>
             <div class="bi-hero-metric ${editingProfit ? '' : 'editable'}" ${editingProfit ? '' : 'data-action="bi-edit-profit" role="button" tabindex="0"'}>
               ${actualBlock}
             </div>
             <div class="bi-hero-metric">
               <div class="bi-metric-head">
-                <span>营销 &amp; 特权卡营收</span>
+                <span>营销 &amp; ${esc(privTitle)}营收</span>
                 <span class="bi-metric-tag">渠道拆解</span>
               </div>
               <div class="bi-metric-val">¥${esc(yuanComma(promoTotal))}</div>

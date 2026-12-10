@@ -1,6 +1,6 @@
 /* Analytics BI (图 1) & Smart Replenishment (图 2) styles */
 
-/* === Emerald Business Ledger Hero (图 1) === */
+/* === Brand Business Ledger Hero (图 1) === */
 .bi-hero {
   position: relative;
   overflow: hidden;
@@ -10,8 +10,8 @@
   min-width: 0;
   max-width: 100%;
   color: #ffffff;
-  background: linear-gradient(135deg, #0d8a72 0%, #0f766e 56%, #0c5d58 100%);
-  box-shadow: 0 16px 36px rgba(13, 138, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-dark) 100%);
+  box-shadow: 0 16px 36px rgba(var(--brand-primary-rgb), 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .bi-hero::before {
   content: "";
@@ -21,7 +21,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(167, 243, 208, 0.24) 0%, rgba(167, 243, 208, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 70%);
   pointer-events: none;
 }
 .bi-hero-top {
@@ -54,7 +54,7 @@
   cursor: pointer;
 }
 .bi-month-select option {
-  background: #103832;
+  background: #0f172a;
   color: #ffffff;
 }
 .bi-hero-title {
@@ -154,7 +154,7 @@
 }
 .bi-topcat-meta {
   font-size: 12px;
-  color: #a7f3d0;
+  color: rgba(255, 255, 255, 0.90);
   font-weight: 600;
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
@@ -198,7 +198,7 @@
   padding: 1px 6px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.16);
-  color: #d1fae5;
+  color: rgba(255, 255, 255, 0.94);
 }
 .bi-metric-val {
   font-size: 21px;
@@ -231,7 +231,7 @@
   font-size: 13px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(8, 42, 37, 0.55);
+  background: rgba(15, 23, 42, 0.45);
   color: #ffffff;
 }
 .bi-profit-editor input::placeholder {
@@ -244,7 +244,7 @@
 }
 .bi-btn-light {
   background: #ffffff;
-  color: #0f766e;
+  color: var(--brand-primary-dark);
   font-weight: 700;
 }
 .bi-btn-glass {
@@ -288,8 +288,7 @@ html[data-glass="on"] .bi-today-card {
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
-.bi-today-val.emerald { color: #0d8a72; }
-html[data-theme="dark"] .bi-today-val.emerald { color: #34d399; }
+.bi-today-val.emerald { color: var(--green); }
 .bi-today-val.orange { color: var(--brand); }
 .bi-today-meta {
   font-size: 12px;
@@ -424,11 +423,11 @@ html[data-theme="dark"] .bi-today-val.emerald { color: #34d399; }
   width: 100%;
   min-height: 6px;
   border-radius: 8px 8px 4px 4px;
-  background: linear-gradient(180deg, #14b8a6 0%, #0d8a72 100%);
+  background: linear-gradient(180deg, var(--brand-primary-light) 0%, var(--brand-primary) 100%);
   transition: height 0.35s var(--ease-spring);
 }
 .bi-wbar-col.is-peak .bi-wbar-fill {
-  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  background: linear-gradient(180deg, var(--brand-primary) 0%, var(--brand-primary-dark) 100%);
 }
 .bi-wbar-col.is-trough .bi-wbar-fill {
   background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
@@ -662,7 +661,7 @@ html[data-glass="on"] .rep-summary-card {
   top: 0;
   bottom: 0;
   width: 4px;
-  background: #0d8a72;
+  background: var(--brand-primary);
 }
 .rep-summary-card.accent-orange::after { background: var(--brand); }
 .rep-summary-card.accent-amber::after { background: var(--amber); }
@@ -678,8 +677,7 @@ html[data-glass="on"] .rep-summary-card {
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
-.rep-summary-val.emerald { color: #0d8a72; }
-html[data-theme="dark"] .rep-summary-val.emerald { color: #34d399; }
+.rep-summary-val.emerald { color: var(--green); }
 .rep-summary-val.orange { color: var(--brand); }
 .rep-summary-sub {
   font-size: 12px;
@@ -728,7 +726,7 @@ html[data-theme="dark"] .rep-pill .cnt {
   background: rgba(255, 255, 255, 0.12);
 }
 .rep-pill.active {
-  background: #0d8a72;
+  background: var(--brand-primary);
   color: #ffffff;
   border-color: transparent;
 }
@@ -907,7 +905,7 @@ html[data-glass="on"] .rep-card {
   padding: 11px 16px;
   min-width: 0;
   max-width: 100%;
-  background: linear-gradient(135deg, #0d8a72 0%, #0f766e 100%);
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-dark) 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -961,11 +959,11 @@ html[data-glass="on"] .rep-card {
   font-weight: 700;
   border-radius: 8px;
   background: #ffffff;
-  color: #0f766e;
+  color: var(--brand-primary-dark);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 .rep-restock-btn:hover:not(:disabled) {
-  background: #ecfdf5;
+  background: rgba(255, 255, 255, 0.90);
 }
 .rep-card.lvl-healthy .rep-restock-btn {
   background: linear-gradient(135deg, var(--green-2), var(--green-btn));
