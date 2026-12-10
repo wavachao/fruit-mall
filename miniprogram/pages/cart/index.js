@@ -106,7 +106,7 @@ Page({
       ])
       const items = (rawItems || []).map(m.bindLine)
       const deliveryConfig = (store && store.deliveryConfig) || {}
-      const emptyShippingTip = deliveryHelper.buildEmptyShippingTip(deliveryConfig)
+      const emptyShippingTip = deliveryHelper.buildEmptyShippingTip(deliveryConfig, this.data.sf)
       const seen = this._seenCartSkus || {}
       const selected = this.cartLoaded ? { ...this.data.selected } : {}
       for (const item of items) {

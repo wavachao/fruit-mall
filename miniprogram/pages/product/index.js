@@ -132,7 +132,8 @@ Page({
         reviewSummary: { totalCount: 0, positiveRate: 0, topTags: [] }
       })
       wx.setNavigationBarTitle({ title: p.name })
-      if (!m.config.catalogOnly) {
+      const reviewsEnabled = !(this.data.sf && this.data.sf.modules && this.data.sf.modules.enableReviews === false)
+      if (!m.config.catalogOnly && reviewsEnabled) {
         reviewService.listProductReviews(p.id, { limit: 2 }).then(revData => {
           const items = ((revData && revData.items) || []).map(r => ({
             ...r,
@@ -327,6 +328,10 @@ Page({
         path: m.route('product', { id: this.data.product.id })
       }
     }
-    return { title: (m.config.appName || '鲜果集') + ' · 当季鲜果直采', path: '/pages/home/index' }
+    const sf = this.data.sf || {}
+    return {
+      title: (m.config.appName || '精选商城') + ' · ' + ((sf.theme && sf.theme.heroTitle) || '品质好物'),
+      path: '/pages/home/index'
+    }
   }
 })

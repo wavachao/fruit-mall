@@ -1,4 +1,5 @@
 const m = require('../../../lib/mall')
+const pb = require('../../../lib/page-base')
 const adminService = require('../../../services/admin')
 
 const SORT_OPTIONS = [
@@ -44,8 +45,9 @@ function formatMonthLabel(ym) {
   return `${y}年${Number(mon)}月`
 }
 
-function decorateOverview(raw) {
+function decorateOverview(raw, palette) {
   if (!raw) return null
+  const colors = Array.isArray(palette) && palette.length ? palette : CAT_COLORS
   const months = (raw.availableMonths && raw.availableMonths.length) ? raw.availableMonths : [raw.month]
   const monthLabels = months.map(formatMonthLabel)
   const monthIndex = Math.max(0, months.indexOf(raw.month))
@@ -85,7 +87,7 @@ function decorateOverview(raw) {
 
   const categoryShares = (raw.categoryShares || []).map((c, idx) => ({
     ...c,
-    color: CAT_COLORS[idx % CAT_COLORS.length],
+    color: colors[idx % colors.length],
     revenueText: moneyComma(c.revenue),
     shareText: Number(c.sharePct || 0).toFixed(1),
     barWidth: Math.max(3, Math.min(100, Number(c.sharePct || 0)))
@@ -208,35 +210,21 @@ Page({
   },
 
   onLoad(options = {}) {
-    const app = getApp()
-    if (app && typeof app.getAppearance === 'function') {
-      const ap = app.getAppearance()
-      this.setData({ themeClass: ap.themeClass, glassClass: ap.glassClass })
-      this._unsubAppearance = app.subscribeAppearance(next => {
-        this.setData({ themeClass: next.themeClass, glassClass: next.glassClass })
-        if (typeof app.syncNavBar === 'function') app.syncNavBar('view')
-      })
-      if (typeof app.syncNavBar === 'function') app.syncNavBar('view')
-    }
-
+    pb.attachAppearance(this)
     const tab = options.tab === 'replenishment' ? 'replenishment' : 'ledger'
     this.setData({ activeTab: tab })
     this.bootstrap()
   },
 
   onShow() {
-    const app = getApp()
-    if (app && typeof app.syncNavBar === 'function') app.syncNavBar('view')
+    pb.syncAppearance(this)
     if (!this.data.authed && m.getAdminToken()) {
       this.bootstrap()
     }
   },
 
   onUnload() {
-    if (this._unsubAppearance) {
-      this._unsubAppearance()
-      this._unsubAppearance = null
-    }
+    pb.detachAppearance(this)
   },
 
   async onPullDownRefresh() {
@@ -289,7 +277,12 @@ Page({
 
   async loadOverview() {
     const raw = await adminService.getAnalyticsOverview(this.data.selectedMonth)
-    const overview = decorateOverview(raw)
+    const palette = [
+      this.data.primaryColor || CAT_COLORS[0],
+      this.data.accentColor || CAT_COLORS[1],
+      ...CAT_COLORS.slice(2)
+    ]
+    const overview = decorateOverview(raw, palette)
     this.setData({
       overview,
       selectedMonth: this.data.selectedMonth || (raw && raw.month) || ''

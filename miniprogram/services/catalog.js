@@ -16,8 +16,17 @@ function getProduct(id) {
   return http.request('/products/' + encodeURIComponent(id), 'GET')
 }
 
-function getStore() {
-  return http.request('/store', 'GET')
+async function getStore() {
+  const store = await http.request('/store', 'GET')
+  if (store && store.storefront) {
+    try {
+      const app = getApp()
+      if (app && typeof app.setStorefront === 'function') {
+        app.setStorefront(store.storefront)
+      }
+    } catch {}
+  }
+  return store
 }
 
 function likeStore() {

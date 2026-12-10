@@ -79,7 +79,7 @@
 }
 .delivery-mode-sub {
   font-size: 20rpx;
-  color: var(--ink-3);
+  color: var(--muted);
 }
 .pickup-store-box {
   padding: 16rpx;

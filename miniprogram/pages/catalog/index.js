@@ -12,7 +12,7 @@ const sorting = [
 Page({
   data: {
     sorting: m.config.catalogOnly ? [] : sorting,
-    hotKeywords: ['草莓', '芒果', '礼盒', '脐橙'],
+    hotKeywords: [],
     busy: true,
     sending: false,
     error: '',
@@ -32,6 +32,11 @@ Page({
     glassClass: 'glass-on',
     flyOrbs: [],
     cartBump: false
+  },
+
+  onStorefrontChange(sf) {
+    const kws = (sf && sf.terminology && Array.isArray(sf.terminology.hotKeywords)) ? sf.terminology.hotKeywords : []
+    this.setData({ hotKeywords: kws })
   },
 
   onLoad(options = {}) {
@@ -211,7 +216,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: (m.config.appName || '鲜果集') + ' · 当季鲜果分类选购',
+      title: (m.config.appName || '精选商城') + ' · 分类选购',
       path: m.route('catalog', this.data.category ? { category: this.data.category } : {})
     }
   }

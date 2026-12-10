@@ -1,7 +1,7 @@
 @import "../../../styles/subpage.wxss";
 
-.flash-hero { background: linear-gradient(135deg, #ff6c2b, #e83223); color: #ffffff; border: 0; }
-.group-hero { background: linear-gradient(135deg, #2d8a4e, #1d6338); color: #ffffff; border: 0; }
+.flash-hero { background: linear-gradient(135deg, var(--brand-accent-light), var(--brand-accent-deep)); color: #ffffff; border: 0; }
+.group-hero { background: linear-gradient(135deg, var(--brand-primary-light), var(--brand-primary-deep)); color: #ffffff; border: 0; }
 .campaign-badges { gap: 10rpx; flex-wrap: wrap; }
 .saved-pill {
   font-size: 20rpx; font-weight: 700; line-height: 1.4;

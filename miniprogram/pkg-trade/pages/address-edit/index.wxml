@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -21,7 +21,7 @@
           <text class="tiny muted">{{address.latitude && address.longitude ? '已自动定位（修改地址并保存后将自动更新）' : '保存地址时自动解析精准坐标，用于同城配送算距'}}</text>
         </view>
       </view>
-      <view class="row between"><text>设为默认地址</text><switch data-id="default" checked="{{address.default}}" color="#ff5d22" bindchange="addressInput" /></view>
+      <view class="row between"><text>设为默认地址</text><switch data-id="default" checked="{{address.default}}" color="{{accentColor || '#ff5d22'}}" bindchange="addressInput" /></view>
     </view>
     <button class="outline-muted" bindtap="importAddress">读取微信收货地址</button>
     <button class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="saveAddress">保存地址</button>

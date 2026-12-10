@@ -146,8 +146,10 @@ function buildShippingGuaranteeText(cfg) {
   return '✓ 运费结算时按方式计算'
 }
 
-function buildEmptyShippingTip(cfg) {
-  if (!hasConfig(cfg)) return '当季鲜果产地直发，运费按配送方式在结算时计算'
+function buildEmptyShippingTip(cfg, storefront) {
+  const term = (storefront && storefront.terminology) || {}
+  const lead = term.originFallback || '门店严选直发'
+  if (!hasConfig(cfg)) return term.emptyShippingTip || `${lead}，运费按配送方式在结算时计算`
   const expressEnabled = cfg.expressEnabled !== false
   const localEnabled = cfg.localEnabled !== false
   const pickupEnabled = cfg.pickupEnabled !== false
@@ -155,18 +157,21 @@ function buildEmptyShippingTip(cfg) {
   const localT = localEnabled ? Math.max(0, Number(cfg.localFreeThreshold || 0)) : 0
 
   if (localT > 0 && expressT > 0) {
-    if (localT === expressT) return '当季鲜果产地直发，同城/全国快递满 ¥' + moneyCompact(localT) + ' 即享免运费'
+    if (localT === expressT) return `${lead}，同城/全国快递满 ¥` + moneyCompact(localT) + ' 即享免运费'
     return '同城配送满 ¥' + moneyCompact(localT) + ' 免配送费，全国快递满 ¥' + moneyCompact(expressT) + ' 包邮'
   }
-  if (expressT > 0) return '当季鲜果产地直发，全国快递满 ¥' + moneyCompact(expressT) + ' 即享包邮'
-  if (localT > 0) return '当季鲜果产地直发，同城配送满 ¥' + moneyCompact(localT) + ' 免配送费'
-  if (pickupEnabled && !expressEnabled && !localEnabled) return '当季鲜果产地直发，支持到店自提免配送费'
-  return '当季鲜果产地直发，运费按配送方式在结算时计算'
+  if (expressT > 0) return `${lead}，全国快递满 ¥` + moneyCompact(expressT) + ' 即享包邮'
+  if (localT > 0) return `${lead}，同城配送满 ¥` + moneyCompact(localT) + ' 免配送费'
+  if (pickupEnabled && !expressEnabled && !localEnabled) return `${lead}，支持到店自提免配送费`
+  return term.emptyShippingTip || `${lead}，运费按配送方式在结算时计算`
 }
 
-function buildDefaultNotice(cfg, catalogOnly) {
-  if (catalogOnly) return '承接单位团购、企业采购、批发合作 · 源头鲜果直供 · 欢迎在线咨询'
-  if (!hasConfig(cfg)) return '承接单位团购、企业采购、批发合作 · 每日现摘直发 · 坏果包赔'
+function buildDefaultNotice(cfg, catalogOnly, storefront) {
+  const term = (storefront && storefront.terminology) || {}
+  const originLead = term.originFallback || '品质直供'
+  const guarantee = term.deliveredNote || '售后无忧'
+  if (catalogOnly) return `承接单位团购、企业采购、批发合作 · ${originLead} · 欢迎在线咨询`
+  if (!hasConfig(cfg)) return `承接单位团购、企业采购、批发合作 · ${originLead} · ${guarantee}`
   const expressEnabled = cfg.expressEnabled !== false
   const localEnabled = cfg.localEnabled !== false
   const expressT = expressEnabled ? Math.max(0, Number(cfg.expressFreeThreshold || 0)) : 0
@@ -174,17 +179,17 @@ function buildDefaultNotice(cfg, catalogOnly) {
 
   if (localT > 0 && expressT > 0) {
     if (localT === expressT) {
-      return '承接单位团购、企业采购、批发合作 · 同城/快递满 ¥' + moneyCompact(localT) + ' 免运费 · 坏果包赔'
+      return '承接单位团购、企业采购、批发合作 · 同城/快递满 ¥' + moneyCompact(localT) + ` 免运费 · ${guarantee}`
     }
-    return '承接单位团购、企业采购、批发合作 · 同城满 ¥' + moneyCompact(localT) + ' 免运 / 快递满 ¥' + moneyCompact(expressT) + ' 包邮 · 坏果包赔'
+    return '承接单位团购、企业采购、批发合作 · 同城满 ¥' + moneyCompact(localT) + ' 免运 / 快递满 ¥' + moneyCompact(expressT) + ` 包邮 · ${guarantee}`
   }
   if (expressT > 0) {
-    return '承接单位团购、企业采购、批发合作 · 全国快递满 ¥' + moneyCompact(expressT) + ' 包邮 · 坏果包赔'
+    return '承接单位团购、企业采购、批发合作 · 全国快递满 ¥' + moneyCompact(expressT) + ` 包邮 · ${guarantee}`
   }
   if (localT > 0) {
-    return '承接单位团购、企业采购、批发合作 · 同城满 ¥' + moneyCompact(localT) + ' 免配送费 · 坏果包赔'
+    return '承接单位团购、企业采购、批发合作 · 同城满 ¥' + moneyCompact(localT) + ` 免配送费 · ${guarantee}`
   }
-  return '承接单位团购、企业采购、批发合作 · 每日现摘直发 · 坏果包赔'
+  return `承接单位团购、企业采购、批发合作 · ${originLead} · ${guarantee}`
 }
 
 module.exports = {

@@ -1,7 +1,8 @@
 const reviewService = require('../../services/review')
 const m = require('../../lib/mall')
+const pb = require('../../lib/page-base')
 
-const QUICK_TAGS = ['新鲜脆甜', '果肉饱满', '包装严实', '物流很快', '坏果包赔', '回购推荐']
+const FALLBACK_QUICK_TAGS = ['品质优良', '描述相符', '包装严实', '物流很快', '服务贴心', '回购推荐']
 
 const FILTER_META = [
   { id: 'all', label: '全部' },
@@ -94,7 +95,8 @@ Page({
     skuId: '',
     skuLabel: '',
     productPhoto: m.picture('gift'),
-    quickTags: QUICK_TAGS.map(t => ({ label: t, active: false })),
+    quickTags: FALLBACK_QUICK_TAGS.map(t => ({ label: t, active: false })),
+    reviewDimensions: ['商品品质', '使用体验', '包装与物流'],
     form: {
       rating: 5,
       freshness: 5,
@@ -115,26 +117,22 @@ Page({
     myReviews: []
   },
 
-  applyAppearance(ap) {
-    const app = getApp()
-    const info = ap || (app && app.getAppearance ? app.getAppearance() : {
-      themeClass: 'theme-light',
-      glassClass: 'glass-on'
-    })
-    this.setData({
-      themeClass: info.themeClass,
-      glassClass: info.glassClass
-    })
-    if (app && app.syncNavBar) app.syncNavBar('view')
+  onStorefrontChange(sf) {
+    const term = (sf && sf.terminology) || {}
+    const dims = Array.isArray(term.reviewDimensions) && term.reviewDimensions.length >= 3
+      ? term.reviewDimensions
+      : ['商品品质', '使用体验', '包装与物流']
+    const rawTags = Array.isArray(term.reviewQuickTags) && term.reviewQuickTags.length
+      ? term.reviewQuickTags
+      : FALLBACK_QUICK_TAGS
+    const selectedSet = new Set((this.data.form && this.data.form.tags) || [])
+    const quickTags = rawTags.map(t => ({ label: t, active: selectedSet.has(t) }))
+    this.setData({ reviewDimensions: dims, quickTags })
   },
 
   onLoad(options) {
     this._unloaded = false
-    const app = getApp()
-    if (app && app.getAppearance) {
-      this.applyAppearance(app.getAppearance())
-      this._unsubAppearance = app.subscribeAppearance(ap => this.applyAppearance(ap))
-    }
+    pb.attachAppearance(this)
 
     const rawMode = String((options && options.mode) || 'list')
     const mode = PAGE_TITLES[rawMode] ? rawMode : 'list'
@@ -162,8 +160,7 @@ Page({
   },
 
   onShow() {
-    const app = getApp()
-    if (app && app.syncNavBar) app.syncNavBar('view')
+    pb.syncAppearance(this)
     const { mode } = this.data
     if (mode === 'compose' || mode === 'append' || mode === 'mine') {
       if (!m.isLoggedIn()) {
@@ -180,10 +177,7 @@ Page({
 
   onUnload() {
     this._unloaded = true
-    if (typeof this._unsubAppearance === 'function') {
-      this._unsubAppearance()
-      this._unsubAppearance = null
-    }
+    pb.detachAppearance(this)
   },
 
   async onPullDownRefresh() {
@@ -448,7 +442,7 @@ Page({
       })
       wx.showToast({ title: '评价发布成功', icon: 'success', duration: 1500 })
       setTimeout(() => {
-        if (!this._unloaded) wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/home/index' }) })
+        if (!this._unloaded) wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/index' }) })
       }, 900)
     } catch (err) {
       if (err && err.authRequired) {
@@ -509,7 +503,7 @@ Page({
       })
       wx.showToast({ title: '追评发布成功', icon: 'success', duration: 1500 })
       setTimeout(() => {
-        if (!this._unloaded) wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/home/index' }) })
+        if (!this._unloaded) wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/index' }) })
       }, 900)
     } catch (err) {
       if (err && err.authRequired) {
@@ -564,7 +558,7 @@ Page({
   },
 
   onGoShop() {
-    wx.switchTab({ url: '/pages/home/index' })
+    wx.reLaunch({ url: '/pages/home/index' })
   },
 
   onRetry() {

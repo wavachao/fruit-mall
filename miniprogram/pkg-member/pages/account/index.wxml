@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}} surface">
+<view class="page-root {{themeClass}} {{glassClass}} surface" style="{{brandStyle}}">
   <view wx:if="{{error}}" class="empty"><text>{{error}}</text><button class="link" bindtap="load">重新加载</button></view>
   <view wx:elif="{{busy}}" class="stack">
     <view class="skeleton-list">
@@ -53,7 +53,8 @@
     <!-- CUSTOMER LOGIN / REGISTER -->
     <view wx:elif="{{mode === 'login'}}" class="stack">
       <view class="panel stack login-hero">
-        <view class="login-brand-badge">果</view>
+        <image wx:if="{{loginLogoUrl}}" class="login-brand-logo" src="{{loginLogoUrl}}" mode="aspectFill" />
+        <view wx:else class="login-brand-badge">{{sf.theme.brandBadgeText || '店'}}</view>
         <text class="title">{{storeName}}</text>
         <text class="small muted">登录即可同步购物车、订单物流、优惠券与特权卡</text>
         <button class="secondary" style="width:100%" loading="{{sending}}" disabled="{{sending}}" bindtap="doWechatLogin">微信一键登录</button>

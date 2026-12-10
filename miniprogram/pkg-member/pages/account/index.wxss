@@ -5,10 +5,16 @@
 .login-hero { align-items: center; text-align: center; padding: 40rpx 28rpx; }
 .login-brand-badge {
   width: 108rpx; height: 108rpx; border-radius: 30rpx;
-  background: linear-gradient(135deg, #43a047, #27733f);
+  background: linear-gradient(135deg, var(--brand-primary-light), var(--brand-primary-deep));
   color: #ffffff; font-size: 64rpx; font-weight: 800; line-height: 1;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 10rpx 24rpx rgba(39, 115, 63, 0.26);
+  box-shadow: 0 10rpx 24rpx var(--brand-shadow);
+}
+.login-brand-logo {
+  width: 108rpx; height: 108rpx; border-radius: 30rpx;
+  background: var(--surface-soft);
+  box-shadow: 0 10rpx 24rpx var(--brand-shadow);
+  display: block;
 }
 
 /* Settings — Appearance & Display Controls */

@@ -40,7 +40,7 @@
 }
 .self-pill {
   display: inline-block; padding: 2rpx 10rpx; border-radius: 8rpx;
-  background: linear-gradient(135deg, #ff702c, #e93c1e);
+  background: linear-gradient(135deg, var(--brand-accent-light, #ff8a3d), var(--brand-accent-deep, #e83b1e));
   color: #ffffff; font-size: 20rpx; font-weight: 700; line-height: 1.35;
   margin-right: 6rpx; vertical-align: 2rpx;
 }
@@ -63,11 +63,11 @@
 .add-btn {
   width: 52rpx; height: 52rpx; flex: none;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ff8538, #ff531d);
+  background: linear-gradient(135deg, var(--brand-accent-light, #ff8538), var(--brand-accent, #ff531d));
   color: #ffffff; font-size: 32rpx; font-weight: 700;
   display: flex; align-items: center; justify-content: center;
   line-height: 1;
-  box-shadow: 0 6rpx 14rpx rgba(255, 87, 34, 0.28);
+  box-shadow: 0 6rpx 14rpx var(--brand-accent-shadow, rgba(255, 87, 34, 0.28));
   transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .soldout-pill {
@@ -133,9 +133,9 @@
   font-variant-numeric: tabular-nums;
 }
 .card-stepper-add {
-  background: linear-gradient(135deg, #ff8236 0%, #ff541e 100%);
+  background: linear-gradient(135deg, var(--brand-accent-light, #ff8236) 0%, var(--brand-accent, #ff541e) 100%);
   color: #ffffff;
-  box-shadow: 0 4rpx 12rpx rgba(255, 84, 30, 0.28);
+  box-shadow: 0 4rpx 12rpx var(--brand-accent-shadow, rgba(255, 84, 30, 0.28));
 }
 .card-stepper-add.disabled { opacity: .42; box-shadow: none; }
 .theme-dark .card-stepper-add { box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.36); }

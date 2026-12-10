@@ -1,8 +1,17 @@
 @import "../../../styles/subpage.wxss";
 
-.merchant-hero { background: linear-gradient(135deg, #1b3b29, #2e6544); color: #ffffff; border: 0; }
+.merchant-hero { background: linear-gradient(135deg, var(--brand-primary-deep), var(--brand-primary)); color: #ffffff; border: 0; }
 .m-stat-val { font-size: 38rpx; font-weight: 800; color: #fae39c; font-variant-numeric: tabular-nums; }
-.m-stat-lbl { color: #d3e9d8; }
+.m-stat-lbl { color: rgba(255, 255, 255, 0.85); }
+.bi-primary-btn {
+  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-deep));
+  color: #ffffff;
+  box-shadow: 0 8rpx 18rpx var(--brand-shadow);
+}
+.bi-outline-btn {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
 
 /* Merchant Product Editor — Cover Upload, Multi-Image Gallery & Multi-SKU */
 .prod-editor-panel {
@@ -41,7 +50,7 @@
 }
 .gallery-cover-badge {
   position: absolute; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(135deg, rgba(42, 121, 69, 0.90), rgba(27, 82, 46, 0.90));
+  background: linear-gradient(135deg, var(--brand-primary), var(--brand-primary-deep));
   color: #ffffff; font-size: 20rpx; font-weight: 700;
   text-align: center; padding: 6rpx 0;
 }

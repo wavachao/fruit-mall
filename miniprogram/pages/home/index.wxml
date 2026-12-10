@@ -1,4 +1,4 @@
-<view class="page-root {{themeClass}} {{glassClass}}">
+<view class="page-root {{themeClass}} {{glassClass}}" style="{{brandStyle}}">
 <view class="home home-page safe">
   <!-- TAB 1: SHOP -->
   <view wx:if="{{tab === 'shop'}}">
@@ -6,7 +6,7 @@
       <view class="row tools">
         <view class="search row grow" bindtap="filter" data-focus="1" aria-role="button">
           <image class="ui-icon" src="/assets/ui/search.png" mode="aspectFit" />
-          <text class="grow muted">搜索水果、干货、特产、产地</text>
+          <text class="grow muted">{{sf.terminology.searchPlaceholder}}</text>
           <text class="search-cta">搜索</text>
         </view>
         <view wx:if="{{!catalogOnly}}" class="cart-chip {{cartBump ? 'cart-chip-bump' : ''}}" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="cart" role="button" aria-label="购物车">
@@ -15,22 +15,22 @@
         </view>
       </view>
 
-      <view class="hero" hover-class="spring-press" hover-stay-time="70" bindtap="filter" data-id="fruit">
-        <image class="hero-photo" src="/assets/seasonal.jpg" mode="aspectFill" />
+      <view class="hero" hover-class="spring-press" hover-stay-time="70" bindtap="filter" data-id="{{firstCategoryId}}">
+        <image class="hero-photo" src="{{heroPhoto}}" mode="aspectFill" />
         <view class="hero-mask"></view>
         <view class="hero-copy">
-          <text class="hero-pill">每日现摘 · 产地直达</text>
-          <text class="hero-title">新鲜直采<text class="block">自然好味</text></text>
+          <text class="hero-pill">{{sf.theme.heroBadge}}</text>
+          <text class="hero-title">{{sf.theme.heroTitle}}<text wx:if="{{sf.theme.heroSubtitle}}" class="block">{{sf.theme.heroSubtitle}}</text></text>
           <view class="hero-button">立即选购 →</view>
         </view>
       </view>
     </view>
 
     <view class="shop-body">
-      <view class="notice-bar row" bindtap="go" data-mode="inquiry" data-id="business">
+      <view class="notice-bar row" bindtap="onNoticeTap">
         <text class="notice-tag">公告</text>
         <text class="notice-text grow">{{merchant.notice || defaultNotice}}</text>
-        <view class="chevron"></view>
+        <view wx:if="{{sf.modules.enableInquiries}}" class="chevron"></view>
       </view>
 
       <view wx:if="{{error}}" class="empty section">{{error}}<button class="link" bindtap="reload">重新加载</button></view>
@@ -90,17 +90,17 @@
             </view>
             <text class="tiny muted">领券下单更优惠</text>
           </view>
-          <view class="zone-grid">
-            <view class="zone-left" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="points">
+          <view class="zone-grid {{sf.modules.enablePointsCheckIn ? '' : 'single-col'}}">
+            <view wx:if="{{sf.modules.enablePointsCheckIn}}" class="zone-left" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="points">
               <text class="vip-chip">VIP</text>
               <view class="zone-icon c-gold"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
               <text class="strong">积分商城</text>
               <text class="zone-cta">立即兑换 ›</text>
             </view>
             <view class="zone-right">
-              <view class="zone-banner">每日签到 · 领券立减</view>
-              <view class="zone-subgrid">
-                <view class="zone-mini" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="checkin">
+              <view class="zone-banner">{{sf.modules.enablePointsCheckIn ? '每日签到 · 领券立减' : '精选满减 · 领券立省'}}</view>
+              <view class="zone-subgrid {{sf.modules.enablePointsCheckIn ? '' : 'single-col'}}">
+                <view wx:if="{{sf.modules.enablePointsCheckIn}}" class="zone-mini" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="checkin">
                   <view class="zone-icon c-amber"><image src="/assets/ui/calendar.png" mode="aspectFit" /></view>
                   <text class="strong small">每日签到</text>
                   <text class="tiny orange-txt">{{checked ? '今日已签' : '+10 积分'}}</text>
@@ -120,9 +120,9 @@
           <view class="row between section-head">
             <view class="ornament-title">
               <text class="spark">✦</text>
-              <text class="heading">限时秒杀 · 超值拼团</text>
+              <text class="heading">{{campaignsHeading}}</text>
             </view>
-            <view class="more-link row" bindtap="go" data-mode="flash">
+            <view class="more-link row" bindtap="go" data-mode="{{campaignsMoreMode}}">
               <text class="small muted">全部活动</text>
               <view class="chevron"></view>
             </view>
@@ -155,20 +155,20 @@
               <text class="heading">会员福利</text>
             </view>
           </view>
-          <view class="perk-grid">
+          <view class="perk-grid {{perkColsClass}}">
             <view class="perk-card perk-a" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="coupons">
               <view class="perk-icon c-orange"><image src="/assets/ui/gift.png" mode="aspectFit" /></view>
               <text class="strong small">新人礼包</text>
               <text class="perk-pill">立即领取</text>
             </view>
-            <view class="perk-card perk-b" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="draw">
+            <view wx:if="{{sf.modules.enableLuckyDraw}}" class="perk-card perk-b" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="draw">
               <view class="perk-icon c-rose"><image src="/assets/ui/star.png" mode="aspectFit" /></view>
               <text class="strong small">幸运大转盘</text>
               <text class="perk-pill">每日抽奖</text>
             </view>
-            <view class="perk-card perk-c" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="passTab">
+            <view wx:if="{{sf.modules.enablePrivilegePass}}" class="perk-card perk-c" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="passTab">
               <view class="perk-icon c-emerald"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
-              <text class="strong small">鲜果特权卡</text>
+              <text class="strong small">{{sf.privilege.title || '会员特权卡'}}</text>
               <text class="perk-pill">专享抵扣</text>
             </view>
           </view>
@@ -179,21 +179,21 @@
           <view class="row between section-head">
             <view class="ornament-title">
               <text class="spark">✦</text>
-              <text class="heading">人气鲜果推荐</text>
+              <text class="heading">{{sf.terminology.homeRecommendTitle}}</text>
             </view>
             <view class="more-link row" bindtap="filter">
               <text class="small muted">全部商品</text>
               <view class="chevron"></view>
             </view>
           </view>
-          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" bind:quickadd="quickAdd" bind:quicksub="quickSub" />
+          <product-grid items="{{products}}" catalog-only="{{catalogOnly}}" theme-class="{{themeClass}}" glass-class="{{glassClass}}" origin-fallback="{{sf.terminology.originFallback}}" bind:quickadd="quickAdd" bind:quicksub="quickSub" />
         </view>
 
         <!-- B2B & SERVICE -->
-        <view class="section panel trade-card row between">
+        <view wx:if="{{sf.modules.enableInquiries}}" class="section panel trade-card row between">
           <view class="grow">
             <view class="strong">企业采购与社区团购</view>
-            <text class="small muted">支持鲜果礼盒定制、单位福利及批量直供</text>
+            <text class="small muted">{{sf.terminology.b2bBannerText}}</text>
           </view>
           <button class="primary trade-btn" hover-class="spring-btn" hover-stay-time="60" data-mode="inquiry" data-id="business" bindtap="go">采购咨询</button>
         </view>
@@ -216,10 +216,10 @@
   <view wx:elif="{{tab === 'pass'}}" class="surface stack">
     <view class="pass-cover">
       <view class="row between">
-        <text class="pass-badge">尊享特权卡 · 365天有效</text>
+        <text class="pass-badge">尊享特权卡 · {{pass.days || sf.privilege.days || 365}}天有效</text>
         <view class="pass-icon"><image src="/assets/ui/ticket.png" mode="aspectFit" /></view>
       </view>
-      <view class="pass-name">{{pass.title || '鲜果特权卡'}}</view>
+      <view class="pass-name">{{pass.title || sf.privilege.title || '会员特权卡'}}</view>
       <view wx:if="{{passActive}}" class="pass-value">¥{{passBalance}}<text class="pass-unit"> 可用余额</text></view>
       <view wx:else class="pass-value">¥{{pass.valueText || '30.00'}}<text class="pass-unit"> 全场抵扣额度</text></view>
       <view class="pass-foot row between">
@@ -231,11 +231,11 @@
     <view class="panel stack">
       <view class="heading">专属权益</view>
       <view class="pass-perks">
-        <view class="pass-perk-item"><text class="strong">全场通用</text><text class="tiny muted">鲜果礼盒皆可抵扣</text></view>
+        <view class="pass-perk-item"><text class="strong">全场通用</text><text class="tiny muted">全品类商品皆可抵扣</text></view>
         <view class="pass-perk-item"><text class="strong">叠加满减</text><text class="tiny muted">可与门店券同时使用</text></view>
         <view class="pass-perk-item"><text class="strong">退单返还</text><text class="tiny muted">取消退款自动退回</text></view>
       </view>
-      <view class="rule"><text class="muted small">{{pass.rules}}</text></view>
+      <view class="rule"><text class="muted small">{{pass.rules || sf.privilege.rules}}</text></view>
       <button wx:if="{{pass.id}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="pass">{{passActive ? '查看余额与用券记录' : '立即开通特权卡'}}</button>
     </view>
     <button wx:if="{{!pass.id && error}}" class="outline" hover-class="spring-btn" hover-stay-time="60" bindtap="reload">重新加载</button>
@@ -266,7 +266,7 @@
       <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="saveContact">存入手机通讯录</button>
     </view>
 
-    <view class="card-tiles {{merchant.wechat ? 'cols-2' : 'cols-3'}}">
+    <view class="card-tiles {{(merchant.wechat || !sf.modules.enableInquiries) ? 'cols-2' : 'cols-3'}}">
       <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="call">
         <text class="strong small">拨打电话</text>
         <text class="tiny muted">{{merchant.phone || '在线联系'}}</text>
@@ -279,7 +279,7 @@
         <text class="strong small">复制地址</text>
         <text class="tiny muted">{{merchant.address ? '一键复制' : '门店直发'}}</text>
       </view>
-      <view class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="inquiry">
+      <view wx:if="{{sf.modules.enableInquiries}}" class="card-tile" hover-class="spring-press" hover-stay-time="60" bindtap="go" data-mode="inquiry">
         <text class="strong small">在线留言</text>
         <text class="tiny muted">客服快速响应</text>
       </view>
@@ -300,7 +300,7 @@
         <view class="zone-icon c-orange"><image src="/assets/ui/shop.png" mode="aspectFit" /></view>
         <view>
           <view class="strong">进入购物商城</view>
-          <text class="tiny muted">查看全部当季鲜果与礼盒</text>
+          <text class="tiny muted">查看全部精选好物与优惠</text>
         </view>
       </view>
       <view class="chevron"></view>
@@ -316,12 +316,12 @@
   <!-- TAB 4: OFFICIAL SITE -->
   <view wx:elif="{{tab === 'site'}}" class="site-wrap">
     <view class="site-hero">
-      <image class="site-image" src="/assets/basket.jpg" mode="aspectFill" />
+      <image class="site-image" src="{{siteHeroPhoto}}" mode="aspectFill" />
     </view>
     <view class="surface stack site-content">
       <view class="panel site-brand stack">
         <text class="title">{{merchant.name}}</text>
-        <text class="small muted">深耕社区 · 链接产地 · 严选当季精品鲜果与地道特产</text>
+        <text class="small muted">{{sf.theme.siteTagline}}</text>
       </view>
 
       <view class="panel stack intro-box">
@@ -341,7 +341,7 @@
       </view>
 
       <view class="panel stack">
-        <button class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="inquiry" data-id="business">企业采购与社区团购咨询</button>
+        <button wx:if="{{sf.modules.enableInquiries}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="go" data-mode="inquiry" data-id="business">企业采购与社区团购咨询</button>
         <button class="outline-muted" hover-class="spring-btn" hover-stay-time="60" bindtap="call">{{merchant.phone ? '致电门店：' + merchant.phone : '联系门店客服'}}</button>
       </view>
     </view>
@@ -358,7 +358,7 @@
             <text class="me-id">{{maskedPhone ? maskedPhone + ' · ' : ''}}ID: {{memberCode}} ›</text>
           </view>
         </view>
-        <button class="checkin-pill" hover-class="spring-btn" hover-stay-time="60" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
+        <button wx:if="{{sf.modules.enablePointsCheckIn}}" class="checkin-pill" hover-class="spring-btn" hover-stay-time="60" bindtap="checkIn">{{checked ? '今日已签' : '签到有礼'}}</button>
       </view>
       <view wx:else class="row between" bindtap="openLogin">
         <view class="row">
@@ -374,9 +374,9 @@
 
     <view class="surface stack me-body">
       <view class="panel stats-card row">
-        <view class="grow stat-col" bindtap="go" data-mode="points"><text class="stat-num">{{profile.points || 0}}</text><text class="tiny muted">积分</text></view>
+        <view wx:if="{{sf.modules.enablePointsCheckIn}}" class="grow stat-col" bindtap="go" data-mode="points"><text class="stat-num">{{profile.points || 0}}</text><text class="tiny muted">积分</text></view>
         <view class="grow stat-col" bindtap="go" data-mode="wallet"><text class="stat-num">{{usableCoupons || 0}}</text><text class="tiny muted">可用券</text></view>
-        <view class="grow stat-col" bindtap="go" data-mode="pass"><text class="stat-num">{{passActive && passBalance ? '¥'+passBalance : '未开通'}}</text><text class="tiny muted">特权卡</text></view>
+        <view wx:if="{{sf.modules.enablePrivilegePass}}" class="grow stat-col" bindtap="go" data-mode="pass"><text class="stat-num">{{passActive && passBalance ? '¥'+passBalance : '未开通'}}</text><text class="tiny muted">特权卡</text></view>
         <view class="grow stat-col" bindtap="go" data-mode="cart"><text class="stat-num">{{cartCount}}</text><text class="tiny muted">购物车</text></view>
       </view>
 
@@ -390,8 +390,8 @@
 
       <view class="promo-strip row between">
         <view>
-          <view class="promo-title">鲜果推荐官</view>
-          <text class="tiny promo-sub">分享给好友，共享当季产地好果</text>
+          <view class="promo-title">{{sf.terminology.referralTitle}}</view>
+          <text class="tiny promo-sub">{{sf.terminology.referralSubtitle}}</text>
         </view>
         <button class="promo-btn" hover-class="spring-btn" hover-stay-time="60" open-type="share" data-tab="shop">马上分享</button>
       </view>
@@ -411,10 +411,12 @@
           <view class="grow col-item" data-mode="follow" bindtap="go">
             <text>我的关注</text>
           </view>
-          <view class="divider"></view>
-          <view class="grow col-item" bindtap="openMyReviews">
-            <text>我的评价</text>
-          </view>
+          <block wx:if="{{sf.modules.enableReviews}}">
+            <view class="divider"></view>
+            <view class="grow col-item" bindtap="openMyReviews">
+              <text>我的评价</text>
+            </view>
+          </block>
         </view>
         <view class="row between order-head">
           <text class="heading">我的订单</text>
