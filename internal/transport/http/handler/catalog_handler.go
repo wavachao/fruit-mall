@@ -43,7 +43,7 @@ func (h *CatalogHandler) GetProduct(c *gin.Context) {
 }
 
 func (h *CatalogHandler) GetStore(c *gin.Context) {
-	res, err := h.catalog.GetStore()
+	res, err := h.catalog.GetPublicStore()
 	Respond(c, res, err)
 }
 

@@ -24,11 +24,12 @@ type ProductQuery struct {
 type CatalogService struct {
 	store       repository.Store
 	limiter     *security.Limiter
+	demo        bool
 	catalogOnly bool
 }
 
-func NewCatalogService(store repository.Store, limiter *security.Limiter, catalogOnly bool) *CatalogService {
-	return &CatalogService{store: store, limiter: limiter, catalogOnly: catalogOnly}
+func NewCatalogService(store repository.Store, limiter *security.Limiter, demo, catalogOnly bool) *CatalogService {
+	return &CatalogService{store: store, limiter: limiter, demo: demo, catalogOnly: catalogOnly}
 }
 
 func sanitizePublicProduct(p domain.Product) domain.Product {
@@ -165,12 +166,46 @@ func (s *CatalogService) GetStore() (domain.StoreProfile, error) {
 		}
 		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
 		st.Storefront = domain.NormalizeStorefrontConfig(presetID, st.Storefront)
+		st.Notice = domain.NormalizeStoreNotice(presetID, st.Notice)
 		return st, nil
 	})
 	if err != nil {
 		return domain.StoreProfile{}, err
 	}
 	return res.(domain.StoreProfile), nil
+}
+
+func (s *CatalogService) GetPublicStore() (domain.StorePublicView, error) {
+	st, err := s.GetStore()
+	if err != nil {
+		return domain.StorePublicView{}, err
+	}
+	paymentAvailable := s.demo
+	luckyDrawAvailable := s.demo && st.Storefront.Modules.EnableLuckyDraw
+
+	// Reflect effective public availability on the returned view copy without
+	// mutating persisted StoreProfile seen by merchant admin.
+	st.Storefront.Modules.EnableLuckyDraw = luckyDrawAvailable
+
+	deliverySummary := domain.FormatDeliveryThresholdSummary(st.DeliveryConfig)
+	if domain.IsDefaultEmptyShippingTip(st.Storefront.Terminology.EmptyShippingTip) {
+		st.Storefront.Terminology.EmptyShippingTip = deliverySummary
+	}
+
+	view := domain.StorePublicView{
+		StoreProfile:       st,
+		DemoMode:           s.demo,
+		PaymentAvailable:   paymentAvailable,
+		LuckyDrawAvailable: luckyDrawAvailable,
+		DeliverySummary:    deliverySummary,
+	}
+	if !paymentAvailable {
+		view.PaymentNotice = "在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服"
+	}
+	if !luckyDrawAvailable {
+		view.LuckyDrawNotice = "当前暂未开放幸运抽奖活动"
+	}
+	return view, nil
 }
 
 func (s *CatalogService) GetBenefit() (domain.Benefit, error) {

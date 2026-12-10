@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -237,7 +238,7 @@ func DefaultDeliveryConfigForPreset(presetID string) DeliveryConfig {
 			ExpressBaseFee:       800,
 			ExpressFreeThreshold: 8800,
 			TimeSlots: []string{
-				"尽快送达（约 30 分钟）",
+				"尽快送达（约 30–60 分钟）",
 				"今日上午 08:30–12:00",
 				"今日下午 14:00–18:00",
 				"今日晚间 18:00–22:00",
@@ -289,14 +290,14 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				BrandBadgeText: "超",
 				LogoURL:        "",
 				HeroImage:      "market-hero",
-				HeroBadge:      "社区直供 · 30分钟达",
+				HeroBadge:      "社区直供 · 品质严选",
 				HeroTitle:      "每日新鲜补货，民生好物一站配齐",
-				HeroSubtitle:   "乳品烘焙、酒水饮料、米面粮油与日用百货，同城满 ¥59 免配送费",
+				HeroSubtitle:   "乳品烘焙、酒水饮料、米面粮油与日用百货一站配齐",
 				SiteHeroImage:  "market-hero",
-				SiteTagline:    "社区严选便利生活超市 · 正品保障 · 极速送达",
+				SiteTagline:    "社区严选便利生活超市 · 正品保障 · 便捷履约",
 				Promises: []StorePromise{
 					{Title: "正品直采", Desc: "商超品牌直供，生产日期新鲜可溯", Icon: "✓"},
-					{Title: "极速履约", Desc: "同城 30 分钟送达 / 到店核销秒提", Icon: "⚡"},
+					{Title: "多元履约", Desc: "同城配送与到店自提可选，时效以地址及门店运力为准", Icon: "⚡"},
 					{Title: "售后无忧", Desc: "破损漏液包赔，门店客服快速响应", Icon: "♥"},
 				},
 			},
@@ -308,7 +309,7 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				SearchPlaceholder:    "搜索牛奶、矿泉水、大米、零食、抽纸",
 				HotKeywords:          []string{"鲜牛奶", "矿泉水", "五常大米", "抽纸", "混合坚果", "洗衣液"},
 				HomeRecommendTitle:   "热销榜单",
-				EmptyShippingTip:     "同城满 ¥59 免配送费 · 快递满 ¥88 包邮",
+				EmptyShippingTip:     "支持同城配送、到店自提与全国快递",
 				B2BBannerText:        "承接企业福利采购、社区团购、批量供货合作",
 				ReferralTitle:        "邀请邻里逛超市",
 				ReferralSubtitle:     "把好物分享给邻居与好友，下单同享超市会员优惠",
@@ -360,7 +361,7 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				HeroImage:      "market-hero",
 				HeroBadge:      "品质优选 · 门店直发",
 				HeroTitle:      "精选生活好物，质感日常随心购",
-				HeroSubtitle:   "家居日用、精选食品、个护香氛与伴手礼盒，满 ¥99 包邮",
+				HeroSubtitle:   "家居日用、精选食品、个护香氛与伴手礼盒一站选购",
 				SiteHeroImage:  "market-hero",
 				SiteTagline:    "品质生活零售集合店 · 严选好物 · 贴心售后",
 				Promises: []StorePromise{
@@ -377,7 +378,7 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				SearchPlaceholder:    "搜索家居、香薰、零食礼盒、个护好物",
 				HotKeywords:          []string{"保温杯", "香薰", "坚果礼盒", "收纳箱", "洗护套装"},
 				HomeRecommendTitle:   "店主推荐",
-				EmptyShippingTip:     "满 ¥99 包邮 · 到店自提免运费",
+				EmptyShippingTip:     "支持同城配送、到店自提与全国快递",
 				B2BBannerText:        "企业团购、商务伴手礼定制及批量采购欢迎咨询",
 				ReferralTitle:        "分享好物给好友",
 				ReferralSubtitle:     "把心仪好物分享给朋友，同享门店会员礼遇",
@@ -429,7 +430,7 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				HeroImage:      "seasonal",
 				HeroBadge:      "当季现摘 · 产地直发",
 				HeroTitle:      "时令鲜果每日鲜达，坏果包赔",
-				HeroSubtitle:   "精选丹东草莓、云南蓝莓、赣南脐橙与定制礼盒，满 ¥99 包邮",
+				HeroSubtitle:   "精选丹东草莓、云南蓝莓、赣南脐橙与定制礼盒，产地直发",
 				SiteHeroImage:  "basket",
 				SiteTagline:    "深耕社区 · 链接产地 · 每日现摘直发",
 				Promises: []StorePromise{
@@ -446,7 +447,7 @@ func DefaultStorefrontConfig(presetID string) StorefrontConfig {
 				SearchPlaceholder:    "搜索草莓、蓝莓、脐橙、青提、礼盒",
 				HotKeywords:          []string{"红颜草莓", "阳光玫瑰", "大果蓝莓", "赣南脐橙", "鲜果礼盒"},
 				HomeRecommendTitle:   "当季热卖",
-				EmptyShippingTip:     "满 ¥99 免运费 · 同城最快 30 分钟送达",
+				EmptyShippingTip:     "支持同城配送、到店自提与全国冷链快递",
 				B2BBannerText:        "承接单位团购、企业采购、批发合作 · 每日现摘直发 · 坏果包赔",
 				ReferralTitle:        "分享好果给好友",
 				ReferralSubtitle:     "邀请果友一起尝鲜，共享当季产地直发好礼",
@@ -487,11 +488,11 @@ func GetPresetSpec(presetID string) PresetSpec {
 		return PresetSpec{
 			ID:                 PresetSupermarket,
 			Name:               "社区生活超市",
-			Subtitle:           "商超日百 · 极速履约",
-			Description:        "适合社区超市、便利店与生鲜百货门店，内置 8 大商超分类、12 款高频民生商品、省钱卡与同城 30 分钟履约规则。",
+			Subtitle:           "商超日百 · 便捷履约",
+			Description:        "适合社区超市、便利店与生鲜百货门店，内置 8 大商超分类、12 款高频民生商品、省钱卡与同城配送、到店自提履约规则。",
 			DefaultStoreName:   "优鲜生活超市",
 			DefaultHours:       "每日 07:30 – 22:30",
-			DefaultNotice:      "同城满 ¥59 免配送费 · 30 分钟极速达 · 正品保障破损包赔",
+			DefaultNotice:      "社区好物严选直供 · 支持同城配送与到店自提 · 正品保障破损包赔",
 			DefaultDescription: "专注社区一站式便利购物，覆盖乳品烘焙、酒水饮料、米面粮油、休闲零食、生鲜果蔬与家居日用，支持同城即时配送、到店秒提与企业福利团购。",
 			Storefront:         sf,
 			DeliveryConfig:     del,
@@ -504,7 +505,7 @@ func GetPresetSpec(presetID string) PresetSpec {
 			Description:        "适合家居百货、文创伴手礼、个护香氛与综合生活集合店，内置会员储值卡、质感蓝色主题与通用零售评价维度。",
 			DefaultStoreName:   "精选生活馆",
 			DefaultHours:       "每日 09:00 – 21:30",
-			DefaultNotice:      "全场满 ¥99 包邮 · 支持到店自提 · 7 天无忧售后保障",
+			DefaultNotice:      "严选品质好物 · 支持到店自提与全国快递 · 7 天无忧售后保障",
 			DefaultDescription: "严选家居日用、精选食品、个护香氛与商务礼盒，致力于为邻里与企业客户带来省心、高质感的日常零售体验。",
 			Storefront:         sf,
 			DeliveryConfig:     del,
@@ -522,6 +523,69 @@ func GetPresetSpec(presetID string) PresetSpec {
 			Storefront:         sf,
 			DeliveryConfig:     del,
 		}
+	}
+}
+
+func formatCompactYuan(fen int) string {
+	if fen%100 == 0 {
+		return strconv.Itoa(fen / 100)
+	}
+	return strings.TrimRight(strings.TrimRight(FormatYuan(fen), "0"), ".")
+}
+
+// FormatDeliveryThresholdSummary builds an accurate customer-facing delivery & free-shipping
+// summary directly from the store's active DeliveryConfig so UI copy never drifts from rules.
+func FormatDeliveryThresholdSummary(cfg DeliveryConfig) string {
+	cfg = NormalizeDeliveryConfig(cfg)
+	parts := make([]string, 0, 3)
+	if cfg.LocalEnabled {
+		if cfg.LocalFreeThreshold > 0 {
+			parts = append(parts, "同城满 ¥"+formatCompactYuan(cfg.LocalFreeThreshold)+" 免配送费")
+		} else {
+			parts = append(parts, "支持同城配送")
+		}
+	}
+	if cfg.ExpressEnabled {
+		if cfg.ExpressFreeThreshold > 0 {
+			parts = append(parts, "快递满 ¥"+formatCompactYuan(cfg.ExpressFreeThreshold)+" 包邮")
+		} else {
+			parts = append(parts, "支持全国快递")
+		}
+	}
+	if cfg.PickupEnabled {
+		parts = append(parts, "到店自提免运费")
+	}
+	if len(parts) == 0 {
+		return "配送规则以结算页显示为准"
+	}
+	return strings.Join(parts, " · ")
+}
+
+// IsDefaultEmptyShippingTip reports whether tip is empty or matches one of the built-in
+// preset shipping tips (including legacy ones), indicating it can safely track live DeliveryConfig.
+func IsDefaultEmptyShippingTip(tip string) bool {
+	switch strings.TrimSpace(tip) {
+	case "",
+		"支持同城配送、到店自提与全国快递",
+		"支持同城配送、到店自提与全国冷链快递",
+		"同城满 ¥59 免配送费 · 快递满 ¥88 包邮",
+		"满 ¥99 包邮 · 到店自提免运费",
+		"满 ¥99 免运费 · 同城最快 30 分钟送达":
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeStoreNotice upgrades exact legacy preset default notices that contained hardcoded
+// monetary thresholds or unconditioned 30-minute promises while preserving custom merchant copy.
+func NormalizeStoreNotice(presetID, notice string) string {
+	switch strings.TrimSpace(notice) {
+	case "同城满 ¥59 免配送费 · 30 分钟极速达 · 正品保障破损包赔",
+		"全场满 ¥99 包邮 · 支持到店自提 · 7 天无忧售后保障":
+		return GetPresetSpec(presetID).DefaultNotice
+	default:
+		return notice
 	}
 }
 
@@ -667,6 +731,18 @@ func NormalizeStorefrontConfig(presetID string, cfg StorefrontConfig) Storefront
 		SiteHeroImage:  strings.TrimSpace(cfg.Theme.SiteHeroImage),
 		SiteTagline:    cleanText(cfg.Theme.SiteTagline, def.Theme.SiteTagline, 80),
 	}
+	if out.Theme.HeroBadge == "社区直供 · 30分钟达" {
+		out.Theme.HeroBadge = def.Theme.HeroBadge
+	}
+	switch out.Theme.HeroSubtitle {
+	case "乳品烘焙、酒水饮料、米面粮油与日用百货，同城满 ¥59 免配送费",
+		"家居日用、精选食品、个护香氛与伴手礼盒，满 ¥99 包邮",
+		"精选丹东草莓、云南蓝莓、赣南脐橙与定制礼盒，满 ¥99 包邮":
+		out.Theme.HeroSubtitle = def.Theme.HeroSubtitle
+	}
+	if out.Theme.SiteTagline == "社区严选便利生活超市 · 正品保障 · 极速送达" {
+		out.Theme.SiteTagline = def.Theme.SiteTagline
+	}
 	if out.Theme.LogoURL != "" && !ValidImageURL(out.Theme.LogoURL) {
 		out.Theme.LogoURL = ""
 	}
@@ -683,6 +759,10 @@ func NormalizeStorefrontConfig(presetID string, cfg StorefrontConfig) Storefront
 		icon := cleanText(p.Icon, "✓", 4)
 		if title == "" {
 			continue
+		}
+		if title == "极速履约" && desc == "同城 30 分钟送达 / 到店核销秒提" {
+			title = "多元履约"
+			desc = "同城配送与到店自提可选，时效以地址及门店运力为准"
 		}
 		promises = append(promises, StorePromise{Title: title, Desc: desc, Icon: icon})
 		if len(promises) >= 6 {
@@ -726,6 +806,9 @@ func NormalizeStorefrontConfig(presetID string, cfg StorefrontConfig) Storefront
 		SKUUnitTemplates:     cleanStringList(cfg.Terminology.SKUUnitTemplates, def.Terminology.SKUUnitTemplates, 12, 16),
 		CargoFirstClass:      cleanText(cfg.Terminology.CargoFirstClass, def.Terminology.CargoFirstClass, 20),
 		CargoSecondClass:     cleanText(cfg.Terminology.CargoSecondClass, def.Terminology.CargoSecondClass, 20),
+	}
+	if IsDefaultEmptyShippingTip(out.Terminology.EmptyShippingTip) {
+		out.Terminology.EmptyShippingTip = def.Terminology.EmptyShippingTip
 	}
 
 	// Modules: hydrate all-true only when unconfigured and all-false

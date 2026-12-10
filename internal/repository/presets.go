@@ -214,7 +214,7 @@ func generalRetailCatalogTemplate() PresetCatalogTemplate {
 
 	products := []domain.Product{
 		seedPresetProduct(
-			"gr-tumbler", "home", "316不锈钢轻羽保温杯", "品质严选", "长效锁温", "daily",
+			"gr-tumbler", "home", "316不锈钢轻羽保温杯", "品质严选", "长效锁温", "tumbler",
 			"食品级 316 不锈钢内胆搭配真空隔热层，12 小时保温保冷，轻量杯身通勤出行随手携带。",
 			"480ml 奶白色", "480ml 雾霾蓝", 7900, 7900, 10900, 10900, 4800, 4800, 21, true, 1,
 			[]domain.ProductSpec{

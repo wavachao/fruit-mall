@@ -125,23 +125,35 @@ type GroupSession struct {
 }
 
 type StoreProfile struct {
-	Name           string         `json:"name"`
-	BossName       string         `json:"bossName"`
-	BossTitle      string         `json:"bossTitle"`
-	Contact        string         `json:"contact"`
-	Phone          string         `json:"phone"`
-	WeChat         string         `json:"wechat"`
-	Address        string         `json:"address"`
-	Latitude       string         `json:"latitude"`
-	Longitude      string         `json:"longitude"`
-	Notice         string         `json:"notice"`
-	Hours          string         `json:"hours"`
+	Name           string           `json:"name"`
+	BossName       string           `json:"bossName"`
+	BossTitle      string           `json:"bossTitle"`
+	Contact        string           `json:"contact"`
+	Phone          string           `json:"phone"`
+	WeChat         string           `json:"wechat"`
+	Address        string           `json:"address"`
+	Latitude       string           `json:"latitude"`
+	Longitude      string           `json:"longitude"`
+	Notice         string           `json:"notice"`
+	Hours          string           `json:"hours"`
 	Description    string           `json:"description"`
 	DeliveryConfig DeliveryConfig   `json:"deliveryConfig"`
 	Storefront     StorefrontConfig `json:"storefront"`
 	Views          int              `json:"views"`
-	Likes          int            `json:"likes"`
-	Customized     bool           `json:"-"`
+	Likes          int              `json:"likes"`
+	Customized     bool             `json:"-"`
+}
+
+// StorePublicView extends StoreProfile with runtime-computed availability flags
+// for customer-facing GET /api/store responses without altering persisted schemas.
+type StorePublicView struct {
+	StoreProfile
+	DemoMode           bool   `json:"demoMode"`
+	PaymentAvailable   bool   `json:"paymentAvailable"`
+	PaymentNotice      string `json:"paymentNotice,omitempty"`
+	LuckyDrawAvailable bool   `json:"luckyDrawAvailable"`
+	LuckyDrawNotice    string `json:"luckyDrawNotice,omitempty"`
+	DeliverySummary    string `json:"deliverySummary,omitempty"`
 }
 
 type Benefit struct {

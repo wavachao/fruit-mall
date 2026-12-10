@@ -68,18 +68,22 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 		api.GET("/health", func(c *gin.Context) {
 			presetID := domain.PresetFreshFruit
+			luckyDrawAvailable := false
 			if deps.Catalog != nil {
 				if st, err := deps.Catalog.GetStore(); err == nil {
 					presetID = domain.NormalizePresetID(st.Storefront.PresetID)
+					luckyDrawAvailable = deps.Demo && st.Storefront.Modules.EnableLuckyDraw
 				}
 			}
 			resp := gin.H{
-				"ok":          true,
-				"demo":        deps.Demo,
-				"catalogOnly": deps.CatalogOnly,
-				"wechatLogin": deps.Auth.WeChatConfigured(),
-				"storage":     storage,
-				"preset":      presetID,
+				"ok":                 true,
+				"demo":               deps.Demo,
+				"paymentAvailable":   deps.Demo,
+				"luckyDrawAvailable": luckyDrawAvailable,
+				"catalogOnly":        deps.CatalogOnly,
+				"wechatLogin":        deps.Auth.WeChatConfigured(),
+				"storage":            storage,
+				"preset":             presetID,
 			}
 			if deps.Delivery != nil {
 				caps := deps.Delivery.Capabilities()

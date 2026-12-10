@@ -268,6 +268,9 @@ func (s *OrderService) CreateWithMeta(u *domain.User, d *repository.StoreData, r
 	if o.Kind == "goods" && !isPickup && o.Address.ID == "" {
 		return nil, domain.ErrInvalid("请选择收货地址")
 	}
+	if o.Total > 0 && !s.demo {
+		return nil, domain.ErrUnavailable("在线微信支付尚未开通，暂不支持提交线上支付订单，请联系门店客服")
+	}
 	now := time.Now()
 	o.ID, o.UserID, o.RequestID, o.CreatedAt = domain.RandomID(), u.ID, req.RequestID, now
 	if o.Kind == "goods" && o.Delivery != nil {

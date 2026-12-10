@@ -414,6 +414,7 @@ func (s *AdminService) GetStore() (domain.StoreProfile, error) {
 		}
 		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
 		st.Storefront = domain.NormalizeStorefrontConfig(presetID, st.Storefront)
+		st.Notice = domain.NormalizeStoreNotice(presetID, st.Notice)
 		return st, nil
 	})
 	if err != nil {
@@ -496,6 +497,7 @@ func (s *AdminService) UpdateStore(req domain.StoreProfile) (domain.StoreProfile
 			}
 			req.Storefront = domain.NormalizeStorefrontConfig(targetPreset, merged)
 		}
+		req.Notice = domain.NormalizeStoreNotice(req.Storefront.PresetID, req.Notice)
 		d.Store = req
 		return d.Store, nil
 	})
