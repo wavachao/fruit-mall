@@ -21,6 +21,14 @@
       </view>
     </view>
 
+    <view wx:if="{{order.status === 'unpaid' && order.total && !paymentAvailable}}" class="payment-notice-banner row between">
+      <view class="grow">
+        <view class="strong small payment-notice-title">暂未开通在线支付</view>
+        <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+      </view>
+      <button class="outline mini payment-notice-btn" hover-class="spring-btn" hover-stay-time="60" bindtap="contactStore">联系客服</button>
+    </view>
+
     <!-- PICKUP CODE CARD -->
     <view wx:if="{{order.deliveryMethod === 'pickup'}}" class="panel stack" style="gap:12rpx">
       <view class="row between">
@@ -100,12 +108,12 @@
       <view wx:if="{{order.discount}}" class="rule row between"><text>优惠券</text><text class="price">−¥{{order.discountText}}</text></view>
       <view wx:if="{{order.passUsed}}" class="rule row between"><text>特权卡抵扣</text><text class="price">−¥{{order.passText}}</text></view>
       <view wx:if="{{order.note}}" class="rule">备注：{{order.note}}</view>
-      <view class="rule row between"><text class="strong">订单实付</text><text class="price big">¥{{order.totalText}}</text></view>
+      <view class="rule row between"><text class="strong">{{order.status === 'unpaid' || order.status === 'cancelled' ? '应付金额' : '实付金额'}}</text><text class="price big">¥{{order.totalText}}</text></view>
     </view>
     <view wx:if="{{order.status === 'unpaid' || order.status === 'shipped' || (order.kind === 'goods' && (order.status === 'paid' || order.status === 'completed'))}}" class="fixed order-actions">
       <button wx:if="{{order.status === 'unpaid'}}" class="outline-muted" bindtap="orderAction" data-id="cancel" disabled="{{sending}}">取消订单</button>
-      <button wx:if="{{order.status === 'unpaid' && (demo || !order.total)}}" class="primary" bindtap="orderAction" data-id="pay" disabled="{{sending}}">{{demo ? '立即模拟付款' : '确认支付'}}</button>
-      <text wx:if="{{order.status === 'unpaid' && !demo && order.total}}" class="small muted">微信支付待配置商户号</text>
+      <button wx:if="{{order.status === 'unpaid' && (paymentAvailable || !order.total)}}" class="primary" bindtap="orderAction" data-id="pay" disabled="{{sending}}">{{demoMode && order.total ? '立即模拟付款' : '确认支付'}}</button>
+      <button wx:if="{{order.status === 'unpaid' && !paymentAvailable && order.total}}" class="primary" bindtap="contactStore">去联系客服</button>
       <button wx:if="{{order.status === 'shipped'}}" class="primary" bindtap="orderAction" data-id="receive" disabled="{{sending}}">{{order.deliveryMethod === 'pickup' ? '确认已自提' : '确认收货'}}</button>
       <button wx:if="{{order.kind === 'goods' && (order.status === 'paid' || order.status === 'shipped' || order.status === 'completed')}}" class="outline-muted" bindtap="orderAction" data-id="refund" disabled="{{sending}}">申请售后</button>
     </view>

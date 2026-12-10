@@ -192,6 +192,30 @@ function buildDefaultNotice(cfg, catalogOnly, storefront) {
   return `承接单位团购、企业采购、批发合作 · ${originLead} · ${guarantee}`
 }
 
+function buildDeliverySummary(cfg, catalogOnly) {
+  if (catalogOnly || !hasConfig(cfg)) return ''
+  const expressEnabled = cfg.expressEnabled !== false
+  const localEnabled = cfg.localEnabled !== false
+  const pickupEnabled = cfg.pickupEnabled !== false
+  const expressT = expressEnabled ? Math.max(0, Number(cfg.expressFreeThreshold || 0)) : 0
+  const localT = localEnabled ? Math.max(0, Number(cfg.localFreeThreshold || 0)) : 0
+
+  if (localT > 0 && expressT > 0) {
+    if (localT === expressT) return '同城/全国快递满 ¥' + moneyCompact(localT) + ' 免运费'
+    return '同城满 ¥' + moneyCompact(localT) + ' 免配送费 · 快递满 ¥' + moneyCompact(expressT) + ' 包邮'
+  }
+  if (localT > 0) {
+    return '同城满 ¥' + moneyCompact(localT) + ' 免配送费' + (pickupEnabled ? ' · 支持到店自提' : '')
+  }
+  if (expressT > 0) {
+    return '全国快递满 ¥' + moneyCompact(expressT) + ' 包邮' + (pickupEnabled ? ' · 支持到店自提' : '')
+  }
+  if (pickupEnabled && !localEnabled && !expressEnabled) {
+    return '支持到店自提免配送费'
+  }
+  return ''
+}
+
 module.exports = {
   money,
   moneyCompact,
@@ -199,5 +223,6 @@ module.exports = {
   buildCartShippingState,
   buildShippingGuaranteeText,
   buildEmptyShippingTip,
-  buildDefaultNotice
+  buildDefaultNotice,
+  buildDeliverySummary
 }

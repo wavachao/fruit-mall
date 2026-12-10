@@ -23,7 +23,7 @@ const drawSlots = [
   { title: '20 积分', sub: '会员福利' },
   { title: '满99减10', sub: '全场满减' },
   { title: '30 积分', sub: '超级好运' },
-  { title: '特权体验', sub: '会员专享' }
+  { title: '满59减5', sub: '会员专享券' }
 ]
 const DRAW_ORDER = [0, 1, 2, 5, 4, 3]
 
@@ -51,6 +51,10 @@ Page({
     profile: {},
     pass: {},
     store: {},
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
+    luckyDrawAvailable: true,
+    luckyDrawNotice: '当前暂未开放幸运抽奖活动',
     rewards: [],
     items: [],
     cartCount: 0,
@@ -142,9 +146,22 @@ Page({
         case 'checkin':
         case 'wallet':
         case 'prizes':
-        case 'draw':
           show({ profile: m.bindProfile(await authService.getProfile()) })
           break
+        case 'draw': {
+          const [profile, store] = await Promise.all([
+            authService.getProfile(),
+            catalogService.getStore().catch(() => ({}))
+          ])
+          const drawState = m.resolveLuckyDrawState(store, this.data.sf)
+          show({
+            profile: m.bindProfile(profile),
+            store: store || {},
+            luckyDrawAvailable: drawState.luckyDrawAvailable,
+            luckyDrawNotice: drawState.luckyDrawNotice
+          })
+          break
+        }
         case 'points':
         case 'coupons': {
           const [profile, rewards] = await Promise.all([authService.getProfile(), authService.listCoupons()])
@@ -155,9 +172,17 @@ Page({
           break
         }
         case 'pass': {
-          const [profile, pass] = await Promise.all([authService.getProfile(), authService.getBenefitPass()])
+          const [profile, pass, store] = await Promise.all([
+            authService.getProfile(),
+            authService.getBenefitPass(),
+            catalogService.getStore().catch(() => ({}))
+          ])
+          const payState = m.resolvePaymentState(store)
           show({
             profile: m.bindProfile(profile),
+            store: store || {},
+            paymentAvailable: payState.paymentAvailable,
+            paymentNotice: payState.paymentNotice,
             pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {}
           })
           break
@@ -188,7 +213,19 @@ Page({
   goCard() { wx.reLaunch({ url: '/pages/home/index?tab=card' }) },
   home() { wx.reLaunch({ url: '/pages/home/index' }) },
 
+  contactStore() {
+    if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) {
+      return m.open('inquiry')
+    }
+    const phone = this.data.store && this.data.store.phone
+    if (phone) wx.makePhoneCall({ phoneNumber: String(phone) })
+    else m.tip(this.data.paymentNotice)
+  },
+
   buyPass() {
+    if (!this.data.paymentAvailable && Number((this.data.pass && this.data.pass.price) || 0) > 0) {
+      return m.tip(this.data.paymentNotice)
+    }
     if (m.requireLogin(this.currentRoute())) m.open('checkout', { pass: '1' })
   },
 
@@ -219,6 +256,9 @@ Page({
   },
 
   draw() {
+    if (!this.data.luckyDrawAvailable) {
+      return m.tip(this.data.luckyDrawNotice || '当前暂未开放幸运抽奖活动')
+    }
     if (this.data.drawSpinning || this.data.sending) return
     if (this.data.profile && this.data.profile.drawnToday) {
       return m.tip('今天已经抽过奖啦，明天再来吧')

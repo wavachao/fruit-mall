@@ -193,7 +193,7 @@
             <text class="small danger strong">售后原因：{{item.refundReason}}</text>
           </view>
           <view class="row between">
-            <text class="price">实付 ¥{{item.totalText}}</text>
+            <text class="price">{{item.status === 'unpaid' || item.status === 'cancelled' ? '应付' : '实付'}} ¥{{item.totalText}}</text>
             <view class="row" style="gap:10rpx">
               <button wx:if="{{item.status==='paid' && item.deliveryMethod==='pickup'}}" class="secondary mini" style="width:max-content!important;flex:none;padding:0 20rpx" data-id="{{item.id}}" data-code="{{item.pickupCode}}" bindtap="merchantVerifyPickup">核销自提</button>
               <button wx:if="{{item.status==='paid'}}" class="primary mini" style="width:max-content!important;flex:none;padding:0 22rpx" data-id="{{item.id}}" data-method="{{item.deliveryMethod}}" bindtap="merchantShip">{{item.deliveryMethod==='pickup' ? '备货完成' : (item.deliveryMethod==='local' ? '同城派单' : '发货')}}</button>

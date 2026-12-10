@@ -40,6 +40,13 @@
         <text wx:if="{{sf.theme.promises[1]}}" class="tiny">✓ {{sf.theme.promises[1].title}}</text>
         <text wx:if="{{!catalogOnly}}" class="tiny">{{shippingGuarantee}}</text>
       </view>
+      <view wx:if="{{!catalogOnly && !paymentAvailable}}" class="payment-notice-banner row between">
+        <view class="grow">
+          <view class="strong small payment-notice-title">暂未开通在线支付</view>
+          <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+        </view>
+        <button class="outline mini payment-notice-btn" hover-class="spring-btn" hover-stay-time="60" bindtap="productInquiry">联系客服</button>
+      </view>
       <view wx:if="{{!catalogOnly && activeCampaign}}" class="campaign-banner stack">
         <view class="row between campaign-banner-head">
           <view class="row campaign-banner-price">
@@ -160,10 +167,16 @@
             <button aria-label="增加数量" data-delta="1" bindtap="quantity" disabled="{{!sku || qty >= sku.stock}}">+</button>
           </view>
         </view>
+        <view wx:if="{{!paymentAvailable && (sheet === 'buy' || sheet === 'select')}}" class="payment-notice-banner">
+          <view class="strong small payment-notice-title">暂未开通在线支付</view>
+          <text class="tiny payment-notice-desc">{{paymentNotice}}</text>
+        </view>
         <view wx:if="{{sheet === 'select'}}" class="row sheet-dual-actions">
           <button class="grow add-cart-btn" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" data-action="cart" bindtap="confirmSKU">加入购物车</button>
-          <button class="grow primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" data-action="buy" bindtap="confirmSKU">立即购买</button>
+          <button wx:if="{{paymentAvailable}}" class="grow primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" data-action="buy" bindtap="confirmSKU">立即购买</button>
+          <button wx:else class="grow primary" hover-class="spring-btn" hover-stay-time="60" bindtap="productInquiry">去联系客服</button>
         </view>
+        <button wx:elif="{{sheet === 'buy' && !paymentAvailable}}" class="primary" hover-class="spring-btn" hover-stay-time="60" bindtap="productInquiry">暂未开通在线支付 · 联系客服</button>
         <button wx:else class="primary" hover-class="spring-btn" hover-stay-time="60" loading="{{sending}}" disabled="{{!sku.stock || sending}}" bindtap="confirmSKU">{{sheet === 'buy' ? '确认并去结算' : '确认加入购物车'}}</button>
       </view>
     </view>

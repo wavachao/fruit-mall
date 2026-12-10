@@ -33,7 +33,9 @@ Page({
     trackSourceText: '',
     trackNotice: '',
     trackLoading: false,
-    demo: m.config.demo,
+    demoMode: m.config.demo,
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
     themeClass: 'theme-light',
     glassClass: 'glass-on'
   },
@@ -99,9 +101,13 @@ Page({
           }))
         } catch {}
       }
+      const payState = m.resolvePaymentState(store)
       show({
         order: ord,
         store: store || {},
+        paymentAvailable: payState.paymentAvailable,
+        paymentNotice: payState.paymentNotice,
+        demoMode: payState.demoMode,
         displayTraces: ord.deliveryEvents || [],
         trackSourceText: '门店履约时间轴',
         trackNotice: ''
@@ -173,6 +179,15 @@ Page({
     wx.setClipboardData({ data: String(text) })
   },
 
+  contactStore() {
+    if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) {
+      return m.open('inquiry')
+    }
+    const phone = this.data.store && this.data.store.phone
+    if (phone) wx.makePhoneCall({ phoneNumber: String(phone) })
+    else m.tip(this.data.paymentNotice)
+  },
+
   async orderAction(event) {
     const action = event.currentTarget.dataset.id
     const body = {}
@@ -183,7 +198,10 @@ Page({
     }
     if (action === 'cancel' && !await m.confirm('取消订单', '确定取消这笔订单？')) return
     if (action === 'receive' && !await m.confirm('确认收货', '请确认您已收到商品。')) return
-    if (action === 'pay' && this.data.demo && !await m.confirm('模拟微信支付', '当前为演示环境，确认后立即完成模拟付款。')) return
+    if (action === 'pay' && !this.data.paymentAvailable && this.data.order && Number(this.data.order.total || 0) > 0) {
+      return m.tip(this.data.paymentNotice)
+    }
+    if (action === 'pay' && this.data.demoMode && this.data.order && Number(this.data.order.total || 0) > 0 && !await m.confirm('模拟微信支付', '当前为演示环境，确认后立即完成模拟付款。')) return
     pb.runSubmit(this, async () => {
       const order = await tradeService.orderAction(this.data.order.id, action, body)
       const bound = m.bindOrder(order)

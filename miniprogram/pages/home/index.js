@@ -13,7 +13,7 @@ const orderLinks = [
   { id: 'unpaid', name: '待付款', icon: 'wallet', count: 0 },
   { id: 'paid', name: '待发货', icon: 'box', count: 0 },
   { id: 'shipped', name: '待收货', icon: 'truck', count: 0 },
-  { id: 'after-sale', name: '退换货', icon: 'undo', count: 0 }
+  { id: 'after-sale', name: '售后/退款', icon: 'undo', count: 0 }
 ]
 const ALL_APPS = [
   { id: 'flash', name: '限时抢购', icon: 'clock', bg: 'c-orange', mod: 'enableFlashSale' },
@@ -53,10 +53,13 @@ function buildTabsForStorefront(sf, catalogOnly) {
   }).map(t => (t.id === 'pass' ? { ...t, name: passTabName } : t))
 }
 
-function buildAppsForStorefront(sf) {
+function buildAppsForStorefront(sf, luckyDrawAvailable = true) {
   const mods = (sf && sf.modules) || {}
   const passTitle = (sf && sf.privilege && sf.privilege.title) || '特权卡'
-  return ALL_APPS.filter(a => !a.mod || mods[a.mod] !== false).map(a =>
+  return ALL_APPS.filter(a => {
+    if (a.id === 'draw' && luckyDrawAvailable === false) return false
+    return !a.mod || mods[a.mod] !== false
+  }).map(a =>
     a.id === 'pass' ? { ...a, name: passTitle.length <= 5 ? passTitle : '特权卡' } : a
   )
 }
@@ -80,9 +83,10 @@ function buildCampaignsMeta(sf) {
   return { heading: '优惠活动', defaultMode: 'flash' }
 }
 
-function buildPerkColsClass(sf) {
+function buildPerkColsClass(sf, luckyDrawAvailable = true) {
   const mods = (sf && sf.modules) || {}
-  const count = 1 + (mods.enableLuckyDraw !== false ? 1 : 0) + (mods.enablePrivilegePass !== false ? 1 : 0)
+  const hasDraw = mods.enableLuckyDraw !== false && luckyDrawAvailable !== false
+  const count = 1 + (hasDraw ? 1 : 0) + (mods.enablePrivilegePass !== false ? 1 : 0)
   return 'cols-' + count
 }
 
@@ -135,6 +139,10 @@ Page({
     catalogOnly: m.config.catalogOnly,
     merchant: merchantFallback,
     defaultNotice: deliveryHelper.buildDefaultNotice(null, m.config.catalogOnly, initSf),
+    deliverySummary: '',
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
+    luckyDrawAvailable: initSf.modules.enableLuckyDraw !== false,
     merchantInitial: initialOf(merchantFallback.name, initSf.theme.brandBadgeText),
     loggedIn: m.isLoggedIn(),
     cartCount: 0,
@@ -196,6 +204,7 @@ Page({
     const nextTabs = buildTabsForStorefront(sf, m.config.catalogOnly)
     const curTab = nextTabs.some(t => t.id === this.data.tab) ? this.data.tab : 'shop'
     const campMeta = buildCampaignsMeta(sf)
+    const drawState = m.resolveLuckyDrawState(this._storeRaw || this.data.merchant, sf)
     const patch = {
       themeClass: info.themeClass,
       glassClass: info.glassClass,
@@ -206,14 +215,16 @@ Page({
       tabs: nextTabs,
       tab: curTab,
       activeTabIndex: this.tabIndexOf(curTab, nextTabs),
-      apps: buildAppsForStorefront(sf),
+      luckyDrawAvailable: drawState.luckyDrawAvailable,
+      apps: buildAppsForStorefront(sf, drawState.luckyDrawAvailable),
       promises: sf.theme.promises || [],
       heroPhoto: m.picture(sf.theme.heroImage),
       siteHeroPhoto: m.picture(sf.theme.siteHeroImage || sf.theme.heroImage),
-      perkColsClass: buildPerkColsClass(sf),
+      perkColsClass: buildPerkColsClass(sf, drawState.luckyDrawAvailable),
       campaignsHeading: campMeta.heading,
       campaignsMoreMode: campMeta.defaultMode,
       defaultNotice: deliveryHelper.buildDefaultNotice(this._deliveryConfig || null, m.config.catalogOnly, sf),
+      deliverySummary: deliveryHelper.buildDeliverySummary(this._deliveryConfig || null, m.config.catalogOnly),
       merchantInitial: initialOf((this.data.merchant && this.data.merchant.name) || merchantFallback.name, sf.theme.brandBadgeText)
     }
     if (Array.isArray(this._rawCampaigns)) {
@@ -230,6 +241,7 @@ Page({
     this._rawProducts = []
     this._rawCampaigns = null
     this._deliveryConfig = null
+    this._storeRaw = null
     const app = getApp()
     const initAp = app && app.getAppearance ? app.getAppearance() : null
     const sf = (initAp && initAp.storefront) || initSf
@@ -380,7 +392,10 @@ Page({
         app.setStorefront(merchant.storefront)
       }
       const sf = (app && typeof app.getStorefront === 'function' ? app.getStorefront() : null) || this.data.sf || initSf
+      this._storeRaw = merchant || {}
       this._deliveryConfig = (merchant && merchant.deliveryConfig) || null
+      const payState = m.resolvePaymentState(merchant)
+      const drawState = m.resolveLuckyDrawState(merchant, sf)
 
       const formattedCampaigns = (campaigns || []).map(c => ({
         ...c,
@@ -401,6 +416,12 @@ Page({
         campaigns: filterCampaignsForStorefront(formattedCampaigns, sf),
         merchant: { ...merchantFallback, ...merchant },
         defaultNotice: deliveryHelper.buildDefaultNotice(this._deliveryConfig, m.config.catalogOnly, sf),
+        deliverySummary: deliveryHelper.buildDeliverySummary(this._deliveryConfig, m.config.catalogOnly),
+        paymentAvailable: payState.paymentAvailable,
+        paymentNotice: payState.paymentNotice,
+        luckyDrawAvailable: drawState.luckyDrawAvailable,
+        apps: buildAppsForStorefront(sf, drawState.luckyDrawAvailable),
+        perkColsClass: buildPerkColsClass(sf, drawState.luckyDrawAvailable),
         merchantInitial: initialOf((merchant && merchant.name) || merchantFallback.name, sf.theme.brandBadgeText),
         siteCategoriesText,
         pass: pass ? { ...pass, priceText: m.money(pass.price), valueText: m.money(pass.value) } : {},
@@ -600,6 +621,12 @@ Page({
     if (this.data.merchant.phone) wx.makePhoneCall({ phoneNumber: this.data.merchant.phone })
     else if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) m.open('inquiry')
     else m.tip('门店暂未配置联系电话')
+  },
+  contactStore() {
+    if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) {
+      return m.open('inquiry')
+    }
+    this.call()
   },
   copyAddress() {
     const { address } = this.data.merchant

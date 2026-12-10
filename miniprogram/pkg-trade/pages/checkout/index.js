@@ -57,6 +57,8 @@ Page({
     error: '',
     profile: {},
     store: {},
+    paymentAvailable: true,
+    paymentNotice: '在线微信支付尚未开通，暂不支持线上付款，如需购买请联系门店客服',
     deliveryConfig: {},
     deliveryModes: [],
     deliveryMethod: 'local',
@@ -137,6 +139,7 @@ Page({
       const list = profile.addresses || []
       const address = list.find(a => a.id === this.data.selectedAddress.id) || list.find(a => a.default) || list[0] || {}
       const deliveryConfig = (store && store.deliveryConfig) || {}
+      const payState = m.resolvePaymentState(store)
       const deliveryModes = buildDeliveryModes(deliveryConfig)
       const curMethod = this.data.deliveryMethod
       const deliveryMethod = deliveryModes.some(x => x.id === curMethod)
@@ -155,6 +158,8 @@ Page({
       show({
         profile,
         store: store || {},
+        paymentAvailable: payState.paymentAvailable,
+        paymentNotice: payState.paymentNotice,
         deliveryConfig,
         deliveryModes,
         deliveryMethod,
@@ -290,7 +295,19 @@ Page({
     this.setData({ note: event.detail.value })
   },
 
+  contactStore() {
+    if (this.data.sf && this.data.sf.modules && this.data.sf.modules.enableInquiries !== false) {
+      return m.open('inquiry')
+    }
+    const phone = this.data.store && this.data.store.phone
+    if (phone) wx.makePhoneCall({ phoneNumber: String(phone) })
+    else m.tip(this.data.paymentNotice)
+  },
+
   createOrder() {
+    if (!this.data.paymentAvailable && (!this.data.quote || Number(this.data.quote.total || 0) > 0)) {
+      return m.tip(this.data.paymentNotice)
+    }
     const isPickup = this.data.deliveryMethod === 'pickup'
     if (this.data.kind !== 'pass' && !isPickup && !this.data.selectedAddress.id) return this.chooseAddress()
     if (isPickup && this.data.pickupPhone && !/^1\d{10}$/.test(String(this.data.pickupPhone).trim())) {

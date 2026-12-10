@@ -87,14 +87,14 @@ const PRESET_DEFAULTS = {
       brandBadgeText: '超',
       logoUrl: '',
       heroImage: 'market-hero',
-      heroBadge: '邻里优选 · 极速送达',
+      heroBadge: '邻里优选 · 同城直达',
       heroTitle: '品质商超',
       heroSubtitle: '日用生鲜一站购',
       siteHeroImage: 'market-hero',
       siteTagline: '深耕社区 · 严选品质 · 粮油乳饮零食日用一站直达',
       promises: [
         { title: '正品保障', desc: '品牌直供严格品控', icon: 'shop' },
-        { title: '极速配送', desc: '同城小时达当日直发', icon: 'truck' },
+        { title: '便捷配送', desc: '同城配送与到店自提可选', icon: 'truck' },
         { title: '无忧售后', desc: '破损缺漏极速赔付', icon: 'check' },
         { title: '企采团购', desc: '单位福利批量专属价', icon: 'gift' }
       ]
@@ -251,6 +251,7 @@ const PRESET_ASSETS_BY_INDUSTRY = {
     { id: 'gift', name: '礼盒' }
   ],
   general_retail: [
+    { id: 'tumbler', name: '保温杯' },
     { id: 'gift', name: '精选礼盒' },
     { id: 'daily', name: '日用家居' },
     { id: 'care', name: '个护好物' },
@@ -258,6 +259,117 @@ const PRESET_ASSETS_BY_INDUSTRY = {
     { id: 'beverage', name: '饮品茶歇' },
     { id: 'market-hero', name: '门店形象' }
   ]
+}
+
+const PRESET_CANVAS_PALETTES = {
+  supermarket: {
+    light: {
+      bg: '#f3f7fc',
+      navBg: '#f3f7fc',
+      card: '#ffffff',
+      surfaceSoft: '#e8f0fa',
+      surfaceSubtle: '#eef4fc',
+      ink: '#152033',
+      ink2: '#334155',
+      muted: '#64748b',
+      line: 'rgba(21, 32, 51, 0.08)',
+      lineStrong: 'rgba(21, 32, 51, 0.14)',
+      glassBg: 'rgba(255, 255, 255, 0.74)',
+      glassBgStrong: 'rgba(255, 255, 255, 0.84)',
+      glassFabBg: 'rgba(21, 32, 51, 0.76)',
+      glassFabSolid: '#152033'
+    },
+    dark: {
+      bg: '#0b111c',
+      navBg: '#0e1624',
+      card: '#131d2e',
+      surfaceSoft: '#1a273d',
+      surfaceSubtle: '#162235',
+      ink: '#edf3fc',
+      ink2: '#c5d2e6',
+      muted: '#8b9cb5',
+      line: 'rgba(237, 243, 252, 0.09)',
+      lineStrong: 'rgba(237, 243, 252, 0.16)',
+      glassBg: 'rgba(19, 29, 46, 0.74)',
+      glassBgStrong: 'rgba(19, 29, 46, 0.84)',
+      glassFabBg: 'rgba(26, 39, 61, 0.82)',
+      glassFabSolid: '#1a273d'
+    }
+  },
+  fresh_fruit: {
+    light: {
+      bg: '#f4f7f2',
+      navBg: '#f4f7f2',
+      card: '#ffffff',
+      surfaceSoft: '#ebf2e7',
+      surfaceSubtle: '#f1f6ee',
+      ink: '#1b2820',
+      ink2: '#3c4b41',
+      muted: '#6c7a71',
+      line: 'rgba(27, 40, 32, 0.08)',
+      lineStrong: 'rgba(27, 40, 32, 0.14)',
+      glassBg: 'rgba(255, 255, 255, 0.72)',
+      glassBgStrong: 'rgba(255, 255, 255, 0.80)',
+      glassFabBg: 'rgba(27, 40, 32, 0.74)',
+      glassFabSolid: '#1e2d23'
+    },
+    dark: {
+      bg: '#0e1511',
+      navBg: '#111914',
+      card: '#152019',
+      surfaceSoft: '#1d2b22',
+      surfaceSubtle: '#19261e',
+      ink: '#edf3ee',
+      ink2: '#c6d4ca',
+      muted: '#8fa195',
+      line: 'rgba(237, 243, 238, 0.09)',
+      lineStrong: 'rgba(237, 243, 238, 0.16)',
+      glassBg: 'rgba(21, 32, 25, 0.72)',
+      glassBgStrong: 'rgba(21, 32, 25, 0.82)',
+      glassFabBg: 'rgba(29, 43, 34, 0.80)',
+      glassFabSolid: '#1d2b22'
+    }
+  },
+  general_retail: {
+    light: {
+      bg: '#f5f6f8',
+      navBg: '#f5f6f8',
+      card: '#ffffff',
+      surfaceSoft: '#eaedf3',
+      surfaceSubtle: '#f0f2f6',
+      ink: '#181e29',
+      ink2: '#3b4252',
+      muted: '#697386',
+      line: 'rgba(24, 30, 41, 0.08)',
+      lineStrong: 'rgba(24, 30, 41, 0.14)',
+      glassBg: 'rgba(255, 255, 255, 0.74)',
+      glassBgStrong: 'rgba(255, 255, 255, 0.84)',
+      glassFabBg: 'rgba(24, 30, 41, 0.76)',
+      glassFabSolid: '#181e29'
+    },
+    dark: {
+      bg: '#0d1018',
+      navBg: '#111520',
+      card: '#161b28',
+      surfaceSoft: '#1e2536',
+      surfaceSubtle: '#192030',
+      ink: '#eef1f7',
+      ink2: '#c8cfde',
+      muted: '#8d96ab',
+      line: 'rgba(238, 241, 247, 0.09)',
+      lineStrong: 'rgba(238, 241, 247, 0.16)',
+      glassBg: 'rgba(22, 27, 40, 0.74)',
+      glassBgStrong: 'rgba(22, 27, 40, 0.84)',
+      glassFabBg: 'rgba(30, 37, 54, 0.82)',
+      glassFabSolid: '#1e2536'
+    }
+  }
+}
+
+function getCanvasPalette(presetId, isDark = false) {
+  const key = resolvePresetId(presetId)
+  const palette = PRESET_CANVAS_PALETTES[key] || PRESET_CANVAS_PALETTES.fresh_fruit
+  return isDark ? palette.dark : palette.light
 }
 
 const VALID_UI_ICONS = new Set([
@@ -456,6 +568,7 @@ function resolveAccentColor(storefront, isDark = false) {
 function buildBrandStyle(storefront, isDark = false) {
   const sf = normalizeStorefront(storefront)
   const t = sf.theme
+  const canvas = getCanvasPalette(sf.presetId, isDark)
 
   const primary = isDark ? mixHex(t.primary, '#ffffff', 0.28) : t.primary
   const primaryDeep = t.primaryDark
@@ -464,8 +577,8 @@ function buildBrandStyle(storefront, isDark = false) {
 
   const headerWash = isDark ? t.headerBgDark : t.headerBgLight
   const headerWashMid = isDark
-    ? mixHex(t.headerBgDark, '#0e1511', 0.52)
-    : mixHex(t.headerBgLight, '#f4f7f2', 0.45)
+    ? mixHex(t.headerBgDark, canvas.bg, 0.52)
+    : mixHex(t.headerBgLight, canvas.bg, 0.45)
 
   const accent = isDark ? mixHex(t.accent, '#ffffff', 0.14) : t.accent
   const accentLight = isDark ? mixHex(t.accent, '#ffffff', 0.30) : mixHex(t.accent, '#ffffff', 0.22)
@@ -489,6 +602,20 @@ function buildBrandStyle(storefront, isDark = false) {
   const accentShadow = isDark ? 'rgba(0, 0, 0, 0.36)' : rgba(t.accent, 0.26)
 
   const vars = [
+    // Preset-aware semantic canvas & surface tokens
+    `--bg:${canvas.bg}`,
+    `--card:${canvas.card}`,
+    `--surface-soft:${canvas.surfaceSoft}`,
+    `--surface-subtle:${canvas.surfaceSubtle}`,
+    `--ink:${canvas.ink}`,
+    `--ink-2:${canvas.ink2}`,
+    `--muted:${canvas.muted}`,
+    `--line:${canvas.line}`,
+    `--line-strong:${canvas.lineStrong}`,
+    `--preset-glass-bg:${canvas.glassBg}`,
+    `--preset-glass-bg-strong:${canvas.glassBgStrong}`,
+    `--preset-glass-fab-bg:${canvas.glassFabBg}`,
+    `--preset-glass-fab-solid:${canvas.glassFabSolid}`,
     // Legacy tokens (dynamically mapped to active brand)
     `--green:${primary}`,
     `--green-deep:${primaryDeep}`,
@@ -529,16 +656,17 @@ function buildBrandStyle(storefront, isDark = false) {
 function buildNavColors(storefront, isDark = false, pageType = 'view', tab = 'shop') {
   const sf = normalizeStorefront(storefront)
   const t = sf.theme
-  const canvasColor = isDark ? '#0e1511' : '#f4f7f2'
-  let backgroundColor = isDark ? '#111914' : '#f4f7f2'
+  const canvas = getCanvasPalette(sf.presetId, isDark)
+  const canvasColor = canvas.bg
+  let backgroundColor = canvas.navBg
   let frontColor = isDark ? '#ffffff' : '#000000'
 
   if (pageType === 'home') {
     if (tab === 'shop') {
-      backgroundColor = normalizeHex(isDark ? t.headerBgDark : t.headerBgLight, isDark ? '#14241a' : '#d3efb6')
+      backgroundColor = normalizeHex(isDark ? t.headerBgDark : t.headerBgLight, canvas.navBg)
       frontColor = relativeLuminance(backgroundColor) < 0.42 ? '#ffffff' : '#000000'
     } else if (tab === 'me') {
-      backgroundColor = normalizeHex(isDark ? t.meHeaderDark : t.meHeaderLight, isDark ? '#321c12' : '#ff8c3e')
+      backgroundColor = normalizeHex(isDark ? t.meHeaderDark : t.meHeaderLight, canvas.navBg)
       frontColor = relativeLuminance(backgroundColor) > 0.72 ? '#000000' : '#ffffff'
     }
   }
@@ -549,9 +677,11 @@ function buildNavColors(storefront, isDark = false, pageType = 'view', tab = 'sh
 module.exports = {
   PRESET_DEFAULTS,
   PRESET_ASSETS_BY_INDUSTRY,
+  PRESET_CANVAS_PALETTES,
   resolvePresetId,
   getDefaultStorefront,
   getPresetAssets,
+  getCanvasPalette,
   normalizeHex,
   hexToRgb,
   rgbToHex,

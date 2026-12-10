@@ -50,7 +50,7 @@
   z-index: 3;
 }
 .theme-dark .draw-slot.draw-win {
-  background: linear-gradient(180deg, rgba(255, 193, 7, 0.30), rgba(23, 33, 27, 0.96));
+  background: linear-gradient(180deg, rgba(255, 193, 7, 0.30), var(--card));
 }
 .glass-off .draw-slot.draw-active,
 .glass-off .draw-slot.draw-win {
