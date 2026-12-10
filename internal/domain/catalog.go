@@ -41,41 +41,48 @@ func (s *SKU) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+type ProductSpec struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
 type Product struct {
-	ID            string   `json:"id"`
-	Category      string   `json:"category"`
-	Name          string   `json:"name"`
-	Origin        string   `json:"origin"`
-	Tag           string   `json:"tag"`
-	Image         string   `json:"image"`
-	Images        []string `json:"images,omitempty"`
-	Description   string   `json:"description"`
-	SKUs          []SKU    `json:"skus"`
-	Price         int      `json:"price"`
-	OriginalPrice int      `json:"originalPrice,omitempty"`
-	Sold          int      `json:"sold"`
-	RatingAvg     float64  `json:"ratingAvg,omitempty"`
-	ReviewCount   int      `json:"reviewCount,omitempty"`
-	OnSale        bool     `json:"onSale"`
-	SelfOperated  bool     `json:"selfOperated"`
-	Featured      bool     `json:"featured"`
-	Views         int      `json:"views"`
-	SortOrder     int      `json:"sortOrder"`
+	ID            string        `json:"id"`
+	Category      string        `json:"category"`
+	Name          string        `json:"name"`
+	Origin        string        `json:"origin"`
+	Tag           string        `json:"tag"`
+	Image         string        `json:"image"`
+	Images        []string      `json:"images,omitempty"`
+	Specs         []ProductSpec `json:"specs,omitempty"`
+	Description   string        `json:"description"`
+	SKUs          []SKU         `json:"skus"`
+	Price         int           `json:"price"`
+	OriginalPrice int           `json:"originalPrice,omitempty"`
+	Sold          int           `json:"sold"`
+	RatingAvg     float64       `json:"ratingAvg,omitempty"`
+	ReviewCount   int           `json:"reviewCount,omitempty"`
+	OnSale        bool          `json:"onSale"`
+	SelfOperated  bool          `json:"selfOperated"`
+	Featured      bool          `json:"featured"`
+	Views         int           `json:"views"`
+	SortOrder     int           `json:"sortOrder"`
 }
 
 type ProductPayload struct {
-	Category     string   `json:"category"`
-	Name         string   `json:"name"`
-	Origin       string   `json:"origin"`
-	Tag          string   `json:"tag"`
-	Image        string   `json:"image"`
-	Images       []string `json:"images,omitempty"`
-	Description  string   `json:"description"`
-	OnSale       *bool    `json:"onSale"`
-	SelfOperated *bool    `json:"selfOperated"`
-	Featured     *bool    `json:"featured"`
-	SortOrder    *int     `json:"sortOrder"`
-	SKUs         []SKU    `json:"skus"`
+	Category     string        `json:"category"`
+	Name         string        `json:"name"`
+	Origin       string        `json:"origin"`
+	Tag          string        `json:"tag"`
+	Image        string        `json:"image"`
+	Images       []string      `json:"images,omitempty"`
+	Specs        []ProductSpec `json:"specs,omitempty"`
+	Description  string        `json:"description"`
+	OnSale       *bool         `json:"onSale"`
+	SelfOperated *bool         `json:"selfOperated"`
+	Featured     *bool         `json:"featured"`
+	SortOrder    *int          `json:"sortOrder"`
+	SKUs         []SKU         `json:"skus"`
 }
 
 type Campaign struct {
@@ -129,9 +136,10 @@ type StoreProfile struct {
 	Longitude      string         `json:"longitude"`
 	Notice         string         `json:"notice"`
 	Hours          string         `json:"hours"`
-	Description    string         `json:"description"`
-	DeliveryConfig DeliveryConfig `json:"deliveryConfig"`
-	Views          int            `json:"views"`
+	Description    string           `json:"description"`
+	DeliveryConfig DeliveryConfig   `json:"deliveryConfig"`
+	Storefront     StorefrontConfig `json:"storefront"`
+	Views          int              `json:"views"`
 	Likes          int            `json:"likes"`
 	Customized     bool           `json:"-"`
 }

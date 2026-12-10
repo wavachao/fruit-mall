@@ -68,6 +68,7 @@ func analyzeOrder(
 	prodByID map[string]domain.Product,
 	skuProd map[string]domain.Product,
 	skuByID map[string]domain.SKU,
+	fallbackCostRatio float64,
 ) (profit int, usedFallback bool, lines []orderLineAnalysis) {
 	if o.Kind == "pass" {
 		p := int(math.Round(float64(o.Total) * 0.30))
@@ -132,7 +133,7 @@ func analyzeOrder(
 			}
 		}
 		if unitCost <= 0 {
-			unitCost = int(math.Round(float64(line.Price) * 0.72))
+			unitCost = int(math.Round(float64(line.Price) * fallbackCostRatio))
 			usedFallback = true
 		}
 		lineCOGS := unitCost * line.Qty
@@ -183,6 +184,8 @@ func (s *AnalyticsService) Overview(month string) (domain.AnalyticsOverview, err
 	}
 
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
+		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		fallbackCostRatio := float64(100-sf.AnalyticsDefaults.DefaultMarginPct) / 100.0
 		catNames := make(map[string]string, len(d.Categories))
 		for _, c := range d.Categories {
 			catNames[c.ID] = c.Name
@@ -286,7 +289,7 @@ func (s *AnalyticsService) Overview(month string) (domain.AnalyticsOverview, err
 				continue
 			}
 
-			orderProfit, usedFallback, lineItems := analyzeOrder(o, prodByID, skuProd, skuByID)
+			orderProfit, usedFallback, lineItems := analyzeOrder(o, prodByID, skuProd, skuByID, fallbackCostRatio)
 
 			// Selected month metrics.
 			if oMonth == selectedMonth {
@@ -601,12 +604,6 @@ func replenishmentAlertRank(level string) int {
 }
 
 func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) (domain.ReplenishmentReport, error) {
-	if targetDays <= 0 {
-		targetDays = 15
-	}
-	if targetDays > 90 {
-		targetDays = 90
-	}
 	filter = strings.ToLower(strings.TrimSpace(filter))
 	sortBy = strings.ToLower(strings.TrimSpace(sortBy))
 
@@ -615,6 +612,17 @@ func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) 
 	cutoff180 := now.AddDate(0, 0, -180)
 
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
+		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		defaultSafetyDays := sf.AnalyticsDefaults.DefaultSafetyDays
+		lowStockThreshold := sf.AnalyticsDefaults.LowStockThreshold
+		effTargetDays := targetDays
+		if effTargetDays <= 0 {
+			effTargetDays = defaultSafetyDays
+		}
+		if effTargetDays > 90 {
+			effTargetDays = 90
+		}
+
 		catNames := make(map[string]string, len(d.Categories))
 		for _, c := range d.Categories {
 			catNames[c.ID] = c.Name
@@ -643,7 +651,7 @@ func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) 
 		}
 
 		report := domain.ReplenishmentReport{
-			TargetDays: targetDays,
+			TargetDays: effTargetDays,
 			Items:      []domain.ReplenishmentItem{},
 		}
 
@@ -671,7 +679,7 @@ func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) 
 
 				safetyDays := sku.SafetyDays
 				if safetyDays <= 0 {
-					safetyDays = targetDays
+					safetyDays = effTargetDays
 				}
 
 				daysUntil := 999
@@ -687,15 +695,15 @@ func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) 
 					alertLevel = "out"
 				case daysUntil <= 7 || curStock <= 5:
 					alertLevel = "urgent"
-				case daysUntil <= targetDays || curStock <= 10:
+				case daysUntil <= effTargetDays || curStock <= lowStockThreshold:
 					alertLevel = "low"
 				}
 
 				halfNeed := 0
 				if dailyAvg > 0 {
-					halfNeed = int(math.Ceil(dailyAvg*float64(targetDays))) - curStock
-				} else if curStock <= 10 {
-					halfNeed = 15 - curStock
+					halfNeed = int(math.Ceil(dailyAvg*float64(effTargetDays))) - curStock
+				} else if curStock <= lowStockThreshold {
+					halfNeed = defaultSafetyDays - curStock
 				}
 				if halfNeed < 0 {
 					halfNeed = 0
@@ -708,8 +716,8 @@ func (s *AnalyticsService) Replenishment(filter, sortBy string, targetDays int) 
 						safetyNeed = 0
 					}
 					suggested = max(halfNeed, safetyNeed)
-				} else if curStock <= 10 {
-					suggested = max(15-curStock, 10)
+				} else if curStock <= lowStockThreshold {
+					suggested = max(defaultSafetyDays-curStock, lowStockThreshold)
 				}
 
 				costPrice := sku.CostPrice

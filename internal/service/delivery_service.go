@@ -275,8 +275,11 @@ func (s *DeliveryService) buildInstantParams(ctx context.Context, snap orderDisp
 		return deliveryclient.InstantOrderParams{}, domain.ErrInvalid("收货地址缺少经纬度坐标，无法呼叫微信即时配送（建议配置腾讯位置服务 Key 自动解析，或使用门店自配）")
 	}
 
+	sf := domain.NormalizeStorefrontConfig(snap.store.Storefront.PresetID, snap.store.Storefront)
+	term := sf.Terminology
+
 	goodsCount := 0
-	goodsName := "鲜果商品"
+	goodsName := term.DefaultGoodsDesc
 	for i, item := range snap.order.Items {
 		goodsCount += item.Qty
 		if i == 0 {
@@ -289,14 +292,14 @@ func (s *DeliveryService) buildInstantParams(ctx context.Context, snap orderDisp
 	if weightG <= 0 {
 		weightG = max(goodsCount*500, 1000)
 	}
-	city := extractCity(addr.Region, snap.store.Address)
+	city := extractCity(addr.Region, snap.store.Address, term.DefaultCity)
 	senderPhone := strings.TrimSpace(snap.store.Phone)
 	if senderPhone == "" {
 		senderPhone = addr.Phone
 	}
 	senderName := strings.TrimSpace(snap.store.Name)
 	if senderName == "" {
-		senderName = "鲜果集门店"
+		senderName = domain.GetPresetSpec(sf.PresetID).DefaultStoreName
 	}
 	if note == "" {
 		note = snap.order.Note
@@ -324,11 +327,14 @@ func (s *DeliveryService) buildInstantParams(ctx context.Context, snap orderDisp
 			Lng:     addrLng,
 			Lat:     addrLat,
 		},
-		GoodsValueYuan: float64(max(snap.order.Subtotal, 100)) / 100.0,
-		GoodsWeightKG:  float64(weightG) / 1000.0,
-		GoodsCount:     max(goodsCount, 1),
-		GoodsName:      goodsName,
-		Note:           note,
+		GoodsValueYuan:   float64(max(snap.order.Subtotal, 100)) / 100.0,
+		GoodsWeightKG:    float64(weightG) / 1000.0,
+		GoodsCount:       max(goodsCount, 1),
+		GoodsName:        goodsName,
+		CargoFirstClass:  term.CargoFirstClass,
+		CargoSecondClass: term.CargoSecondClass,
+		DefaultGoodsDesc: term.DefaultGoodsDesc,
+		Note:             note,
 	}, nil
 }
 
@@ -533,7 +539,8 @@ func (s *DeliveryService) ShipOrder(ctx context.Context, orderID string, req dom
 
 	// Best-effort report to WeChat Mini Program Shipping Info Management API when enabled.
 	if s.wechat != nil && s.wechat.ShippingUploadConfigured() && snap.openID != "" {
-		if upErr := s.wechat.UploadShippingInfo(ctx, shipped, snap.openID); upErr == nil {
+		sf := domain.NormalizeStorefrontConfig(snap.store.Storefront.PresetID, snap.store.Storefront)
+		if upErr := s.wechat.UploadShippingInfo(ctx, shipped, snap.openID, sf.Terminology.DefaultGoodsDesc); upErr == nil {
 			updated, _ := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 				if cur := d.Orders[orderID]; cur != nil && cur.Delivery != nil {
 					cur.Delivery.WeChatUploaded = true
@@ -568,7 +575,8 @@ func (s *DeliveryService) MarkLocalDelivered(orderID, note string) (*domain.Orde
 		o.Delivery.DeliveredAt = &now
 		detail := strings.TrimSpace(note)
 		if detail == "" {
-			detail = "鲜果已送达指定收货点，请及时签收冷藏保鲜"
+			sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+			detail = sf.Terminology.DeliveredNote
 		}
 		o.Delivery.AppendEvent(domain.DeliveryStatusDelivered, "同城配送已送达", detail, o.Address.Region+" "+o.Address.Detail, now)
 		return o, nil
@@ -887,7 +895,7 @@ func extractOpenID(userID string) string {
 	return ""
 }
 
-func extractCity(region, storeAddr string) string {
+func extractCity(region, storeAddr, defaultCity string) string {
 	for _, src := range []string{region, storeAddr} {
 		parts := strings.Fields(strings.TrimSpace(src))
 		for _, p := range parts {
@@ -901,6 +909,9 @@ func extractCity(region, storeAddr string) string {
 		if len(parts) == 1 && parts[0] != "" {
 			return parts[0]
 		}
+	}
+	if strings.TrimSpace(defaultCity) != "" {
+		return strings.TrimSpace(defaultCity)
 	}
 	return "长沙市"
 }

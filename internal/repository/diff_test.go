@@ -1107,3 +1107,56 @@ func TestSeedDefaults(t *testing.T) {
 		}
 	})
 }
+
+func TestStorefrontAndProductSpecsCloneAndDiff(t *testing.T) {
+	base := buildFullStoreData()
+	base.Store.Storefront = domain.DefaultStorefrontConfig(domain.PresetSupermarket)
+	base.Products[0].Specs = []domain.ProductSpec{
+		{Label: "保质期", Value: "15天"},
+		{Label: "储存方式", Value: "2–6℃冷藏"},
+	}
+
+	cloned := base.Clone()
+	if diff := DiffStoreData(&base, &cloned); diff.HasChanges() {
+		t.Fatalf("identical clone with Storefront and Specs must have no diff: %+v", diff)
+	}
+
+	// Mutate every slice inside cloned Storefront & Product.Specs and confirm base is untouched
+	cloned.Store.Storefront.Theme.Promises[0].Title = "修改保障"
+	cloned.Store.Storefront.Terminology.HotKeywords[0] = "修改热词"
+	cloned.Store.Storefront.Terminology.ReviewDimensions[0] = "修改维度"
+	cloned.Store.Storefront.Terminology.ReviewQuickTags[0] = "修改标签"
+	cloned.Store.Storefront.Terminology.MerchantQuickReplies[0] = "修改回复"
+	cloned.Store.Storefront.Terminology.SKUUnitTemplates[0] = "修改单位"
+	cloned.Products[0].Specs[0].Value = "30天"
+
+	if base.Store.Storefront.Theme.Promises[0].Title == "修改保障" ||
+		base.Store.Storefront.Terminology.HotKeywords[0] == "修改热词" ||
+		base.Store.Storefront.Terminology.ReviewDimensions[0] == "修改维度" ||
+		base.Store.Storefront.Terminology.ReviewQuickTags[0] == "修改标签" ||
+		base.Store.Storefront.Terminology.MerchantQuickReplies[0] == "修改回复" ||
+		base.Store.Storefront.Terminology.SKUUnitTemplates[0] == "修改单位" ||
+		base.Products[0].Specs[0].Value == "30天" {
+		t.Fatal("Clone() leaked shared slice memory for Storefront or Product.Specs")
+	}
+
+	// Verify Storefront-only mutation triggers only store_profile diff
+	sfNext := base.Clone()
+	sfNext.Store.Storefront.Theme.Primary = "#0055FF"
+	sfDiff := DiffStoreData(&base, &sfNext)
+	assertOnlyGroupChanged(t, sfDiff, "store_profile")
+
+	sfModNext := base.Clone()
+	sfModNext.Store.Storefront.Modules.EnableLuckyDraw = false
+	sfModDiff := DiffStoreData(&base, &sfModNext)
+	assertOnlyGroupChanged(t, sfModDiff, "store_profile")
+
+	// Verify Product.Specs-only mutation triggers only products diff
+	specNext := base.Clone()
+	specNext.Products[0].Specs[0].Value = "7天"
+	specDiff := DiffStoreData(&base, &specNext)
+	assertOnlyGroupChanged(t, specDiff, "products")
+	if len(specDiff.UpsertProducts) != 1 || specDiff.UpsertProducts[0].Specs[0].Value != "7天" {
+		t.Fatalf("unexpected specs diff: %+v", specDiff.UpsertProducts)
+	}
+}

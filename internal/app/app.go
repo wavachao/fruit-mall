@@ -55,6 +55,8 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 				Demo:       cfg.Demo,
 				BossUser:   cfg.BossUser,
 				BossPass:   cfg.BossPass,
+				PresetID:   cfg.PresetID,
+				StoreName:  cfg.StoreName,
 				UploadsDir: cfg.ResolvedUploadsDir(),
 				MaxConns:   cfg.DBMaxConns,
 				MinConns:   cfg.DBMinConns,
@@ -67,9 +69,11 @@ func NewWithLimiter(cfg config.Config, store repository.Store, httpClient *http.
 			storageBackend = "postgres"
 		} else {
 			opened, err := jsonstore.OpenWithOptions(cfg.DataPath, jsonstore.OpenOptions{
-				Demo:     cfg.Demo,
-				BossUser: cfg.BossUser,
-				BossPass: cfg.BossPass,
+				Demo:      cfg.Demo,
+				BossUser:  cfg.BossUser,
+				BossPass:  cfg.BossPass,
+				PresetID:  cfg.PresetID,
+				StoreName: cfg.StoreName,
 			})
 			if err != nil {
 				return nil, err
@@ -183,12 +187,20 @@ func Run() error {
 		IdleTimeout:       30 * time.Second,
 	}
 
+	storeLabel := cfg.StoreName
+	if st, err := application.Catalog.GetStore(); err == nil && strings.TrimSpace(st.Name) != "" {
+		storeLabel = st.Name
+	}
+	activePreset := cfg.PresetID
+	if st, err := application.Catalog.GetStore(); err == nil && st.Storefront.PresetID != "" {
+		activePreset = st.Storefront.PresetID
+	}
 	if application.StorageBackend == "postgres" {
-		log.Printf("鲜果集 API (Gin Clean Architecture) http://%s (demo=%t, admin=%t, storage=postgres dsn=%s) | 商家后台: http://%s/admin/",
-			srv.Addr, cfg.Demo, cfg.AdminKey != "", config.RedactDSN(cfg.DatabaseURL), srv.Addr)
+		log.Printf("%s Retail API (Gin Clean Architecture, preset=%s) http://%s (demo=%t, admin=%t, storage=postgres dsn=%s) | 商家后台: http://%s/admin/",
+			storeLabel, activePreset, srv.Addr, cfg.Demo, cfg.AdminKey != "", config.RedactDSN(cfg.DatabaseURL), srv.Addr)
 	} else {
-		log.Printf("鲜果集 API (Gin Clean Architecture) http://%s (demo=%t, admin=%t, storage=json path=%s) | 商家后台: http://%s/admin/",
-			srv.Addr, cfg.Demo, cfg.AdminKey != "", cfg.DataPath, srv.Addr)
+		log.Printf("%s Retail API (Gin Clean Architecture, preset=%s) http://%s (demo=%t, admin=%t, storage=json path=%s) | 商家后台: http://%s/admin/",
+			storeLabel, activePreset, srv.Addr, cfg.Demo, cfg.AdminKey != "", cfg.DataPath, srv.Addr)
 	}
 
 	errCh := make(chan error, 1)

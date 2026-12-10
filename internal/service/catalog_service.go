@@ -3,12 +3,13 @@ package service
 import (
 	"math"
 	"slices"
+	"strings"
 	"time"
 
+	"fruitmall/internal/config"
 	"fruitmall/internal/domain"
 	"fruitmall/internal/pkg/security"
 	"fruitmall/internal/repository"
-	"fruitmall/internal/repository/jsonstore"
 )
 
 type ProductQuery struct {
@@ -147,8 +148,13 @@ func (s *CatalogService) GetProduct(id string) (domain.Product, error) {
 func (s *CatalogService) GetStore() (domain.StoreProfile, error) {
 	res, err := s.store.Run(false, func(d *repository.StoreData) (any, error) {
 		st := d.Store
+		presetID := domain.NormalizePresetID(st.Storefront.PresetID)
 		if !st.Customized {
-			def := jsonstore.DefaultStoreProfile()
+			overrideName := ""
+			if strings.TrimSpace(st.Name) != "" && config.Env("MALL_STORE_NAME", "") == "" {
+				overrideName = st.Name
+			}
+			def := repository.DefaultStoreProfileForPreset(presetID, overrideName)
 			if st.Likes > 0 {
 				def.Likes = st.Likes
 			}
@@ -158,6 +164,7 @@ func (s *CatalogService) GetStore() (domain.StoreProfile, error) {
 			st = def
 		}
 		st.DeliveryConfig = domain.NormalizeDeliveryConfig(st.DeliveryConfig)
+		st.Storefront = domain.NormalizeStorefrontConfig(presetID, st.Storefront)
 		return st, nil
 	})
 	if err != nil {
@@ -166,13 +173,21 @@ func (s *CatalogService) GetStore() (domain.StoreProfile, error) {
 	return res.(domain.StoreProfile), nil
 }
 
+func (s *CatalogService) GetBenefit() (domain.Benefit, error) {
+	st, err := s.GetStore()
+	if err != nil {
+		return domain.Benefit{}, err
+	}
+	return st.Storefront.Privilege, nil
+}
+
 func (s *CatalogService) LikeStore(limKey string) (map[string]int, error) {
 	if !s.limiter.Allow(limKey, 20, 15*time.Minute) {
 		return nil, domain.ErrRateLimit("点赞过于频繁，请稍后再试")
 	}
 	res, err := s.store.Run(true, func(d *repository.StoreData) (any, error) {
 		if d.Store.Name == "" {
-			d.Store = jsonstore.DefaultStoreProfile()
+			d.Store = repository.DefaultStoreProfileForPreset(d.Store.Storefront.PresetID, "")
 		}
 		d.Store.Likes++
 		return map[string]int{"likes": d.Store.Likes}, nil

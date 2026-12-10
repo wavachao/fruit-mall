@@ -87,7 +87,7 @@ func (s *CustomerService) ClaimCoupon(u *domain.User, d *repository.StoreData, r
 	return domain.UserProfileView{}, domain.ErrNotFound("优惠券不存在")
 }
 
-func (s *CustomerService) Draw(u *domain.User) (domain.DrawResult, error) {
+func (s *CustomerService) Draw(u *domain.User, d *repository.StoreData) (domain.DrawResult, error) {
 	day := domain.TodayCST()
 	for _, existing := range u.Prizes {
 		if existing.Day == day || existing.Date.In(domain.CSTZone).Format("2006-01-02") == day {
@@ -96,6 +96,13 @@ func (s *CustomerService) Draw(u *domain.User) (domain.DrawResult, error) {
 	}
 	if !s.demo {
 		return domain.DrawResult{}, domain.ErrConflict("当前没有开放的抽奖活动")
+	}
+	memberTerm := "会员"
+	if d != nil {
+		sf := domain.NormalizeStorefrontConfig(d.Store.Storefront.PresetID, d.Store.Storefront)
+		if sf.Terminology.MemberTerm != "" {
+			memberTerm = sf.Terminology.MemberTerm
+		}
 	}
 	sum := sha256.Sum256([]byte(u.ID + ":" + day))
 	slot := int(sum[0]) % 6
@@ -109,10 +116,10 @@ func (s *CustomerService) Draw(u *domain.User) (domain.DrawResult, error) {
 		won = domain.Prize{Title: "新人礼券 · 满59减5", Day: day, Date: now, Slot: 1}
 		u.Coupons = append(u.Coupons, domain.Coupon{ID: "draw-" + day + "-500", Title: "抽奖礼券 · 满59减5", Amount: 500, Minimum: 5900})
 	case 2:
-		won = domain.Prize{Title: "果粉福利 · 20 积分", Day: day, Date: now, Slot: 2}
+		won = domain.Prize{Title: memberTerm + "福利 · 20 积分", Day: day, Date: now, Slot: 2}
 		u.Points += 20
 	case 3:
-		won = domain.Prize{Title: "鲜果满减 · 满99减10", Day: day, Date: now, Slot: 3}
+		won = domain.Prize{Title: "门店满减 · 满99减10", Day: day, Date: now, Slot: 3}
 		u.Coupons = append(u.Coupons, domain.Coupon{ID: "draw-" + day + "-1000", Title: "抽奖礼券 · 满99减10", Amount: 1000, Minimum: 9900})
 	case 4:
 		won = domain.Prize{Title: "超级好运 · 30 积分", Day: day, Date: now, Slot: 4}

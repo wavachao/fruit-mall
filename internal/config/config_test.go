@@ -21,6 +21,7 @@ func clearMallEnv(t *testing.T) {
 		"WECHAT_APP_ID",
 		"WECHAT_APP_SECRET",
 		"MALL_ADMIN_KEY",
+		"MALL_PRESET",
 		"MALL_STORE_NAME",
 		"MALL_BOSS_USER",
 		"MALL_BOSS_PASSWORD",
@@ -52,9 +53,21 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DBMinConns != 2 {
 		t.Fatalf("DBMinConns = %d, want 2", cfg.DBMinConns)
 	}
+	if cfg.PresetID != "fresh_fruit" {
+		t.Fatalf("PresetID = %q, want %q", cfg.PresetID, "fresh_fruit")
+	}
+	if cfg.StoreName != "鲜果集" {
+		t.Fatalf("StoreName = %q, want %q", cfg.StoreName, "鲜果集")
+	}
 	wantUploads := filepath.Join("data", "uploads")
 	if got := cfg.ResolvedUploadsDir(); got != wantUploads {
 		t.Fatalf("ResolvedUploadsDir() = %q, want %q", got, wantUploads)
+	}
+
+	t.Setenv("MALL_PRESET", "supermarket")
+	smCfg := Load()
+	if smCfg.PresetID != "supermarket" || smCfg.StoreName != "优鲜生活超市" {
+		t.Fatalf("supermarket preset config = (%q, %q), want (supermarket, 优鲜生活超市)", smCfg.PresetID, smCfg.StoreName)
 	}
 }
 
