@@ -27,6 +27,20 @@ function ensureEventsBound() {
       loadReplenishment(false);
     }
   });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el || !el.matches?.('input[data-restock-input]')) return;
+    const card = el.closest('.rep-card');
+    const preview = card?.querySelector('.rep-stock-preview');
+    if (!preview) return;
+    const cur = Number(el.dataset.curStock || 0);
+    const add = Math.round(Number(el.value));
+    if (Number.isFinite(add) && add > 0) {
+      preview.innerHTML = `现 ${cur} → 补后 <strong>${cur + add}</strong> 件`;
+    } else {
+      preview.innerHTML = `现 ${cur} 件`;
+    }
+  });
 }
 
 export async function loadReplenishment(manual = false) {
@@ -107,6 +121,7 @@ export function renderReplenishment() {
     ? `<div class="rep-grid">${items.map(item => {
         const meta = ALERT_META[item.alertLevel] || ALERT_META.healthy;
         const cd = countdownText(item);
+        const curStock = Number(item.currentStock || 0);
         const suggested = Number(item.suggestedRestock || 0);
         const defaultAdd = suggested > 0 ? suggested : 10;
         const isBusy = restockingSku === item.skuId;
@@ -157,7 +172,8 @@ export function renderReplenishment() {
               <span>补货金额 <strong>¥${esc(yuanComma(item.restockCost))}</strong></span>
             </div>
             <div class="rep-foot-actions">
-              <input class="rep-qty-input" type="number" min="1" max="99999" value="${defaultAdd}" data-restock-input="${esc(item.skuId)}" aria-label="补货数量">
+              <span class="rep-stock-preview" title="当前库存 → 补货入库后总库存">现 ${curStock} → 补后 <strong>${curStock + defaultAdd}</strong> 件</span>
+              <input class="rep-qty-input" type="number" min="1" max="99999" value="${defaultAdd}" data-restock-input="${esc(item.skuId)}" data-cur-stock="${curStock}" aria-label="补货数量">
               <button type="button" class="rep-restock-btn" data-action="rep-quick-restock" data-sku="${esc(item.skuId)}" data-name="${esc(item.productName + ' ' + item.skuLabel)}" ${isBusy ? 'disabled' : ''}>
                 ${isBusy ? '入库中…' : '一键补货'}
               </button>

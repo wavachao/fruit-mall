@@ -937,6 +937,23 @@ html[data-glass="on"] .rep-card {
   flex-wrap: wrap;
   max-width: 100%;
 }
+.rep-stock-preview {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+}
+.rep-stock-preview strong {
+  font-weight: 800;
+}
+.rep-card.lvl-healthy .rep-stock-preview {
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
 .rep-qty-input {
   width: 68px !important;
   padding: 5px 8px !important;

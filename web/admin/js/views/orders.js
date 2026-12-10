@@ -122,7 +122,7 @@ export function renderOrders() {
     const actions = [];
     if (o.status === 'paid' && o.kind === 'goods') {
       if (method === 'pickup') {
-        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}" data-code="${esc(del.pickupCode || '')}">核销自提完成</button>`);
+        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}">核销自提完成</button>`);
         actions.push(`<button type="button" class="btn-ghost btn-sm" data-action="open-ship-modal" data-id="${esc(o.id)}">标记备货完成</button>`);
       } else {
         actions.push(`<button type="button" class="btn-primary btn-sm" data-action="open-ship-modal" data-id="${esc(o.id)}">${method === 'local' ? '同城派单发货' : '填写单号发货'}</button>`);
@@ -131,7 +131,7 @@ export function renderOrders() {
     if (o.status === 'shipped' && o.kind === 'goods') {
       actions.push(`<button type="button" class="btn-ghost btn-sm" data-action="view-track" data-id="${esc(o.id)}">查看轨迹</button>`);
       if (method === 'pickup') {
-        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}" data-code="${esc(del.pickupCode || '')}">核销自提码</button>`);
+        actions.push(`<button type="button" class="btn-green btn-sm" data-action="verify-pickup-order" data-id="${esc(o.id)}">核销自提码</button>`);
       } else if (method === 'local' && del.status !== 'delivered') {
         actions.push(`<button type="button" class="btn-green btn-sm" data-action="mark-delivered" data-id="${esc(o.id)}">标记已送达</button>`);
       }
@@ -230,10 +230,7 @@ export function openShipModal(id) {
   syncShipModalFields();
   const submitBtn = document.getElementById('shipSubmitBtn');
   if (submitBtn) submitBtn.disabled = missingAddr;
-  openModal('shipModal');
-  if (method === 'express' && !missingAddr) {
-    setTimeout(() => document.getElementById('shipTracking')?.focus(), 120);
-  }
+  openModal('shipModal', method === 'express' && !missingAddr ? { initialFocus: '#shipTracking' } : {});
 }
 
 export async function quoteInstantDelivery() {
@@ -325,17 +322,76 @@ export async function markDelivered(id) {
   }
 }
 
-export async function verifyPickupOrder(id, presetCode) {
-  const code = window.prompt(`请输入顾客出示的 6 位自提核销码（订单 #${shortOrderId(id)}）：`, presetCode || '');
-  if (code == null) return;
-  const trimmed = code.trim();
-  if (!trimmed) return toast('请输入 6 位自提核销码', 'error');
+function setPickupVerifyError(msg) {
+  const errEl = document.getElementById('pickupVerifyError');
+  if (!errEl) return;
+  if (msg) {
+    errEl.textContent = msg;
+    errEl.classList.remove('hidden');
+  } else {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+}
+
+export function verifyPickupOrder(id) {
+  const o = (state.orders || []).find(x => x.id === id);
+  const del = o?.delivery || {};
+  document.getElementById('pickupVerifyOrderId').value = id || '';
+  const codeInp = document.getElementById('pickupVerifyCode');
+  if (codeInp) codeInp.value = '';
+  setPickupVerifyError('');
+  const metaEl = document.getElementById('pickupVerifyMeta');
+  if (metaEl) {
+    const phonePart = del.pickupPhone ? ` · 预留手机 ${del.pickupPhone}` : '';
+    metaEl.textContent = `订单 #${shortOrderId(id)} · 到店自提核验${phonePart}`;
+  }
+  openModal('pickupVerifyModal', { initialFocus: '#pickupVerifyCode' });
+}
+
+export async function confirmVerifyPickup() {
+  const id = document.getElementById('pickupVerifyOrderId')?.value || '';
+  const codeInp = document.getElementById('pickupVerifyCode');
+  const trimmed = (codeInp?.value || '').trim();
+  if (!trimmed) {
+    const msg = '请输入顾客出示的 6 位自提核销码';
+    setPickupVerifyError(msg);
+    toast(msg, 'error');
+    codeInp?.focus();
+    return;
+  }
+  if (!/^\d{6}$/.test(trimmed)) {
+    const msg = '自提核销码应为 6 位数字，请与顾客订单页核对后重新输入';
+    setPickupVerifyError(msg);
+    toast(msg, 'error');
+    codeInp?.focus();
+    return;
+  }
+  const btn = document.getElementById('pickupVerifySubmitBtn');
+  if (btn?.disabled) return;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '正在核销…';
+  }
+  setPickupVerifyError('');
   try {
     await api(`/admin/orders/${id}/verify-pickup`, 'POST', { pickupCode: trimmed });
+    closeModal('pickupVerifyModal');
     toast('自提核销成功，订单已完成', 'success');
     appHooks.refreshAll();
   } catch (e) {
-    toast(e.message, 'error');
+    const msg = e.message || '核销码不匹配或订单状态已变更，请重新核对';
+    setPickupVerifyError(msg);
+    toast(msg, 'error');
+    if (codeInp) {
+      codeInp.focus();
+      codeInp.select();
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '确认核销';
+    }
   }
 }
 
@@ -446,7 +502,10 @@ export function handleOrdersAction(act, btn) {
       markDelivered(btn.dataset.id);
       return true;
     case 'verify-pickup-order':
-      verifyPickupOrder(btn.dataset.id, btn.dataset.code);
+      verifyPickupOrder(btn.dataset.id);
+      return true;
+    case 'confirm-verify-pickup':
+      confirmVerifyPickup();
       return true;
     case 'cancel-instant':
       cancelInstant(btn.dataset.id);
@@ -471,5 +530,14 @@ export function bindOrdersEvents() {
   document.getElementById('shipLocalProvider')?.addEventListener('change', syncShipModalFields);
   document.getElementById('shipTracking')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') confirmShip();
+  });
+  document.getElementById('pickupVerifyCode')?.addEventListener('input', () => {
+    setPickupVerifyError('');
+  });
+  document.getElementById('pickupVerifyCode')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirmVerifyPickup();
+    }
   });
 }
