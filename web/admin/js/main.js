@@ -2,6 +2,7 @@ import { api, getAdminToken, setAdminToken, resolveImgUrl } from './api.js';
 import { state, appHooks } from './store.js';
 import {
   ICONS, toast, esc, closeModal, resolveConfirm,
+  getTopOpenModal, trapModalFocus,
   getStorefront, normalizeHex, hexToRgb, mixHex, isImageUrl
 } from './utils.js';
 import { loadOverview, renderOverview, handleOverviewAction } from './views/overview.js';
@@ -383,6 +384,10 @@ async function logout() {
 
 function bindEvents() {
   document.addEventListener('click', e => {
+    if (e.target && e.target.classList?.contains('modal-mask') && e.target.classList.contains('open') && e.target.id) {
+      closeModal(e.target.id);
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const act = btn.dataset.action;
@@ -446,18 +451,19 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      if (trapModalFocus(e)) return;
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('.stat-clickable[data-action], [data-action="bi-edit-profit"]')) {
       e.preventDefault();
       e.target.click();
       return;
     }
     if (e.key !== 'Escape') return;
-    const order = ['confirmModal', 'trackModal', 'shipModal', 'couponModal', 'campaignModal', 'categoryModal', 'productModal'];
-    for (const id of order) {
-      if (document.getElementById(id)?.classList.contains('open')) {
-        closeModal(id);
-        break;
-      }
+    const topModal = getTopOpenModal();
+    if (topModal && topModal.id) {
+      e.preventDefault();
+      closeModal(topModal.id);
     }
   });
 

@@ -67,7 +67,7 @@ export function renderProducts() {
     return true;
   });
   const hasFilter = !!(q || cat || status);
-  const emptyHtml = `<tr><td colspan="7"><div class="empty-state">
+  const emptyHtml = `<tr class="empty-row"><td colspan="7"><div class="empty-state">
     <div>${hasFilter ? '当前筛选条件下没有符合的商品' : '还没有任何商品，立即上架第一款商品吧'}</div>
     <div class="row" style="justify-content:center;margin-top:4px">
       ${hasFilter ? '<button type="button" class="btn-ghost btn-sm" data-action="reset-product-filters">重置筛选</button>' : ''}
@@ -82,8 +82,8 @@ export function renderProducts() {
         ? '<span class="pill pill-red pill-xs">售罄</span>'
         : (st <= lowThreshold ? '<span class="pill pill-amber pill-xs">低库存</span>' : '');
       const stockColor = st <= 0 ? 'var(--danger-ink)' : (st <= lowThreshold ? 'var(--amber-ink)' : 'var(--muted)');
-      return `${esc(s.label)} <b class="price">¥${yuan(s.price)}</b> <span style="color:${stockColor}">(${st}件)</span>${badge}`;
-    }).join('<br>');
+      return `<div class="prod-sku-line"><span>${esc(s.label)}</span> <b class="price">¥${yuan(s.price)}</b> <span style="color:${stockColor}">(${st}件)</span>${badge}</div>`;
+    }).join('');
     const totalStock = skuList.reduce((n, s) => n + Number(s.stock || 0), 0);
     const hasLowSku = skuList.some(s => Number(s.stock || 0) <= lowThreshold);
     let stockCell;
@@ -95,14 +95,15 @@ export function renderProducts() {
       stockCell = `<span>${totalStock}</span>`;
     }
     const imgCount = Array.isArray(p.images) && p.images.length > 1 ? ` <span class="pill pill-gray">${p.images.length}图</span>` : '';
+    const subText = [p.origin || '', p.tag || ''].filter(Boolean).join(' · ');
     return `<tr>
-      <td><div class="row" style="flex-wrap:nowrap;gap:12px">${imgPreview(p.image)}<div><b>${esc(p.name)}</b> ${p.selfOperated ? '<span class="pill pill-orange">自营</span>' : ''} ${p.featured ? '<span class="pill pill-green">精选</span>' : ''}${imgCount}<div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(p.origin || '')} ${esc(p.tag || '')}</div></div></div></td>
-      <td>${esc(catName(p.category))}</td>
-      <td style="font-size:12.5px;line-height:1.7">${skus}</td>
-      <td>${stockCell}</td>
-      <td>${Number(p.sold || 0)}</td>
-      <td><span class="pill ${p.onSale ? 'pill-green' : 'pill-gray'}">${p.onSale ? '在售' : '已下架'}</span></td>
-      <td><div class="row" style="gap:6px">
+      <td class="cell-primary" data-label="商品"><div class="prod-cell-head">${imgPreview(p.image)}<div class="prod-cell-info"><div class="prod-cell-title"><b>${esc(p.name)}</b> ${p.selfOperated ? '<span class="pill pill-orange">自营</span>' : ''} ${p.featured ? '<span class="pill pill-green">精选</span>' : ''}${imgCount}</div>${subText ? `<div class="prod-cell-sub">${esc(subText)}</div>` : ''}</div></div></td>
+      <td class="cell-cat" data-label="分类"><span class="pill pill-gray prod-cat-pill">${esc(catName(p.category))}</span></td>
+      <td class="cell-skus cell-full" data-label="规格与价格">${skus}</td>
+      <td class="cell-stock" data-label="总库存">${stockCell}</td>
+      <td class="cell-sold" data-label="销量">${Number(p.sold || 0)}</td>
+      <td class="cell-status" data-label="状态"><span class="pill ${p.onSale ? 'pill-green' : 'pill-gray'}">${p.onSale ? '在售' : '已下架'}</span></td>
+      <td class="cell-actions" data-label="操作"><div class="row table-actions" style="gap:6px">
         <button type="button" class="btn-ghost btn-sm" data-action="edit-product" data-id="${esc(p.id)}">编辑</button>
         <button type="button" class="btn-ghost btn-sm" data-action="toggle-sale" data-id="${esc(p.id)}">${p.onSale ? '下架' : '上架'}</button>
         <button type="button" class="btn-danger btn-sm" data-action="delete-product" data-id="${esc(p.id)}">删除</button>
@@ -116,17 +117,17 @@ export function renderCategories() {
   (state.products || []).forEach(p => { countMap[p.category] = (countMap[p.category] || 0) + 1; });
   document.getElementById('categoryTable').innerHTML = (state.categories || []).map(c => `
     <tr>
-      <td><div class="row" style="flex-wrap:nowrap;gap:11px">${imgPreview(c.image)}<b>${esc(c.name)}</b></div></td>
-      <td><code>${esc(c.id)}</code></td>
-      <td>${countMap[c.id] || 0} 件</td>
-      <td><span class="pill ${c.selfOperated ? 'pill-green' : 'pill-gray'}">${c.selfOperated ? '自营核心' : '常规分类'}</span></td>
-      <td>${Number(c.sortOrder || 0)}</td>
-      <td><div class="row" style="gap:6px">
+      <td class="cell-primary" data-label="分类"><div class="prod-cell-head">${imgPreview(c.image)}<div class="prod-cell-info"><div class="prod-cell-title"><b>${esc(c.name)}</b></div></div></div></td>
+      <td data-label="分类 ID"><code>${esc(c.id)}</code></td>
+      <td data-label="商品数">${countMap[c.id] || 0} 件</td>
+      <td data-label="自营属性"><span class="pill ${c.selfOperated ? 'pill-green' : 'pill-gray'}">${c.selfOperated ? '自营核心' : '常规分类'}</span></td>
+      <td data-label="排序">${Number(c.sortOrder || 0)}</td>
+      <td class="cell-actions" data-label="操作"><div class="row table-actions" style="gap:6px">
         <button type="button" class="btn-ghost btn-sm" data-action="edit-category" data-id="${esc(c.id)}">编辑</button>
         <button type="button" class="btn-danger btn-sm" data-action="delete-category" data-id="${esc(c.id)}">删除</button>
       </div></td>
     </tr>
-  `).join('') || `<tr><td colspan="6"><div class="empty-state">
+  `).join('') || `<tr class="empty-row"><td colspan="6"><div class="empty-state">
     <div>暂无商品分类</div>
     <button type="button" class="btn-primary btn-sm" data-action="open-category-modal">新增分类</button>
   </div></td></tr>`;
@@ -397,7 +398,7 @@ export async function saveProduct() {
     const safetyRaw = r.querySelector('.sku-safety')?.value.trim() || '';
     const safetyDays = safetyRaw === '' ? 0 : parseInt(safetyRaw, 10);
     if (!label) return toast(`第 ${i + 1} 个规格名称不能为空`, 'error');
-    if (!Number.isFinite(priceYuan) || priceYuan < 0.01) return toast(`规格「${label}」售价必须大于 ¥0.01`, 'error');
+    if (!Number.isFinite(priceYuan) || priceYuan < 0.01) return toast(`规格「${label}」售价不能低于 ¥0.01`, 'error');
     if (!Number.isFinite(origYuan) || origYuan < 0) return toast(`规格「${label}」原价不能为负数`, 'error');
     if (!Number.isFinite(costYuan) || costYuan < 0) return toast(`规格「${label}」进货价不能为负数`, 'error');
     if (!Number.isInteger(stock) || stock < 0 || stock > 99999) return toast(`规格「${label}」库存应为 0–99999 整数`, 'error');

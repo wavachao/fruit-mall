@@ -100,19 +100,21 @@ export function renderOverview() {
         `<option value="${esc(m)}" ${m === ov.month ? 'selected' : ''}>${esc(m.replace('-', ' 年 '))} 月</option>`
       ).join('');
 
+      const monthLabel = ov.month ? ov.month.replace('-', ' 年 ') + ' 月' : '当前所选月份';
       const hasActual = ov.actualNetProfit !== null && ov.actualNetProfit !== undefined;
       const actualYuanVal = hasActual ? (Number(ov.actualNetProfit) / 100).toFixed(2) : '';
       const actualBlock = editingProfit
-        ? `<div class="bi-metric-head"><span>录入真实到手净利（元）</span></div>
+        ? `<div class="bi-metric-head"><span>录入 ${esc(monthLabel)} 真实到手净利（元）</span></div>
            <div class="bi-profit-editor">
-             <input id="biProfitInput" type="number" step="0.01" placeholder="如 12800.00" value="${esc(actualYuanVal)}">
+             <input id="biProfitInput" type="number" step="0.01" placeholder="正数盈利 / 负数亏损，如 -500.00" value="${esc(actualYuanVal)}" aria-label="${esc(monthLabel)}真实到手净利（元）">
              <button type="button" class="bi-btn-light" data-action="bi-save-profit">保存</button>
              ${hasActual ? '<button type="button" class="bi-btn-glass" data-action="bi-clear-profit">清空</button>' : ''}
              <button type="button" class="bi-btn-glass" data-action="bi-cancel-profit">取消</button>
-           </div>`
+           </div>
+           <div class="bi-metric-sub">作用于当前所选月份（${esc(monthLabel)}），支持输入负数记录亏损</div>`
         : `<div class="bi-metric-head"><span>真实到手净利</span><span class="bi-metric-tag">${hasActual ? '点击修改' : '点击录入'}</span></div>
            <div class="bi-metric-val ${hasActual ? '' : 'pending'}">${hasActual ? ('¥' + esc(yuanComma(ov.actualNetProfit))) : '待录入'}</div>
-           <div class="bi-metric-sub">${hasActual ? '已手动核对入账' : '扣除损耗与房租水电后录入'}</div>`;
+           <div class="bi-metric-sub">${hasActual ? `已核对入账（${esc(monthLabel)}，支持负数亏损）` : `仅作用于 ${esc(monthLabel)}，支持负数记录亏损`}</div>`;
 
       const ch = ov.channel || {};
       const promoTotal = Number(ch.campaignRevenue || 0) + Number(ch.passRevenue || 0);
@@ -297,11 +299,11 @@ export function renderOverview() {
   if (recentEl) {
     const recent = (state.orders || []).slice(0, 6);
     recentEl.innerHTML = recent.length
-      ? `<table><thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>时间</th></tr></thead><tbody>` +
+      ? `<table class="responsive-table recent-orders-table"><thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>时间</th></tr></thead><tbody>` +
         recent.map(o => {
           const [lbl, cls] = STATUS_MAP[o.status] || [o.status, 'pill-gray'];
           const items = (o.items || []).map(i => `${esc(i.name)}(${esc(i.label)})×${Number(i.qty || 0)}`).join('、');
-          return `<tr><td><code>${esc(shortOrderId(o.id))}</code></td><td>${items}</td><td class="price">¥${yuan(o.total)}</td><td><span class="pill ${esc(cls)}">${esc(lbl)}</span></td><td style="color:var(--muted);font-size:12.5px">${esc((o.createdAt || '').slice(0, 16).replace('T', ' '))}</td></tr>`;
+          return `<tr><td data-label="订单号"><code>${esc(shortOrderId(o.id))}</code></td><td class="cell-full" data-label="商品">${items}</td><td class="price" data-label="金额">¥${yuan(o.total)}</td><td data-label="状态"><span class="pill ${esc(cls)}">${esc(lbl)}</span></td><td data-label="时间" style="color:var(--muted);font-size:12.5px">${esc((o.createdAt || '').slice(0, 16).replace('T', ' '))}</td></tr>`;
         }).join('') + `</tbody></table>`
       : '<div class="empty-state">暂无订单</div>';
   }

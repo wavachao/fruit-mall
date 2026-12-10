@@ -51,7 +51,7 @@ export function renderInquiries() {
 
   document.getElementById('inquiryList').innerHTML = list.map(i => `
     <div class="row between" style="padding:13px 0;border-bottom:1px solid var(--line);gap:12px">
-      <div style="min-width:0;flex:1">
+      <div style="min-width:0;flex:1 1 220px">
         <div class="row" style="gap:7px">
           <span class="pill ${i.type === 'business' ? 'pill-orange' : 'pill-green'}">${i.type === 'business' ? '企业采购' : '顾客咨询'}</span>
           <b>${esc(i.name)}</b>

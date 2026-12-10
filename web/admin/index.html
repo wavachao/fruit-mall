@@ -259,9 +259,9 @@
             </button>
           </div>
         </div>
-        <div class="card" style="padding:10px 16px">
+        <div class="card card-table">
           <div class="table-wrap">
-            <table>
+            <table class="responsive-table products-table">
               <thead><tr><th>商品</th><th>分类</th><th>规格与价格</th><th>总库存</th><th>销量</th><th>状态</th><th style="width:220px">操作</th></tr></thead>
               <tbody id="productTable"></tbody>
             </table>
@@ -282,7 +282,7 @@
             </button>
           </div>
           <div class="table-wrap">
-            <table>
+            <table class="responsive-table categories-table">
               <thead><tr><th>分类图标与名称</th><th>分类 ID</th><th>商品数</th><th>自营属性</th><th>排序</th><th style="width:160px">操作</th></tr></thead>
               <tbody id="categoryTable"></tbody>
             </table>
@@ -294,7 +294,7 @@
     <!-- ORDERS -->
     <section id="tab-orders" class="tab-panel hidden">
       <div class="topbar-bar">
-        <div><h2>订单管理</h2><div class="sub">处理待发货订单、录入物流单号、审核售后退款</div></div>
+        <div><h2>订单管理</h2><div class="sub">处理待发货订单、录入物流单号、审核售后 / 退款</div></div>
         <div class="row">
           <div class="search-box">
             <svg class="btn-icon search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -408,6 +408,9 @@
           <div class="field"><label for="dlExpressFee">全国快递基础运费 (元)</label><input id="dlExpressFee" type="number" step="0.01" min="0" value="8"></div>
           <div class="field"><label for="dlExpressFree">全国快递满额包邮 (元，0=不免邮)</label><input id="dlExpressFree" type="number" step="0.01" min="0" value="99"></div>
         </div>
+        <div class="hint" style="margin-top:0;margin-bottom:14px">
+          提示：小程序首页与商品详情页的免邮门槛提示将按以上配送规则自动更新；如您在上方「首页顶部公告条」或「店铺装修」中手动填写了具体满免金额，调整门槛后请一并核对文案。
+        </div>
         <div class="field"><label for="dlPickupNote">到店自提取货指引</label><input id="dlPickupNote" placeholder="到店后请向店员出示订单中的 6 位自提核销码"></div>
         <div class="field" style="margin-bottom:0"><label for="dlTimeSlots">可选配送 / 自提时段（每行一个时段）</label><textarea id="dlTimeSlots" rows="4" placeholder="尽快送达（约 30–60 分钟）&#10;今日下午 14:00–18:00"></textarea></div>
       </div>
@@ -457,9 +460,14 @@
             </div>
             <div class="grid-2">
               <div class="field"><label for="newStaffPwd">初始密码</label><input id="newStaffPwd" type="password" placeholder="至少 6 位"></div>
-              <div class="field"><label for="newStaffRole">角色</label><select id="newStaffRole"><option value="staff">店员（商品与订单）</option><option value="owner">店主（全部权限）</option></select></div>
+              <div class="field"><label for="newStaffRole">角色</label><select id="newStaffRole"><option value="staff">店员（日常经营，不含员工管理）</option><option value="owner">店主（全部权限）</option></select></div>
             </div>
             <button type="button" id="createStaffBtn" class="btn-green" data-action="create-staff">创建账号</button>
+            <div class="hint" style="margin-top:12px">
+              <strong>角色权限说明：</strong><br>
+              · <b>店主</b>：全部经营权限 + 员工账号管理<br>
+              · <b>店员</b>：商品、分类、订单、评价、营销、经营统计、补货、门店装修与配置（不含员工账号管理）
+            </div>
           </div>
         </div>
       </div>
@@ -469,7 +477,7 @@
 
 <!-- PRODUCT MODAL -->
 <div id="productModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
-  <div class="modal">
+  <div class="modal" tabindex="-1">
     <div class="card-title">
       <span id="pmTitle">新增商品</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="productModal">关闭</button>
@@ -514,6 +522,7 @@
       </div>
       <datalist id="skuUnitList"></datalist>
       <div class="sku-unit-bar" id="skuUnitSuggestions"></div>
+      <div class="sku-unit-hint" style="margin-bottom:6px">售价最低 ¥0.01（不低于 ¥0.01）；原价与进货成本选填，安全天数留空默认继承店铺配置。</div>
       <div class="sku-head">
         <div>规格名</div><div>售价 (元)</div><div>原价 (元)</div><div>进货成本 (元)</div><div>库存 (件)</div><div>安全天数</div><div></div>
       </div>
@@ -551,7 +560,7 @@
 
 <!-- CATEGORY MODAL -->
 <div id="categoryModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
-  <div class="modal modal-md">
+  <div class="modal modal-md" tabindex="-1">
     <div class="card-title">
       <span id="catModalTitle">新增分类</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="categoryModal">关闭</button>
@@ -587,7 +596,7 @@
 
 <!-- CAMPAIGN MODAL -->
 <div id="campaignModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="cmModalTitle">
-  <div class="modal modal-md">
+  <div class="modal modal-md" tabindex="-1">
     <div class="card-title">
       <span id="cmModalTitle">新建营销活动</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="campaignModal">关闭</button>
@@ -616,7 +625,7 @@
 
 <!-- COUPON MODAL -->
 <div id="couponModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="cpModalTitle">
-  <div class="modal modal-sm">
+  <div class="modal modal-sm" tabindex="-1">
     <div class="card-title">
       <span id="cpModalTitle">新建优惠券</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="couponModal">关闭</button>
@@ -637,7 +646,7 @@
 
 <!-- SHIP ORDER MODAL -->
 <div id="shipModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="shipModalTitle">
-  <div class="modal modal-md">
+  <div class="modal modal-md" tabindex="-1">
     <div class="card-title">
       <span id="shipModalTitle">订单发货 / 履约派单</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="shipModal">关闭</button>
@@ -732,7 +741,7 @@
 
 <!-- TRACKING TIMELINE MODAL -->
 <div id="trackModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="trackModalTitle">
-  <div class="modal modal-md">
+  <div class="modal modal-md" tabindex="-1">
     <div class="card-title">
       <span id="trackModalTitle">实时物流与配送轨迹</span>
       <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="trackModal">关闭</button>
@@ -741,9 +750,31 @@
   </div>
 </div>
 
+<!-- PICKUP VERIFY MODAL -->
+<div id="pickupVerifyModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="pickupVerifyTitle">
+  <div class="modal modal-sm" tabindex="-1">
+    <div class="card-title">
+      <span id="pickupVerifyTitle">核销自提码</span>
+      <button type="button" class="btn-ghost btn-sm" data-action="close-modal" data-modal="pickupVerifyModal">关闭</button>
+    </div>
+    <input type="hidden" id="pickupVerifyOrderId">
+    <div class="hint" id="pickupVerifyMeta" style="margin-top:0;margin-bottom:14px"></div>
+    <div class="field">
+      <label for="pickupVerifyCode">顾客出示的 6 位自提核销码 *</label>
+      <input id="pickupVerifyCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="请输入顾客出示的 6 位自提核销码">
+      <div class="hint" style="margin-top:8px">请当面核对顾客小程序订单页出示的 6 位数字自提核销码后手动输入确认，切勿跳过核验直接放行；核销完成后订单将标记为已完成。</div>
+      <div id="pickupVerifyError" class="hidden" role="alert" style="margin-top:8px;font-size:12.5px;font-weight:600;color:var(--danger-ink)"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-ghost" data-action="close-modal" data-modal="pickupVerifyModal">取消</button>
+      <button type="button" id="pickupVerifySubmitBtn" class="btn-green" data-action="confirm-verify-pickup">确认核销</button>
+    </div>
+  </div>
+</div>
+
 <!-- CONFIRM DIALOG MODAL -->
 <div id="confirmModal" class="modal-mask" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
-  <div class="modal modal-sm">
+  <div class="modal modal-sm" tabindex="-1">
     <div class="card-title" style="margin-bottom:10px">
       <div class="card-title-left">
         <div class="icon-badge danger" id="confirmIconBadge">

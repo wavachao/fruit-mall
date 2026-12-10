@@ -32,8 +32,8 @@ export function renderAccount() {
   }
   const currentId = state.currentMerchant?.id;
   staffEl.innerHTML = (state.staff || []).map(a => `
-    <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <div class="row" style="gap:7px">
+    <div class="row between" style="padding:10px 0;border-bottom:1px solid var(--line);gap:8px">
+      <div class="row" style="gap:7px;flex:1 1 180px">
         <b>${esc(a.name)}</b>
         <code>${esc(a.username)}</code>
         <span class="pill ${a.role === 'owner' ? 'pill-orange' : 'pill-green'}">${a.role === 'owner' ? '店主' : '店员'}</span>

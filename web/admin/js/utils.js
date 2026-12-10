@@ -27,13 +27,20 @@ export const FRUIT_PRESETS = [
   ['seasonal', '当季热卖', '#16a34a']
 ];
 
-export const PRESETS = [...SUPERMARKET_PRESETS, ...FRUIT_PRESETS];
+export const GENERAL_RETAIL_PRESETS = [
+  ['tumbler', '保温杯', '#4f46e5']
+];
+
+export const PRESETS = [...SUPERMARKET_PRESETS, ...GENERAL_RETAIL_PRESETS, ...FRUIT_PRESETS];
 
 export function getPresetsForIndustry(presetId) {
   if (presetId === 'fresh_fruit') {
-    return [...FRUIT_PRESETS, ...SUPERMARKET_PRESETS];
+    return [...FRUIT_PRESETS, ...SUPERMARKET_PRESETS, ...GENERAL_RETAIL_PRESETS];
   }
-  return [...SUPERMARKET_PRESETS, ...FRUIT_PRESETS];
+  if (presetId === 'general_retail') {
+    return [...GENERAL_RETAIL_PRESETS, ...SUPERMARKET_PRESETS, ...FRUIT_PRESETS];
+  }
+  return [...SUPERMARKET_PRESETS, ...GENERAL_RETAIL_PRESETS, ...FRUIT_PRESETS];
 }
 
 export const DEFAULT_STOREFRONT = {
@@ -310,13 +317,172 @@ export function defaultEndsAt() {
 }
 
 let confirmResolver = null;
+const modalStack = [];
 
-export function openModal(id) {
-  document.getElementById(id)?.classList.add('open');
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(',');
+
+const PREFERRED_FIELD_SELECTOR = [
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])'
+].join(',');
+
+function isElementFocusableVisible(el) {
+  if (!el || !el.isConnected) return false;
+  if (el.hidden || el.closest('.hidden, [hidden]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+export function getFocusableElements(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isElementFocusableVisible);
+}
+
+function syncBackgroundInert() {
+  const active = modalStack.length > 0;
+  ['appView', 'loginView'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (active) {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    } else {
+      el.removeAttribute('inert');
+      el.removeAttribute('aria-hidden');
+    }
+  });
+}
+
+function focusInsideModal(mask, initialFocus) {
+  if (!mask) return;
+  const modal = mask.querySelector('.modal') || mask;
+  // Flush style so .modal-mask.open visibility applies immediately.
+  void mask.offsetWidth;
+
+  let target = null;
+  if (initialFocus) {
+    const cand = typeof initialFocus === 'string' ? modal.querySelector(initialFocus) : initialFocus;
+    if (cand && !cand.disabled && isElementFocusableVisible(cand)) {
+      target = cand;
+    }
+  }
+  if (!target) {
+    const fields = Array.from(modal.querySelectorAll(PREFERRED_FIELD_SELECTOR)).filter(isElementFocusableVisible);
+    if (fields.length) {
+      target = fields[0];
+    }
+  }
+  if (!target) {
+    const focusables = getFocusableElements(modal);
+    target = focusables[0] || modal;
+  }
+  if (target && typeof target.focus === 'function') {
+    if (target === modal && !modal.hasAttribute('tabindex')) {
+      modal.setAttribute('tabindex', '-1');
+    }
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+    requestAnimationFrame(() => {
+      if (mask.classList.contains('open') && !modal.contains(document.activeElement)) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+      }
+    });
+  }
+}
+
+export function getTopOpenModal() {
+  for (let i = modalStack.length - 1; i >= 0; i--) {
+    const el = document.getElementById(modalStack[i].id);
+    if (el && el.classList.contains('open')) return el;
+  }
+  const openMasks = document.querySelectorAll('.modal-mask.open');
+  return openMasks.length ? openMasks[openMasks.length - 1] : null;
+}
+
+export function trapModalFocus(e) {
+  if (e.key !== 'Tab') return false;
+  const mask = getTopOpenModal();
+  if (!mask) return false;
+  const modal = mask.querySelector('.modal') || mask;
+  const focusables = getFocusableElements(modal);
+  if (!focusables.length) {
+    e.preventDefault();
+    modal.focus();
+    return true;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (!modal.contains(active)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return true;
+  }
+  if (e.shiftKey && active === first) {
+    e.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+export function openModal(id, opts = {}) {
+  const mask = document.getElementById(id);
+  if (!mask) return;
+  const existingIdx = modalStack.findIndex(item => item.id === id);
+  const prevFocus = existingIdx >= 0 ? modalStack[existingIdx].prevFocus : document.activeElement;
+  if (existingIdx >= 0) {
+    modalStack.splice(existingIdx, 1);
+  }
+  modalStack.push({ id, prevFocus });
+  mask.classList.add('open');
+  syncBackgroundInert();
+  focusInsideModal(mask, opts?.initialFocus || null);
 }
 
 export function closeModal(id) {
-  document.getElementById(id)?.classList.remove('open');
+  const mask = document.getElementById(id);
+  mask?.classList.remove('open');
+  const idx = modalStack.findIndex(item => item.id === id);
+  const entry = idx >= 0 ? modalStack.splice(idx, 1)[0] : null;
+  syncBackgroundInert();
+
+  if (modalStack.length > 0) {
+    const topMask = document.getElementById(modalStack[modalStack.length - 1].id);
+    if (topMask && topMask.classList.contains('open')) {
+      const topModal = topMask.querySelector('.modal') || topMask;
+      const target = entry?.prevFocus && topModal.contains(entry.prevFocus) ? entry.prevFocus : null;
+      focusInsideModal(topMask, target);
+    }
+  } else if (entry?.prevFocus && entry.prevFocus.isConnected && isElementFocusableVisible(entry.prevFocus) && typeof entry.prevFocus.focus === 'function') {
+    try {
+      entry.prevFocus.focus({ preventScroll: true });
+    } catch {
+      entry.prevFocus.focus();
+    }
+  }
+
   if (id === 'confirmModal' && confirmResolver) {
     const r = confirmResolver;
     confirmResolver = null;
@@ -327,7 +493,7 @@ export function closeModal(id) {
 export function resolveConfirm(ok) {
   const r = confirmResolver;
   confirmResolver = null;
-  document.getElementById('confirmModal')?.classList.remove('open');
+  closeModal('confirmModal');
   if (r) r(ok);
 }
 
@@ -341,6 +507,6 @@ export function askConfirm({ title = '确认操作', message = '确定继续吗�
     okBtn.className = danger ? 'btn-danger' : 'btn-green';
     const badge = document.getElementById('confirmIconBadge');
     badge.className = danger ? 'icon-badge danger' : 'icon-badge';
-    openModal('confirmModal');
+    openModal('confirmModal', { initialFocus: danger ? '[data-action="confirm-cancel"]' : '#confirmOkBtn' });
   });
 }

@@ -15,7 +15,7 @@ export function renderMarketing() {
       : (c.active ? '<span class="pill pill-green">进行中</span>' : '<span class="pill pill-gray">已停用</span>');
     return `
     <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line);gap:10px">
-      <div style="min-width:0;flex:1">
+      <div style="min-width:0;flex:1 1 200px">
         <div class="row" style="gap:6px;margin-bottom:3px">
           <span class="pill ${c.kind === 'flash' ? 'pill-orange' : 'pill-green'}">${c.kind === 'flash' ? '限时抢购' : '超值拼团'}</span>
           ${statusPill}
@@ -41,7 +41,7 @@ export function renderMarketing() {
 
   document.getElementById('couponList').innerHTML = (state.coupons || []).map(c => `
     <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line);gap:10px">
-      <div style="min-width:0;flex:1">
+      <div style="min-width:0;flex:1 1 200px">
         <b>${esc(c.title)}</b>
         <div style="font-size:12px;color:var(--muted);margin-top:2px">
           减 <span class="price">¥${yuan(c.amount)}</span>（满 ¥${yuan(c.minimum)} 可用）· ${c.points ? Number(c.points) + ' 积分兑换' : '免费领取'}
@@ -88,7 +88,7 @@ export async function saveCampaign() {
   const priceYuan = Number(document.getElementById('cmPrice').value);
   const kind = document.getElementById('cmKind').value;
   if (title.length < 2) return toast('请填写至少 2 个字的活动标题', 'error');
-  if (!Number.isFinite(priceYuan) || priceYuan < 0.01) return toast('请填写有效的活动价', 'error');
+  if (!Number.isFinite(priceYuan) || priceYuan < 0.01) return toast('活动价不能低于 ¥0.01', 'error');
   btn.disabled = true;
   try {
     await api('/admin/campaigns', 'POST', {
