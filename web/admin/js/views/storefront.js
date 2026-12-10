@@ -100,14 +100,14 @@ function renderPresetCards(sf) {
     return '<div class="empty-state" style="padding:20px">正在加载行业模板预设…</div>';
   }
   const data = state.presets;
-  const items = Array.isArray(data?.items) ? data.items : [];
+  const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
   if (!items.length) {
     return `<div class="empty-state" style="padding:20px">
       <div>暂未获取到行业预设模板</div>
       <button type="button" class="btn-ghost btn-sm" data-action="sf-reload-presets">重新加载预设</button>
     </div>`;
   }
-  const currentId = data?.currentPresetId || sf.presetId || '';
+  const currentId = (!Array.isArray(data) && data?.currentPresetId) || sf.presetId || '';
   return `<div class="sf-preset-grid">${items.map(p => {
     const isActive = p.id === currentId;
     const t = p.storefront?.theme || {};
@@ -704,7 +704,7 @@ async function applyPreset(presetId, presetName, replaceCatalog) {
     if (res && res.store) {
       state.store = res.store;
     }
-    if (state.presets) {
+    if (state.presets && !Array.isArray(state.presets)) {
       state.presets.currentPresetId = presetId;
     }
     livePreviewDirty = false;
