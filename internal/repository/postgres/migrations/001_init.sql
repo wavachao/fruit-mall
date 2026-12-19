@@ -1,5 +1,5 @@
 -- 001_init.sql
--- Initial PostgreSQL 16 relational schema for Fruit Mall (鲜果集 / 鲜果集).
+-- Initial PostgreSQL 16 relational schema for Fruit Mall (Multi-Vertical Retail Platform).
 -- Idempotent DDL: safe to inspect and re-run inside a migration transaction.
 
 -- ---------------------------------------------------------------------------

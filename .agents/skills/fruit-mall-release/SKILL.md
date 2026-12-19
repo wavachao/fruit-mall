@@ -15,16 +15,17 @@ description: >-
 Follow these exact steps in order whenever deploying backend changes or releasing a new Mini Program version for any vertical preset (`fresh_fruit`, `supermarket`, or `general_retail`).
 
 ## Target Instance Profile
-Parameterize `<host>`, `<service>`, `<listen>`, `<domain>`, `<subpath>`, `<preset>`, `<appid>`, and `<appname>` per deployment target.
+Parameterize `<host>`, `<service>`, `<listen>`, `<domain>`, `<subpath>`, `<preset>`, `<appid>`, `<appname>`, and `<wechat-cli>` per deployment target.
 
-**Default Active Production Profile (`example.com/fruit-mall`):**
-| Parameter | Current Production Value |
+- **Local profile lookup**: If a gitignored `deploy/profile.local.md` file exists in the workspace, read the active production target values from it (never commit `*.local.md` or echo secrets). Otherwise ask the user for the target values.
+
+| Parameter | Placeholder / Example |
 | :--- | :--- |
-| `<host>` (SSH alias) | `<ssh-host>` |
-| `<service>` / binary path | `fruit-mall` / `/opt/fruit-mall/fruit-mall` |
+| `<host>` (SSH alias) | `<ssh-host>` (configured in `~/.ssh/config`) |
+| `<service>` / binary path | `fruit-mall` / `/opt/<service>/<service>` |
 | `<listen>` | `127.0.0.1:18787` |
-| `<domain>` / `<subpath>` | `https://example.com` / `fruit-mall` |
-| `<preset>` (`MALL_PRESET`) | `fresh_fruit` |
+| `<domain>` / `<subpath>` | `https://<your-domain>` / `fruit-mall` |
+| `<preset>` (`MALL_PRESET`) | `fresh_fruit` \| `supermarket` \| `general_retail` |
 | `<appid>` / `<appname>` | `wx0000000000000000` / `鲜果集` |
 | WeChat DevTools CLI | `<path-to-wechat-devtools>\cli.bat` |
 
@@ -62,7 +63,7 @@ ssh -o BatchMode=yes <host> 'set -e
   sudo systemctl is-active <service>
   curl -sS http://<listen>/api/health'
 ```
-*(For the current `example.com/fruit-mall` profile: `<host>=<ssh-host>`, `<service>=fruit-mall`, `<listen>=127.0.0.1:18787`.)*
+*(Substitute `<host>`, `<service>`, and `<listen>` from your gitignored `deploy/profile.local.md`.)*
 
 ## 3. Verify Live Public Endpoints
 - Check `<domain>/<subpath>/api/health` returns `ok: true` and expected `wechatLogin`/`catalogOnly`/`demo` flags.
@@ -81,9 +82,9 @@ $pkg = ./deploy/package-wechat.ps1 `
   -Demo
 & "<path-to-wechat-devtools>\cli.bat" upload --project $pkg -v "<X.Y.Z>" -d "<concise Chinese release summary>"
 ```
-Current `example.com/fruit-mall` concrete example:
+Example (substitute values from `deploy/profile.local.md`):
 ```powershell
-$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://example.com/fruit-mall/api' -Preset fresh_fruit -AppName '鲜果集' -FullCommerce -Demo
+$pkg = ./deploy/package-wechat.ps1 -AppId 'wx0000000000000000' -ApiBase 'https://<your-domain>/<subpath>/api' -Preset fresh_fruit -AppName '鲜果集' -FullCommerce -Demo
 & "<path-to-wechat-devtools>\cli.bat" upload --project $pkg -v "<X.Y.Z>" -d "<concise Chinese release summary>"
 ```
 *(Remove `-Demo` once WeChat Pay V3 is integrated and `MALL_DEMO=0` is set on the server. Omit `-AppName` to use the preset default: `优鲜生活超市` / `鲜果集` / `精选生活馆`.)*

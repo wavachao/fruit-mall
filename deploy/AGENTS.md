@@ -49,11 +49,11 @@ Each retail vertical instance runs the same single static Go binary (`CGO_ENABLE
   `& "<path-to-wechat-devtools>\cli.bat" upload --project "$pkg" -v "<semver>" -d "<release notes>"`
 - Final audit submission (`提交审核`) happens on `https://mp.weixin.qq.com/` (管理 → 版本管理 → 开发版本).
 
-## 3. Current Production Instance Profile (Example: `example.com/fruit-mall`)
-The following profile documents the active production deployment of the Fresh Fruit instance (keep separate profiles when deploying additional verticals such as Supermarket):
-- **SSH alias**: `<ssh-host>` (`<ssh-user>@<server-ip>`, configured in user `~/.ssh/config`).
-- **Go service**: systemd unit `/etc/systemd/system/fruit-mall.service` running `/opt/fruit-mall/fruit-mall` on `127.0.0.1:18787` (`StateDirectory=fruit-mall` -> `/var/lib/fruit-mall/store.json` and `/var/lib/fruit-mall/uploads/`).
-- **Environment file**: `/etc/fruit-mall/fruit-mall.env` (owned by `root:root`, mode `0600`).
-- **Reverse proxy**: Docker container `<caddy-container>` mounted from `/etc/caddy/Caddyfile` serving `handle_path /fruit-mall/*` (`handle @fruitMallAllowed { reverse_proxy ... }` + `handle { respond 404 }`).
-- **WeChat Mini Program**: AppID `wx0000000000000000`, Display Name `鲜果集`, Preset `fresh_fruit`, Public API Base `https://example.com/fruit-mall/api` (`https://example.com` whitelisted in `request` 合法域名).
-- **Local WeChat DevTools CLI**: `<path-to-wechat-devtools>\cli.bat`.
+## 3. Local Production Instance Profiles (Gitignored)
+Keep real server IPs, SSH aliases, domains, reverse-proxy container paths, WeChat AppIDs, and local WeChat DevTools CLI paths OUT of Git. Store them in the gitignored file `deploy/profile.local.md` (matched by `*.local.md` in `.gitignore`) using the structure below:
+- **SSH alias / host**: `<host>` (configured in `~/.ssh/config`)
+- **Go service**: systemd unit `/etc/systemd/system/<service>.service` running `/opt/<service>/<service>` on `127.0.0.1:18787` (or container bridge IP if proxied from Docker) with `StateDirectory=<service>` -> `/var/lib/<service>/store.json` & `/var/lib/<service>/uploads/`
+- **Environment file**: `/etc/<service>/<service>.env` (owned by `root:root`, mode `0600`)
+- **Reverse proxy**: Caddy `handle_path /<subpath>/*` (`handle @allowed { reverse_proxy ... }` + `handle { respond 404 }`)
+- **WeChat Mini Program**: AppID `<wx-appid>`, Display Name `<appname>`, Preset `<fresh_fruit|supermarket|general_retail>`, Public API Base `https://<your-domain>/<subpath>/api` (`https://<your-domain>` whitelisted in WeChat `request` 合法域名)
+- **Local WeChat DevTools CLI**: `<path-to-wechat-devtools>\cli.bat`

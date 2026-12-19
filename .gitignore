@@ -2,5 +2,10 @@
 /bin/
 *.exe
 *.log
+*.local.md
+.env
+.env.*
+!.env.example
+!deploy/*.env.example
 project.private.config.json
 node_modules/
